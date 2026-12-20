@@ -69,6 +69,10 @@ jobs:
           node-version: 24
           cache: npm
 
+      # The shader translation checks every program with glslang.
+      - name: Install glslang
+        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends glslang-tools
+
       # Mojang sometimes re-publishes a version's metadata. Pin what Mojang serves now, and say
       # whether the game jar itself changed (then the patches may need work).
       - name: Re-pin Minecraft to what Mojang serves now
@@ -95,6 +99,11 @@ jobs:
         run: npm ci
       - name: The game's sounds and languages
         run: ./incari assets
+
+      # The page's other parts first, in a few minutes, so a problem there shows before the long
+      # compile: shaders, sprites, the mesher workers' program, the asset pack and page scripts.
+      - name: Build the page's other parts
+        run: ./gradlew --console=plain :app-web:assetPack :app-web:teavmMesher :app-web:pageScripts -Pteavm.release -Pteavm.fast
 
       # The release build, Fast only. Heap: the runner's memory less room for Gradle and the system.
       - name: Compile (TeaVM)
