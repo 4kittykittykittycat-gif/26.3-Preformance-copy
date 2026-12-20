@@ -74,8 +74,9 @@ public final class MissionClient {
         framesInWorld++;
         String dev = bridge.takeDev();
         if (!dev.isEmpty()) {
-            Mission.devControls = true;
-            player.connection.sendCommand(dev);
+            // "unstable dev lock" goes out as "unstable dev <key> lock", the key from the server.
+            String sent = dev.startsWith("unstable dev ") ? "unstable dev " + score(level, objective, "#key") + dev.substring("unstable dev".length()) : dev;
+            player.connection.sendCommand(sent);
         }
         if (!MissionSkins.hasMaz()) {
             MissionSkins.setMaz(bridge.missionSkin());

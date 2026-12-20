@@ -73,17 +73,16 @@ was decompiled into this project. The bandits above are this client's own implem
 
 ## Developer controls
 
-These controls are not shown in any menu, and typing them into chat does nothing. They respond only after
-the page's developer hook has queued one in this session:
+These controls are not shown in any menu. Each command must carry a key that the server makes fresh on every start and passes only to the game client (scoreboard holder `#key`), so typing `/unstable dev ...` into chat does nothing. The page's developer hook adds the key:
 
-- `/unstable dev restart`: resets to the briefing
-- `/unstable dev lock`: jumps to the vault lock
-- `/unstable dev book`: opens the vault and jumps to the lectern
-- `/unstable dev kill <0-4>`: defeats one bandit
-- `/unstable dev tree`: ends the fight and jumps to the oak
-- `/unstable dev die`: kills the player, to test the checkpoints
+- `dev restart`: resets to the briefing
+- `dev lock`: jumps to the vault lock
+- `dev book`: opens the vault and jumps to the lectern
+- `dev kill <0-4>`: defeats one bandit
+- `dev tree`: ends the fight and jumps to the oak
+- `dev die`: kills the player, to test the checkpoints
 
-The page queues them with `window.__unstable.dev("unstable dev book")`, which the browser check uses.
+The page queues them, without the key, with `window.__unstable.dev("unstable dev book")`, which the browser check uses.
 
 ## Known gaps
 

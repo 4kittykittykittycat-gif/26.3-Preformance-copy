@@ -143,28 +143,39 @@ public final class Mission {
     }
 
     /**
-     * The developer controls answer only once the page's developer hook ({@code __unstable.dev}) has
-     * been used in this session: typed into chat by a player, {@code /unstable dev} does nothing.
+     * The developer controls' key: a number made fresh each time the server starts, given to the game
+     * client through the scoreboard's hidden {@code #key} holder. The page's developer hook
+     * ({@code __unstable.dev}) sends it; typed into chat without it, {@code /unstable dev} does nothing.
+     * (The server runs in its own worker in the browser, so a flag shared in memory can't do this.)
      */
-    public static volatile boolean devControls;
+    private final int devKey = 100_000 + new java.util.Random().nextInt(900_000);
+    private int syncedKey;
 
     /** {@code /unstable}: the client's briefing end, and the developer controls (not in any menu). */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("unstable")
                 .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1))))
-                .then(Commands.literal("dev")
-                        .requires(source -> devControls)
-                        .then(Commands.literal("restart").executes(c -> run(c.getSource(), Mission::restart)))
-                        .then(Commands.literal("book").executes(c -> run(c.getSource(), Mission::jumpToBook)))
-                        .then(Commands.literal("lock").executes(c -> run(c.getSource(), m -> m.jumpToLock())))
-                        .then(Commands.literal("tree").executes(c -> run(c.getSource(), Mission::jumpToTree)))
-                        .then(Commands.literal("die").executes(c -> run(c.getSource(), Mission::devDie)))
+                .then(Commands.literal("dev").then(Commands.argument("key", IntegerArgumentType.integer())
+                        .then(Commands.literal("restart").executes(c -> dev(c, Mission::restart)))
+                        .then(Commands.literal("book").executes(c -> dev(c, Mission::jumpToBook)))
+                        .then(Commands.literal("lock").executes(c -> dev(c, m -> m.jumpToLock())))
+                        .then(Commands.literal("tree").executes(c -> dev(c, Mission::jumpToTree)))
+                        .then(Commands.literal("die").executes(c -> dev(c, Mission::devDie)))
                         .then(Commands.literal("kill").then(Commands.argument("id", IntegerArgumentType.integer(0, 4))
-                                .executes(c -> run(c.getSource(), m -> m.devKill(IntegerArgumentType.getInteger(c, "id"))))))));
+                                .executes(c -> dev(c, m -> m.devKill(IntegerArgumentType.getInteger(c, "id")))))))));
     }
 
     private interface Action {
         void run(Mission mission);
+    }
+
+    private static int dev(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context, Action action) {
+        Mission mission = of(context.getSource().getServer());
+        if (mission == null || IntegerArgumentType.getInteger(context, "key") != mission.devKey) {
+            return 0;
+        }
+        action.run(mission);
+        return 1;
     }
 
     private static int run(CommandSourceStack source, Action action) {
@@ -676,6 +687,10 @@ public final class Mission {
 
     /** The stage and the defeats, for the client (MissionClient), through the scoreboard. */
     private void syncScore() {
+        if (this.syncedKey != this.devKey) {
+            this.syncedKey = this.devKey;
+            this.command("scoreboard players set #key " + OBJECTIVE + " " + this.devKey);
+        }
         if (this.syncedStage != this.stage.ordinal()) {
             this.syncedStage = this.stage.ordinal();
             this.command("scoreboard players set stage " + OBJECTIVE + " " + this.syncedStage);
