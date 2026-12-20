@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +44,9 @@ public final class MissionClient {
     private static boolean shown;
     private static boolean briefingDone;
     private static boolean briefingStarted;
+    private static int sentShot;
+    private static int heldShot;
+    private static long holdStarted;
     private static boolean hudWasHidden;
     private static long titleUntil;
     private static long passedAt;
@@ -94,18 +98,22 @@ public final class MissionClient {
         }
 
         JsonObject hud = new JsonObject();
-        hud.addProperty("ready", true);
+        // The loading screen stays up until the briefing can start on drawn terrain.
+        hud.addProperty("ready", stage != Mission.Stage.BRIEF.ordinal() || briefingStarted || briefingDone);
         // The briefing.
         if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone) {
-            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null) {
+            boolean drawn = minecraft.levelRenderer.hasRenderedAllSections()
+                    && minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(0)), 0L);
+            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 900)) {
                 startBriefing(minecraft, player);
             }
             if (briefingStarted) {
                 if (Cinema.done()) {
                     finishBriefing(minecraft);
                 } else {
-                    double t = Cinema.time();
                     hud.addProperty("cine", true);
+                    hud.addProperty("fade", cut(minecraft, player));
+                    double t = Cinema.time();
                     for (int i = 0; i < LINES.length; i++) {
                         if (t >= LINE_TIMES[i][0] && t < LINE_TIMES[i][1]) {
                             hud.addProperty("speaker", "maz_35");
@@ -141,6 +149,51 @@ public final class MissionClient {
         music.addProperty("duck", stage == Mission.Stage.FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
         hud.add("music", music);
         bridge.hud(hud.toString());
+    }
+
+    /**
+     * The briefing's cuts to far places. The server can only send the client the terrain near the
+     * player, so half a second before each cut the screen fades to black and the server moves the
+     * (unseen) player next to the next shot; at the cut the clock holds, black, until that shot's
+     * terrain is drawn (four seconds at most), then the shot plays from its start and the black lifts.
+     * Returns the black's opacity.
+     */
+    private static float cut(Minecraft minecraft, LocalPlayer player) {
+        double t = Cinema.time();
+        for (int shot = 1; shot < Cinema.shots(); shot++) {
+            double start = Cinema.shotStart(shot);
+            if (t >= start - 0.5 && sentShot < shot) {
+                sentShot = shot;
+                player.connection.sendCommand("unstable briefing shot " + shot);
+            }
+        }
+        int next = -1;
+        for (int shot = 1; shot < Cinema.shots(); shot++) {
+            if (t >= Cinema.shotStart(shot) - 0.5 && t < Cinema.shotStart(shot) + 0.5) {
+                next = shot;
+            }
+        }
+        if (next < 0) {
+            return 0.0F;
+        }
+        double start = Cinema.shotStart(next);
+        if (t < start) {
+            return (float) Mth.clamp((t - (start - 0.5)) / 0.5, 0.0, 1.0);
+        }
+        if (!Cinema.held() && heldShot != next) {
+            heldShot = next;
+            holdStarted = Util.getMillis();
+            Cinema.hold();
+        }
+        if (Cinema.held()) {
+            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(next)), 0L)
+                    && minecraft.levelRenderer.hasRenderedAllSections();
+            if (drawn || Util.getMillis() - holdStarted > 4000) {
+                Cinema.resume();
+            }
+            return 1.0F;
+        }
+        return (float) Mth.clamp(1.0 - (t - start) / 0.5, 0.0, 1.0);
     }
 
     static void skipBriefing() {
@@ -187,6 +240,8 @@ public final class MissionClient {
         }
         briefingDone = false;
         briefingStarted = false;
+        sentShot = 0;
+        heldShot = 0;
         left = false;
         passedAt = 0;
         framesInWorld = 0;

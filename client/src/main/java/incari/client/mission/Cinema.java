@@ -39,6 +39,7 @@ public final class Cinema {
 
     static void start() {
         started = Util.getMillis();
+        heldAt = 0;
         active = true;
     }
 
@@ -50,9 +51,45 @@ public final class Cinema {
         return active;
     }
 
-    /** Seconds since the start. */
+    private static long heldAt;
+
+    /** Seconds since the start, not counting holds. */
     static double time() {
-        return (Util.getMillis() - started) / 1000.0;
+        long now = heldAt != 0 ? heldAt : Util.getMillis();
+        return (now - started) / 1000.0;
+    }
+
+    /** Stops the clock (the next shot's terrain is still loading); the picture is under black. */
+    static void hold() {
+        if (heldAt == 0) {
+            heldAt = Util.getMillis();
+        }
+    }
+
+    static boolean held() {
+        return heldAt != 0;
+    }
+
+    /** Starts the clock again where it stopped. */
+    static void resume() {
+        if (heldAt != 0) {
+            started += Util.getMillis() - heldAt;
+            heldAt = 0;
+        }
+    }
+
+    /** How many shots there are (the settle isn't one). */
+    static int shots() {
+        return SHOTS.length;
+    }
+
+    static double shotStart(int shot) {
+        return SHOTS[shot].start;
+    }
+
+    /** The point shot {@code shot} looks at first: its terrain must be drawn before it plays. */
+    static Vec3 shotTarget(int shot) {
+        return SHOTS[shot].lookFrom;
     }
 
     static boolean done() {

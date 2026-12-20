@@ -90,6 +90,7 @@ public final class Mission {
     private final Bandits bandits = new Bandits();
     private int lastPlayerId = -1;
     private boolean diedInFight;
+    private Vec3 briefAnchor = START;
     /** Died outside the fight: the next player entity goes back to the stage's checkpoint. */
     private boolean diedElsewhere;
     private Vec3 safe = START;
@@ -154,7 +155,9 @@ public final class Mission {
     /** {@code /unstable}: the client's briefing end, and the developer controls (not in any menu). */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("unstable")
-                .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1))))
+                .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1)))
+                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, 3))
+                                .executes(c -> run(c.getSource(), m -> m.briefingShot(IntegerArgumentType.getInteger(c, "shot")))))))
                 .then(Commands.literal("dev").then(Commands.argument("key", IntegerArgumentType.integer())
                         .then(Commands.literal("restart").executes(c -> dev(c, Mission::restart)))
                         .then(Commands.literal("book").executes(c -> dev(c, Mission::jumpToBook)))
@@ -167,6 +170,25 @@ public final class Mission {
 
     private interface Action {
         void run(Mission mission);
+    }
+
+    /**
+     * Where the unseen player stands during each briefing shot, so the server sends the client that
+     * shot's terrain: the table, the street before the vault, beside the oak, the table again.
+     */
+    private static final Vec3[] BRIEF_ANCHORS = {
+        START, new Vec3(0.5, 65, 56.5), new Vec3(113.5, 65, 5.5), START
+    };
+
+    private void briefingShot(int shot) {
+        if (this.stage != Stage.BRIEF) {
+            return;
+        }
+        this.briefAnchor = BRIEF_ANCHORS[shot];
+        ServerPlayer player = this.player();
+        if (player != null) {
+            this.teleport(player, this.briefAnchor, 180.0F, 0.0F);
+        }
     }
 
     private static int dev(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context, Action action) {
@@ -196,6 +218,10 @@ public final class Mission {
             case BRIEF -> {
                 if (event.equals("briefEnd") || event.equals("skip")) {
                     this.stage = Stage.APPROACH;
+                    this.briefAnchor = START;
+                    if (player != null) {
+                        this.teleport(player, START, 180.0F, 0.0F);
+                    }
                     if (!this.kitGiven && player != null) {
                         MissionKit.give(player);
                         this.kitGiven = true;
@@ -301,9 +327,9 @@ public final class Mission {
         Vec3 at = player.position();
         switch (this.stage) {
             case BRIEF -> {
-                // The briefing: the player stands at the map; the client's camera runs.
-                if (at.distanceToSqr(START) > 4) {
-                    this.teleport(player, START, 180.0F, 0.0F);
+                // The briefing: the player stands at the map, or by the shot; the client's camera runs.
+                if (at.distanceToSqr(this.briefAnchor) > 4) {
+                    this.teleport(player, this.briefAnchor, 180.0F, 0.0F);
                 }
             }
             case APPROACH -> {
@@ -708,6 +734,7 @@ public final class Mission {
         ServerLevel level = this.server.overworld();
         Bandits.clear(level);
         this.stage = Stage.BRIEF;
+        this.briefAnchor = START;
         this.down.clear();
         this.book = false;
         this.paid = false;

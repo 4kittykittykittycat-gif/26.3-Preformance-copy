@@ -2097,6 +2097,8 @@ interface Hud {
   ready?: boolean;
   load?: string;
   cine?: boolean;
+  /** Black over the picture at a cut, 0..1, while the next place's terrain loads. */
+  fade?: number;
   speaker?: string;
   caption?: string;
   skip?: string;
@@ -2341,6 +2343,7 @@ function installMission(
       s += label(h.prompt, W / 2, H * 0.74 + 20 * k, 15 * k, w - 24 * k, "#fff", "middle");
     }
     if (h.cine) {
+      if (h.fade) s += rect(0, 0, W, H, "#000", Math.min(1, h.fade));
       s += rect(0, 0, W, H * 0.09, "#000", 0.85) + rect(0, H * 0.91, W, H * 0.09, "#000", 0.85);
       if (h.caption) {
         const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);

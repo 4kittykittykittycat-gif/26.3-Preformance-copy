@@ -187,12 +187,19 @@ eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('cl
 wait:.*\[Unstable\] Menu hidden.*
 shot:build/ci-shots/60-loading.png
 wait:.*\[Unstable\] In a world.*
-sleep:4000
-shot:build/ci-shots/61-briefing-table.png
+# The loading screen stays until the table's terrain is drawn; then the briefing. Its cuts hold on
+# black while each far place loads, so the shots are taken by the briefing's own clock.
+sleep:3000
 until:JSON.parse(window.__unstable.lastHud).cine === true
-sleep:5000
+sleep:2500
+shot:build/ci-shots/61-briefing-table.png
+sleep:3000
+until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('vault')
+sleep:1500
 shot:build/ci-shots/62-briefing-vault.png
-sleep:4500
+sleep:2500
+until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('oak')
+sleep:1500
 shot:build/ci-shots/63-briefing-oak.png
 key:Space
 sleep:1500
