@@ -24,7 +24,11 @@ In the browser the title screen is the Unstable SMP menu (`app-web/src/main/ts/u
 pictures in `app-web/src/main/web/unstable/`), drawn over the game while the game shows
 `incari.client.unstable.UnstableMenuScreen`. Start Your Journey opens the one story world, or makes
 it the first time (`StoryWorld`, which also has the hook for a campaign system). Settings has the
-sound and motion toggles, the game's own options, and Remove Skin. Upload Skin takes a 64x64 or
+sound and motion toggles, Game Options, and Remove Skin. Game Options and every page under it (skin
+customization, music and sounds, video, controls, mouse, key binds, language, chat, resource packs,
+accessibility, fonts, credits) are drawn by the menu in the design's style, each page in its place's
+colours, from the game's own options, key binds, languages and packs (`MenuModel`): every change
+goes through the game's own setters and is saved by the game. Upload Skin takes a 64x64 or
 legacy 64x32 PNG, works out classic or slim arms, and puts it on the menu's player and on your
 player in the game (`LocalSkin`). The skin and the toggles stay in the browser's storage. The
 desktop build keeps the vanilla title screen.

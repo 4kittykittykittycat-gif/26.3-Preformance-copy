@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.sounds.SoundSource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -14,7 +13,7 @@ import org.slf4j.Logger;
  * The Unstable SMP menu's side in the game. Once a tick ({@code IncariTicks}): the title screen
  * becomes {@link UnstableMenuScreen}, the page's menu shows while that screen does (and not under the
  * game's own loading overlay), and what the player picked there is done: Start Your Journey opens
- * the story world ({@link StoryWorld}), Game Options the game's options. The menu's sound toggle
+ * the story world ({@link StoryWorld}), and Game Options shows the game's options ({@link MenuModel}). The menu's sound toggle
  * silences the game ({@link #soundGain}, from {@code SoundEngine}), and its skin goes on the player
  * ({@link LocalSkin}). Without a page menu ({@link MenuBridge#available}) none of this happens. Game
  * thread.
@@ -28,6 +27,8 @@ public final class Unstable {
     private static int skinVersion;
     private static boolean inWorld;
     private static boolean toldMissing;
+    private static boolean shown;
+    private static final MenuModel MODEL = new MenuModel();
 
     private Unstable() {}
 
@@ -39,6 +40,15 @@ public final class Unstable {
     public static boolean active() {
         MenuBridge menu = bridge;
         return menu != null && menu.available();
+    }
+
+    /** Whether a key press on the menu binds a key ({@link MenuModel}): then it goes there. */
+    static boolean keyPressed(com.mojang.blaze3d.platform.InputConstants.Key key) {
+        if (!MODEL.capturing()) {
+            return false;
+        }
+        MODEL.captured(key);
+        return true;
     }
 
     /** The game's volume under the menu's sound toggle: 0 while it's off. */
@@ -68,6 +78,14 @@ public final class Unstable {
         }
         boolean atMenu = screen instanceof UnstableMenuScreen && minecraft.gui.overlay() == null;
         menu.setVisible(atMenu);
+        if (atMenu != shown) {
+            shown = atMenu;
+            // Coming back (from a world, the game's own screens or a reload): the pages may have changed.
+            MODEL.invalidate();
+        }
+        if (atMenu) {
+            MODEL.tick(minecraft, menu);
+        }
         boolean playing = minecraft.level != null && minecraft.player != null;
         if (playing != inWorld) {
             inWorld = playing;
@@ -87,12 +105,11 @@ public final class Unstable {
         }
 
         String action = menu.takeAction();
-        if (!(screen instanceof UnstableMenuScreen menuScreen) || !atMenu || action.isEmpty()) {
+        if (!atMenu || action.isEmpty()) {
             return;
         }
         switch (action) {
             case "start" -> StoryWorld.start(minecraft);
-            case "options" -> minecraft.gui.setScreen(new OptionsScreen(menuScreen, minecraft.options));
             default -> LOGGER.warn("The menu asked for '{}', which the game doesn't know", action);
         }
     }

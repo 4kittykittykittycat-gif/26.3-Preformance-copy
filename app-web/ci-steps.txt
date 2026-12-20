@@ -38,17 +38,143 @@ sleep:1500
 assert:window.__unstable.skinVersion > 0
 shot:build/ci-shots/07-menu-with-skin.png
 
-# Game Options opens the game's own options; Done comes back to the menu.
+# Game Options: every page under it, drawn from the game's own options, binds, languages and packs.
 eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
-sleep:400
+sleep:600
 eval:document.querySelector('[data-act=options]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
-wait:.*\[Unstable\] Menu hidden.*
+sleep:2000
+shot:build/ci-shots/20-options.png
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Skin')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:1500
-shot:build/ci-shots/08-game-options.png
-key:Escape
-wait:.*\[Unstable\] Menu shown.*
+shot:build/ci-shots/21-skin.png
+# A switch changes the game's own setting: the game sends the page back with it off.
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Cape')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:800
+assert:[...document.querySelectorAll('[data-act]')].some(e => /^Cape OFF/i.test(e.getAttribute('aria-label') || ''))
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Cape')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Music')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/22-audio.png
+eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+shot:build/ci-shots/23-audio-tab1.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Video')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/24-video.png
+eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+shot:build/ci-shots/25-video-tab1.png
+eval:document.querySelector('[data-act=tab2]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+shot:build/ci-shots/26-video-tab2.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Language')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/27-lang.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Chat')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/28-chat.png
+eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+shot:build/ci-shots/29-chat-tab1.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Resource')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/30-packs.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Accessibility')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/31-access.png
+eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+shot:build/ci-shots/32-access-tab1.png
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Font')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1200
+shot:build/ci-shots/33-font.png
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:600
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Online')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/34-online.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Credits')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/35-credits.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:700
+# Controls, its mouse page, and key binds: a key rebound and reset through the game.
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Controls')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/36-controls.png
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Mouse')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1200
+shot:build/ci-shots/37-mouse.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Key Binds')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:1500
+shot:build/ci-shots/38-keys.png
+eval:[...document.querySelectorAll('[data-act]')].find(e => e.getAttribute('aria-label') === 'Space').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:400
+key:KeyJ
+sleep:900
+shot:build/ci-shots/39-keys-rebound.png
+assert:[...document.querySelectorAll('[data-act]')].some(e => e.getAttribute('aria-label') === 'J')
+eval:[...document.querySelectorAll('[data-act]')].find(e => e.getAttribute('aria-label') === 'Reset').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:900
+assert:[...document.querySelectorAll('[data-act]')].some(e => e.getAttribute('aria-label') === 'Space')
+eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+shot:build/ci-shots/40-keys-tab1.png
+eval:document.querySelector('[data-act=tab2]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+shot:build/ci-shots/41-keys-tab2.png
+eval:document.querySelector('[data-act=tab3]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+shot:build/ci-shots/42-keys-tab3.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:900
+# FOV, nudged with the arrow keys, as the game's slider would be.
+eval:document.querySelector('[data-slide]').focus()
+key:ArrowRight
+key:ArrowRight
+key:ArrowRight
+sleep:900
+shot:build/ci-shots/43-options-fov.png
+# The same page at more window sizes.
+resize:2560,1440
+sleep:1500
+shot:build/ci-shots/44-options-2560.png
+resize:3840,2160
+sleep:1500
+shot:build/ci-shots/45-options-3840.png
+resize:1600,900
+sleep:1200
+shot:build/ci-shots/46-options-1600.png
+resize:390,844
+sleep:1200
+shot:build/ci-shots/47-options-phone.png
+resize:1280,720
+sleep:1200
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:800
 
 # Start Your Journey: the story world is made (the first time) and opened.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))

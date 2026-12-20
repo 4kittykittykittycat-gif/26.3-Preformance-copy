@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 14:10:43 -0500
+Subject: [PATCH] options: The Unstable SMP menu reads each option's caption,
+ labels and tooltips
+
+
+diff --git a/src/main/java/net/minecraft/client/OptionInstance.java b/src/main/java/net/minecraft/client/OptionInstance.java
+index 42a478657a7b1955b8af8318477897a52c9b290e..cdc23f952527da81754053bb73ade48950de5fbc 100644
+--- a/src/main/java/net/minecraft/client/OptionInstance.java
++++ b/src/main/java/net/minecraft/client/OptionInstance.java
+@@ -168,2 +168,17 @@
+ 
++    // Incari start: for the Unstable SMP menu, which draws the options itself (incari.client.unstable.MenuModel)
++    public Component caption() {
++        return this.caption;
++    }
++
++    /** How the option's own button would label {@code value} (usually "Caption: Value"). */
++    public Component label(final T value) {
++        return this.toString.apply(value);
++    }
++
++    public @Nullable Tooltip tooltip(final T value) {
++        return this.tooltip.apply(value);
++    }
++    // Incari end
++
+     public record AltEnum<T>(

@@ -1,28 +1,78 @@
-/* eslint-disable @typescript-eslint/no-base-to-string, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-unnecessary-condition, @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/non-nullable-type-assertion-style, @typescript-eslint/restrict-plus-operands -- ported from the Unstable SMP design script, kept close to it so the two compare line by line */
+/* eslint-disable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- ported from the Unstable SMP design script, kept close to it so the two compare line by line */
 /**
- * The Unstable SMP main menu: the design's own SVG interface, drawn over the game's canvas while the
- * game shows its menu screen (client `incari.client.unstable`), and gone while a world plays.
+ * The Unstable SMP menus: the design's own SVG interface (Unstable-Adaptive), drawn over the game's
+ * canvas while the game shows its menu screen (client `incari.client.unstable`), and gone while a
+ * world plays. Home, Settings, and Game Options with every page under it.
  *
- * The game and this page talk through `window.__unstable` (app-web `WebMenuBridge`), which the game
- * polls once a tick: it says whether the menu shows, and takes what the player picked (`start`,
- * `options`), the sound toggle and the skin they uploaded. Nothing leaves the player's device: the
- * skin and the toggles are kept in localStorage.
+ * Home and Settings live here. Game Options is the game's: the game sends its pages (every option,
+ * key bind, language and resource pack, with their values) as JSON (`putModel`, client `MenuModel`),
+ * this draws them in the design's style, and every change goes back as an event (`takeEvents`) for
+ * the game to apply with its own setters. The game polls `window.__unstable` once a tick.
  *
- * Its pictures (`unstable/world.jpg`, `unstable/logo.webp`) are fetched as the page's other files
- * are, so they work from a server and from the single-file build alike. While hidden, the scene, its
- * animation and the decoded background are let go.
+ * The pictures (`unstable/...`) are fetched as the page's other files are, so they work from a
+ * server and from the single-file build alike. Each place has a small and a large picture; the large
+ * one loads only for big screens. While hidden, the scene, its animation and the decoded pictures
+ * are let go.
  */
 
 /** What the game reads; see app-web `WebMenuBridge`. */
 export interface UnstableBridge {
   setVisible(visible: boolean): void;
   takeAction(): string;
+  takeEvents(): string;
+  putModel(json: string): void;
+  wantsModel: boolean;
   muted: boolean;
   skinVersion: number;
   skinData: string;
   skinSlim: boolean;
 }
 
+/** One row of a Game Options page, as the game sends it (client `MenuModel.item`). */
+interface Item {
+  /** s slider, c cycle, n page, l locked, k key bind, i text, r action, g language, p pack */
+  k: string;
+  id: string;
+  name: string;
+  val?: string;
+  pos?: number;
+  tog?: boolean;
+  tip?: string;
+  off?: boolean;
+  wide?: boolean;
+  to?: string;
+  ico?: string;
+  key?: string;
+  def?: boolean;
+  clash?: boolean;
+  part?: string;
+  js?: string;
+  ev?: string;
+  url?: string;
+  sel?: boolean;
+  can?: boolean;
+  up?: boolean;
+  down?: boolean;
+  desc?: string;
+  img?: string;
+  bad?: string;
+}
+interface Page {
+  id: string;
+  title: string;
+  place: string;
+  blocks: [string, Item[]][];
+  note?: string;
+  available?: string;
+  selected?: string;
+}
+interface Model {
+  pages: Record<string, Page>;
+  all: boolean;
+  capture: string;
+  master: number;
+  ui: number;
+}
 type Action = () => void;
 type Pose = (t: number) => string;
 interface Surface {
@@ -30,9 +80,6 @@ interface Surface {
   mat: Pose;
   animated: boolean;
   node?: Element | null;
-}
-interface Skin {
-  height: number;
 }
 
 const XLINK = "http://www.w3.org/1999/xlink";
@@ -65,6 +112,13 @@ const CSS = `
 @keyframes u-float{to{transform:translate(4px,-18px);opacity:0.22}}
 @keyframes u-shine{to{opacity:0.3}}
 #unstable.still *{animation:none!important;transition:none!important}
+#u-rack,#unstable .place{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#unstable .place{object-fit:cover;transform-origin:0 50%;transform:translateX(0%) scale(1.54)}
+#unstable .place.highwater-city,#unstable .place.merchant-city{transform:scale(1.06);transform-origin:50% 50%}
+#u-find{position:absolute;font-family:monospace;color:white;caret-color:var(--shine);background:transparent;border:0;padding-left:.65em;outline:none}
+#u-find:focus{outline:2px solid var(--shine);background:var(--ink)}
+#unstable [data-slide]{cursor:ew-resize;touch-action:none}
+#unstable [data-slide]:hover .surface{transform:none}
 `;
 
 const DEFS = `
@@ -87,6 +141,8 @@ const DEFS = `
 </filter>
 <path id="u-star" d="M-1 -5h2v3h1v1h3v2H2v1H1v3h-2V2h-1V1h-3v-2h3v-1h1Z"/>
 <path id="u-arrow" d="M0 0h2v2h2v2h2v2h2v2H6v2H4v2H2v2H0v-2h2v-2h2V8h2V6H4V4H2V2H0Z"/>
+<linearGradient id="u-panel"><stop stop-color="#0c0921" stop-opacity=".94"/><stop offset=".47" stop-color="#100b2c" stop-opacity=".8"/><stop offset=".77" stop-color="#110c2b" stop-opacity=".23"/><stop offset="1" stop-color="#110a25" stop-opacity=".3"/></linearGradient>
+<linearGradient id="u-floor" x2="0" y2="1"><stop stop-color="#0b071f" stop-opacity=".33"/><stop offset=".45" stop-color="#0b071f" stop-opacity=".04"/><stop offset=".77" stop-color="#090722" stop-opacity=".38"/><stop offset="1" stop-color="#08051f" stop-opacity=".96"/></linearGradient>
 `;
 
 // The design's bitmap lettering: each glyph is rows of bits, as hex pairs.
@@ -157,6 +213,17 @@ const GLYPHS: Record<string, string> = {
   "-": "0000000f000000",
   ":": "00010000000100",
   " ": "00000000000000",
+  "%": "19190204081313",
+  "/": "01010204081010",
+  "&": "0c12140c15120d",
+  "'": "03020100000000",
+  "(": "01020404040201",
+  ")": "04020101010204",
+  "+": "0000041f040000",
+  "!": "01010101010001",
+  ",": "00000000010204",
+  "?": "0e110102040004",
+  _: "0000000000001f",
 };
 const DESCENDERS: Record<string, string> = {
   g: "00000f11110f010e",
@@ -178,7 +245,41 @@ const ICONS: Record<string, string> = {
   check: "M0 8h2v2h2v2h2v-2h2V8h2V6h2V4h2V2h2v4h-2v2h-2v2h-2v2H8v2H6v2H4v-2H2v-2H0Z",
   motion:
     "M1 1h2v2h2v2H3v6h2v2H3v2H1v-2h1v-2H0V5h2V3H1ZM6 3h4v10H6ZM13 1h2v2h-1v2h2v6h-2v2h1v2h-2v-2h-2v-2h2V5h-2V3h2Z",
+  video: "M0 1H16V12H9V14H13V16H3V14H7V12H0ZM2 3V10H14V3Z",
+  globe:
+    "M5 0h6v1h2v2h2v2h1v6h-1v2h-2v2h-2v1H5v-1H3v-2H1v-2H0V5h1V3h2V1h2zM6 7h4V4H9V2H7v2H6zM6 9v3h1v2h2v-2h1V9zM2 7h2V4H3v1H2zM2 9v2h1v1h1V9zM12 7h2V5h-1V4h-1zM12 9v3h1v-1h1V9z",
+  keys: "M0 2H16V14H0ZM2 4V6H4V4ZM7 4V6H9V4ZM12 4V6H14V4ZM4 7V9H6V7ZM10 7V9H12V7ZM4 10V12H12V10Z",
+  chat: "M0 1H16V12H7V13H5V15H2V12H0ZM3 4V6H13V4ZM3 8V9H9V8Z",
+  box: "M1 1H15V4H1ZM2 5H14V15H2ZM6 7V9H10V7Z",
+  book: "M0 2H6V3H10V2H16V14H10V15H6V14H0ZM2 4V12H6V13H7V5H5V4ZM9 5V13H10V12H14V4H11V5Z",
+  person: "M6 0H10V4H6ZM1 5H15V7H10V10H11V13H13V16H10V14H8V12H7V14H6V16H3V13H5V10H6V7H1Z",
+  lock: "M4 1H12V3H13V7H15V15H1V7H3V3H4ZM6 3V4H5V7H11V4H10V3ZM7 9V13H9V9Z",
+  mouse: "M4 0H12V2H14V13H12V15H10V16H6V15H4V13H2V2H4ZM7 2V7H9V2Z",
+  pin: "M4 0H12V2H14V9H12V11H11V13H9V15H7V13H5V11H4V9H2V2H4ZM6 4V8H10V4Z",
+  next: "M4 1H7V3H9V5H11V7H13V9H11V11H9V13H7V15H4V12H6V10H8V6H6V4H4Z",
+  prev: "M12 1H9V3H7V5H5V7H3V9H5V11H7V13H9V15H12V12H10V10H8V6H10V4H12Z",
+  up: "M1 12V9H3V7H5V5H7V3H9V5H11V7H13V9H15V12H12V10H10V8H6V10H4V12Z",
+  down: "M1 4V7H3V9H5V11H7V13H9V11H11V9H13V7H15V4H12V6H10V8H6V6H4V4Z",
 };
+const PLACES: Record<string, [string, string, string]> = {
+  spawn: ["Spawn", "Where new players arrive.", "The Overworld"],
+  "capital-city": ["Capital City", "The central tower rises above the plaza.", "The Overworld"],
+  "highwater-city": ["Highwater City", "Cliffside streets lead down to the docks.", "The Overworld"],
+  "merchant-city": ["Merchant City", "Trading stalls line the market routes.", "The Overworld"],
+  "clownpierce-castle": ["ClownPierce Castle", "Stronghold of the Nether Kingdom.", "The Nether"],
+  cave: ["Highwater City Cave", "Underground routes beneath the harbor.", "The Overworld"],
+};
+// Highlight, trim, face, shadow, action light, action dark, slider, shade
+const PALETTES: Record<string, string[]> = {
+  cave: ["#94ecff", "#638eaa", "#233f56", "#0c192c", "#1698b0", "#075580", "#47dffe", "#06152b"],
+  "capital-city": ["#ffe2a1", "#a2947d", "#393a43", "#161a28", "#cc862d", "#854216", "#ffc465", "#101522"],
+  "merchant-city": ["#ffcd9b", "#ad8271", "#513439", "#21151f", "#dc6738", "#962832", "#ff9961", "#220f19"],
+  "clownpierce-castle": ["#ffb3a1", "#ad635b", "#48242b", "#1e1019", "#e74936", "#90142a", "#ff6a47", "#20080f"],
+  "highwater-city": ["#9fdcff", "#6d92ba", "#254468", "#101e39", "#358dd8", "#24429c", "#6cbaff", "#061530"],
+  spawn: ["#a4f8d2", "#689d90", "#214640", "#0c2126", "#1c9c80", "#075955", "#57e5b1", "#061e20"],
+};
+const CAVE = ["#94ecff", "#638eaa", "#233f56", "#0c192c", "#1698b0", "#075580", "#47dffe", "#06152b"];
+const MIST = "#d3dbe4";
 
 // SVG markup helpers, as the design writes them.
 const sc = (x: number, y: number, k = 1): string => "translate(" + x + " " + y + ") scale(" + k + ")";
@@ -235,6 +336,7 @@ const cut = (w: number, h: number, c = 9, x = 0, y = 0): string =>
   "Z";
 const outline = (d: string, col: string, w: number, attrs = ""): string =>
   path(d, "none", 'stroke="' + col + '" stroke-width="' + w + '" ' + attrs);
+const esc = (s: string): string => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
 const fontCache = new Map<string, [number, string]>();
 function text(
@@ -275,6 +377,30 @@ function text(
     path(d, "#120c28", 'opacity=".7" transform="translate(.65 1)"') + path(d, fill),
   );
 }
+/** Text in the pixel lettering, or the browser's font where it has letters the lettering lacks. */
+function label(s: string, x: number, y: number, size: number, w: number, fill = "#fff", align = "left"): string {
+  if ([...s].some((c) => GLYPHS[c] === undefined)) {
+    const fit = s.length * size * 0.62 > w ? ' textLength="' + w + '" lengthAdjust="spacingAndGlyphs"' : "";
+    return (
+      '<text x="' +
+      x +
+      '" y="' +
+      (y + size * 0.35) +
+      '" font-family="monospace" font-size="' +
+      size +
+      '" fill="' +
+      fill +
+      '" text-anchor="' +
+      (align === "left" ? "start" : "middle") +
+      '"' +
+      fit +
+      ">" +
+      esc(s) +
+      "</text>"
+    );
+  }
+  return text(s, x, y, size, fill, align, 1, w);
+}
 const icon = (name: string, x: number, y: number, w: number): string =>
   group(
     sc(x - w / 2, y - w / 2, w / 16),
@@ -289,7 +415,7 @@ function load(key: string): string | null {
     return null;
   }
 }
-function save(key: string, value: string | null): boolean {
+function store(key: string, value: string | null): boolean {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
@@ -302,7 +428,7 @@ function save(key: string, value: string | null): boolean {
 /** Adds the menu to the page, hidden until the game shows it, and `window.__unstable` for the game. */
 export function installUnstable(page: Window & { __unstable?: UnstableBridge }): void {
   const document = page.document;
-  const $ = <T extends Element>(s: string): T => document.querySelector(s) as T;
+  const $ = <T extends Element>(s: string): T | null => document.querySelector<T>(s);
 
   const style = document.createElement("style");
   style.textContent = CSS;
@@ -311,38 +437,70 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   root.id = "unstable";
   root.hidden = true;
   root.innerHTML =
-    '<main id="u-stage" aria-label="Unstable SMP main menu"><img alt="" id="u-world" draggable="false">' +
+    '<main id="u-stage" aria-label="Unstable SMP main menu"><img alt="" id="u-world" draggable="false"><div id="u-rack"></div>' +
     '<svg xmlns="http://www.w3.org/2000/svg" id="u-view" preserveAspectRatio="none"><defs>' +
     DEFS +
     '</defs><g id="u-scene"></g></svg><input type="file" id="u-file" accept=".png,image/png" hidden>' +
-    '<output id="u-notice" role="status"></output></main>';
+    '<input hidden type="search" id="u-find" autocomplete="off" aria-label="Search">' +
+    '<input type="file" hidden id="u-zip" accept=".zip" multiple><output id="u-notice" role="status"></output></main>';
   document.body.append(root);
 
-  const scene = $<SVGGElement>("#u-scene");
-  const view = $<SVGSVGElement>("#u-view");
-  const world = $<HTMLImageElement>("#u-world");
-  const stage = $<HTMLElement>("#u-stage");
-  const picker = $<HTMLInputElement>("#u-file");
-  const notice = $<HTMLOutputElement>("#u-notice");
+  const need = <T extends Element>(s: string): T => {
+    const found = $<T>(s);
+    if (found === null) throw new Error("The menu is missing " + s);
+    return found;
+  };
+  const scene = need<SVGGElement>("#u-scene");
+  const view = need<SVGSVGElement>("#u-view");
+  const world = need<HTMLImageElement>("#u-world");
+  const stage = need<HTMLElement>("#u-stage");
+  const picker = need<HTMLInputElement>("#u-file");
+  const zip = need<HTMLInputElement>("#u-zip");
+  const searchBox = need<HTMLInputElement>("#u-find");
+  const rack = need<HTMLDivElement>("#u-rack");
+  const notice = need<HTMLOutputElement>("#u-notice");
+  const atlas = need<SVGImageElement>("#u-atlas");
 
   let audio: AudioContext | null = null;
-  const volume = 0.55;
+  let volume = 0.55;
   let muted = load(STORE.muted) === "1";
   let motion =
     load(STORE.motion) !== null
       ? load(STORE.motion) === "1"
       : !page.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let screenName: "home" | "settings" = "home";
-  let skin: Skin | null = null;
+  let screenName = "home";
+  let skin: { height: number } | null = null;
   let slim = false;
   let actions: Record<string, Action> = {};
   let timer = 0;
   let visible = false;
+  let shownOnce = false;
   let busy = false;
   let pending = "";
+  let events: object[] = [];
   let worldUrl = "";
   let raf = 0;
+  const pages: Record<string, Page> = {};
+  const parts: Record<string, boolean> = {};
+  const route: [string, number, number, string, string | null][] = [];
+  let tab = 0;
+  let section = 0;
+  let capture = "";
+  let filter = "";
+  let geo = "";
+  let lastCount = 1;
+  let wheelTime = 0;
+  let registry: Record<string, { o: Item; x: number; w: number; h: number }> = {};
+  let searchRect: [number, number, number, number] | null = null;
+  let slider: { id: string; l: number; w: number; h: number } | null = null;
+  let slideSent = 0;
+  let tone = CAVE;
+  let orchid = CAVE[0] ?? "#fff";
+  const hue = (i: number): string => tone[i] ?? "#fff";
 
+  const send = (event: object): void => {
+    events.push(event);
+  };
   const bridge: UnstableBridge = {
     setVisible(show: boolean) {
       if (show !== visible) setVisible(show);
@@ -352,6 +510,16 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       pending = "";
       return action;
     },
+    takeEvents() {
+      if (!events.length) return "";
+      const out = JSON.stringify(events);
+      events = [];
+      return out;
+    },
+    putModel(json: string) {
+      receive(JSON.parse(json) as Model);
+    },
+    wantsModel: false,
     muted,
     skinVersion: 0,
     skinData: "",
@@ -359,25 +527,53 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   };
   page.__unstable = bridge;
 
-  // The pictures, as blobs: the single-file build answers these fetches from its embedded files.
+  /** The game's pages arrived: kept, and the open one drawn again (a dragged slider only moves). */
+  function receive(model: Model): void {
+    Object.assign(pages, model.pages);
+    volume = 0.55 * model.master * model.ui;
+    capture = model.capture;
+    for (const item of pages.skin?.blocks[0]?.[1] ?? []) if (item.part) parts[item.part] = !!item.tog;
+    if (!visible) return;
+    if (slider) {
+      const reg = registry[slider.id];
+      const fresh = pages[screenName]?.blocks.flatMap(([, list]) => list).find((o) => o.id === reg?.o.id);
+      if (reg && fresh) {
+        reg.o = { ...fresh, pos: reg.o.pos ?? fresh.pos ?? 0 };
+        const bar = document.getElementById("u-bar" + slider.id);
+        if (bar) bar.innerHTML = sliderFace(reg.o, reg.w, reg.h);
+      }
+      return;
+    }
+    if (!pages[screenName]) return;
+    if (!scene.querySelector("#u-sheet")) redraw(1, screenName === "options");
+    else refresh();
+  }
+
+  // Pictures, as blobs: the single-file build answers these fetches from its embedded files.
   const picture = async (name: string): Promise<string> => URL.createObjectURL(await (await page.fetch(name)).blob());
-  picture("unstable/world.jpg")
+  picture("unstable/world.webp")
     .then((url) => {
       worldUrl = url;
       if (visible) world.src = url;
     })
     .catch(() => {});
   picture("unstable/logo.webp")
-    .then((url) => $<SVGImageElement>("#u-wordmark").setAttribute("href", url))
+    .then((url) => $<SVGImageElement>("#u-wordmark")?.setAttribute("href", url))
     .catch(() => {});
 
-  function sound(kind: "hover" | "tap" | "start" | "back"): void {
+  function sound(kind: "enter" | "hover" | "tap" | "start" | "back"): void {
     if (muted || !volume || typeof AudioContext === "undefined") return;
     if (audio === null && kind === "hover") return;
     audio ??= new AudioContext();
     void audio.resume();
     const ctx = audio;
-    const notes = { hover: [784], tap: [440, 660], start: [330, 494, 659, 988], back: [494, 330] }[kind];
+    const notes = {
+      enter: [392, 587, 784],
+      hover: [784],
+      tap: [440, 660],
+      start: [330, 494, 659, 988],
+      back: [494, 330],
+    }[kind];
     notes.forEach((hz, i) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -397,7 +593,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
 
   function control(
     id: string,
-    label: string,
+    name: string,
     x: number,
     y: number,
     w: number,
@@ -408,18 +604,17 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     compact = false,
   ): string {
     actions[id] = doIt;
-    const tiny = !symbol || !label;
+    const tiny = !symbol || !name;
     const c = Math.round(Math.min(9, h * 0.092));
-    const rim = primary ? "#fbb2ff" : "#89819d";
-    const edge = cut(w, h, c);
+    const rim = primary ? "#fbb2ff" : hue(1);
     const fw = primary ? Math.min(h * 0.296, w * 0.054) : Math.min(h * 0.292, w * 0.061);
     const mid = h * 0.468;
-    let face = path(cut(w, h, c, 0, 5), "#09051b") + path(edge, "#0e0920");
-    face += path(cut(w - 6, h - 6, c, 3, 3), primary ? "#621684" : "#211e36");
-    face += path(cut(w - 10, h - 16, c - 1, 5, 5), paint(primary ? "pink" : "dark"));
+    let face = path(cut(w, h, c, 0, 5), "#09051b") + path(cut(w, h, c), "#0e0920");
+    face += path(cut(w - 6, h - 6, c, 3, 3), primary ? "#621684" : hue(3));
+    face += path(cut(w - 10, h - 16, c - 1, 5, 5), paint(primary ? "pink" : "localDark"));
     face += outline(cut(w - 8, h - 9, c, 4, 4), rim, primary ? 3 : 1.8);
     face += rect(c + 6, 6, w - 2 * c - 12, primary ? 4 : 2, "white", primary ? 0.44 : 0.12);
-    face += rect(c + 5, h - 12, w - 2 * c - 10, 2, primary ? "#f27dff" : "#6d6187", 0.38);
+    face += rect(c + 5, h - 12, w - 2 * c - 10, 2, primary ? "#f27dff" : hue(1), 0.38);
     if (primary) {
       face += path(
         "M" + w * 0.67 + " 10h" + 0.116 * w + "l-" + h * 0.53 + " " + (h - 24) + "h-" + 0.116 * w + "Z",
@@ -429,16 +624,15 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       face += star(w - 24, 7, 1.25, "#fff") + star(22, h - 7, 0.82);
     }
     if (tiny) face += icon(symbol, w / 2, mid, h * 0.43);
-    else if (compact) {
-      face += icon(symbol, w * 0.156, mid, h * 0.416) + text(label, w * 0.574, mid, fw, "#fff", "middle", 1, w * 0.67);
-    } else {
-      face += icon(symbol, w * 0.098, mid, h * 0.394);
-      face += text(label, w * 0.18, mid, fw, "#fff", "left", 1, w * 0.68);
+    else if (compact)
+      face += icon(symbol, w * 0.156, mid, h * 0.416) + text(name, w * 0.574, mid, fw, "#fff", "middle", 1, w * 0.67);
+    else {
+      face += icon(symbol, w * 0.098, mid, h * 0.394) + text(name, w * 0.18, mid, fw, "#fff", "left", 1, w * 0.68);
       if (primary) face += use("arrow", w * 0.916, mid - h * 0.148, h * 0.021, "#fff");
     }
     face += outline(cut(w + 3, h + 3, c, -1.5, -1.5), "white", 3, 'class="rim"');
     const desc =
-      label ||
+      name ||
       (symbol === "full"
         ? "Enter fullscreen"
         : symbol === "shrink"
@@ -449,7 +643,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     return group(
       sc(x - w / 2, y - h / 2),
       rect(0, 0, w, h, "transparent") + '<g class="surface">' + face + "</g>",
-      'data-act="' + id + '" role="button" tabindex="0" aria-label="' + desc + '"',
+      'data-act="' + id + '" role="button" tabindex="0" aria-label="' + esc(desc) + '"',
     );
   }
 
@@ -467,6 +661,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       d: number,
       base: [number, number],
       extra: [number, number],
+      layer: string,
       arm = 0,
       head = false,
       mirror = false,
@@ -516,7 +711,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
             H +
             '" preserveAspectRatio="none" overflow="hidden"><use href="#u-atlas"/></svg>';
           surface = rect(0, 0, W, H, "#251636") + patch(base);
-          if (!legacy || head) surface += patch(extra);
+          // The Skin Customization page's layer switches show on the player here too.
+          if ((!legacy || head) && parts[layer] !== false) surface += patch(extra);
           if (mirror) surface = group("translate(" + W + " 0) scale(-1 1)", surface);
           surface += rect(0, 0, W, H, "#0c0d22", shade === 2 ? 0.27 : shade === 1 ? 0.025 : 0);
         } else {
@@ -539,12 +735,12 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       face([l, 0, z], [r, 0, z], [l, h, z], d, d, w, h, 1);
     }
     const w = skin && slim ? 3 : 4;
-    block(-2, 20, 4, 12, 4, [0, 16], [0, 32]);
-    block(2, 20, 4, 12, 4, legacy ? [0, 16] : [16, 48], [0, 48], 0, false, legacy);
-    block(-4 - w / 2, 8, w, 12, 4, [40, 16], [40, 32], 1);
-    block(0, 8, 8, 12, 4, [16, 16], [16, 32]);
-    block(4 + w / 2, 8, w, 12, 4, legacy ? [40, 16] : [32, 48], [48, 48], -1, false, legacy);
-    block(0, 0, 8, 8, 8, [0, 0], [32, 0], 0, true);
+    block(-2, 20, 4, 12, 4, [0, 16], [0, 32], "right_pants_leg");
+    block(2, 20, 4, 12, 4, legacy ? [0, 16] : [16, 48], [0, 48], "left_pants_leg", 0, false, legacy);
+    block(-4 - w / 2, 8, w, 12, 4, [40, 16], [40, 32], "right_sleeve", 1);
+    block(0, 8, 8, 12, 4, [16, 16], [16, 32], "jacket");
+    block(4 + w / 2, 8, w, 12, 4, legacy ? [40, 16] : [32, 48], [48, 48], "left_sleeve", -1, false, legacy);
+    block(0, 0, 8, 8, 8, [0, 0], [32, 0], "hat", 0, true);
     return markup;
   }
   function displayPlayer(): string {
@@ -595,7 +791,553 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     return group(sc(x, y, m), bits);
   }
 
+  // Location colours: every control on a page takes its place's palette.
+  function themeDefs(): string {
+    tone = PALETTES[pages[screenName]?.place ?? "cave"] ?? CAVE;
+    orchid = hue(0);
+    const gradient = (name: string, colors: [number, string][]): string =>
+      '<linearGradient id="u-' +
+      name +
+      '" x2="0" y2="1">' +
+      colors.map(([p, c]) => '<stop offset="' + p + '" stop-color="' + c + '"/>').join("") +
+      "</linearGradient>";
+    return (
+      "<defs>" +
+      gradient("localDark", [
+        [0, hue(2)],
+        [1, hue(3)],
+      ]) +
+      gradient("localAction", [
+        [0, hue(4)],
+        [0.35, hue(4)],
+        [1, hue(5)],
+      ]) +
+      '<linearGradient id="u-localShade">' +
+      [0, 0.47, 0.78, 1]
+        .map(
+          (p, i) =>
+            '<stop offset="' + p + '" stop-color="' + hue(7) + '" stop-opacity="' + [0.94, 0.79, 0.32, 0.24][i] + '"/>',
+        )
+        .join("") +
+      "</linearGradient></defs>"
+    );
+  }
+
+  // Game Options parts.
+  function tile(w: number, h: number, active = false): string {
+    return (
+      path(cut(w, h, 7, 0, 4), hue(7)) +
+      path(cut(w, h, 7), hue(7)) +
+      path(cut(w - 8, h - 9, 5, 4, 4), paint(active ? "localAction" : "localDark")) +
+      outline(cut(w - 6, h - 7, 5, 3, 3), active ? hue(0) : hue(1), 1.6) +
+      rect(10, 5, w - 20, 2, "#ffffff", 0.13) +
+      rect(10, h - 9, w - 20, 2, hue(0), 0.1)
+    );
+  }
+  function hot(
+    id: string,
+    desc: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    face: string,
+    fn: Action | null,
+    attr = "",
+    tip = "",
+  ): string {
+    const hint = tip ? "<title>" + esc(tip) + "</title>" : "";
+    if (!fn) return group(sc(x, y), hint + face, 'opacity=".63"');
+    actions[id] = fn;
+    return group(
+      sc(x, y),
+      hint +
+        rect(0, 0, w, h, "transparent") +
+        '<g class="surface">' +
+        face +
+        outline(cut(w - 3, h - 3, 6, 1.5, 1.5), hue(0), 2.5, 'class="rim"') +
+        "</g>",
+      'role="button" data-act="' + id + '" tabindex="0" aria-label="' + esc(desc) + '" ' + attr,
+    );
+  }
+  function mini(
+    id: string,
+    name: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fn: Action | null,
+    on = false,
+    sym = "",
+  ): string {
+    return hot(
+      id,
+      name,
+      x,
+      y,
+      w,
+      h,
+      tile(w, h, on) +
+        (sym
+          ? icon(sym, w / 2, h / 2, Math.min(18, h * 0.7))
+          : label(name, w / 2, h / 2, 15, w - 22, "white", "middle")),
+      fn,
+    );
+  }
+  function sliderFace(o: Item, w: number, h: number): string {
+    const track = (w - 48) * (o.pos ?? 0);
+    return (
+      label(o.name, 20, h * 0.35, 16, w * 0.62) +
+      label(o.val ?? "", w * 0.834, h * 0.35, 15, w * 0.26, orchid, "middle") +
+      rect(21, h - 22, w - 42, 8, hue(7)) +
+      rect(21, h - 21, track + 2, 5, hue(6)) +
+      rect(18 + track, h - 27, 13, 17, hue(7)) +
+      rect(20 + track, h - 26, 9, 14, "#fff0ff") +
+      rect(20 + track, h - 16, 9, 4, hue(0))
+    );
+  }
+  /** The design's drawn block, for a pack without a pack.png of its own. */
+  const artCache = new Map<string, string>();
+  function cubeArt(id: string): string {
+    const cached = artCache.get(id);
+    if (cached !== undefined) return cached;
+    const green = id === "vanilla",
+      neon = id === "high_contrast";
+    const palette = neon
+      ? ["#54ffde", "#04161e", "#bd85fc"]
+      : green || id === "programmer_art"
+        ? ["#ba9272", "#64442f", "#966a49"]
+        : ["#efb4ff", "#623a89", "#995bbe"];
+    let out = "";
+    for (let i = 0; i < 3; i++) {
+      let face = "";
+      for (let j = 0; j < 8; j++) {
+        for (let a = 0; a < 8; a++) {
+          const v = (j * 47 + a * 31 + j * a * 17 + i * 29) % 19;
+          const c =
+            green && (!i || j < 2 + (v % 3 === 0 ? 1 : 0))
+              ? (["#8fbe44", "#446727", "#649431"][i] ?? "")
+              : (palette[i] ?? "");
+          face +=
+            rect(a, j, 1.02, 1.02, c) +
+            rect(a, j, 1.02, 1.02, v < 10 ? "black" : "white", neon ? 0 : Math.abs(v - 9) * 0.026);
+        }
+      }
+      out +=
+        '<g shape-rendering="crispEdges" transform="matrix(' +
+        ["6 3 -6 3 48 0", "6 3 0 6 0 24", "6 -3 0 6 48 48"][i] +
+        ')">' +
+        face +
+        "</g>";
+    }
+    artCache.set(id, out);
+    return out;
+  }
+  function packFace(o: Item, w: number, h: number): string {
+    const sz = 96;
+    const img = o.img
+      ? '<image width="96" height="96" preserveAspectRatio="xMidYMid meet" style="image-rendering:pixelated" href="' +
+        o.img +
+        '"/>'
+      : cubeArt(o.id);
+    const tx = 132,
+      space = w - tx - (o.sel && (o.up || o.down) ? 75 : 45),
+      lines: string[] = [];
+    let s = (o.bad ? o.bad + " " : "") + (o.desc ?? "");
+    while (s && lines.length < 3) {
+      const len = Math.floor(space / 13);
+      let end = s.length <= len ? s.length : s.lastIndexOf(" ", len);
+      if (end < 1) end = len;
+      lines.push(s.slice(0, end));
+      s = s.slice(end).trim();
+    }
+    if (s && lines[2] !== undefined) lines[2] = lines[2].slice(0, -3) + "...";
+    const max = Math.floor(space / 16);
+    const name = [...o.name].length > max ? [...o.name].slice(0, max - 2).join("") + "..." : o.name;
+    const side = !o.can ? "lock" : o.sel ? "prev" : "next";
+    return (
+      "<title>" +
+      esc(o.name + " — " + (o.desc ?? "")) +
+      "</title>" +
+      tile(w, h) +
+      group(sc(17, (h - sz) / 2), img) +
+      label(name, tx, lines.length === 3 ? 26 : 36, 20, space) +
+      lines
+        .map((l, i) =>
+          label(l, tx, (lines.length === 3 ? 57 : 69) + i * 22, 15, space, i === 0 && o.bad ? "#ffb0a0" : MIST),
+        )
+        .join("") +
+      icon(side, w - 27, h / 2, 18)
+    );
+  }
+  function item(o: Item, id: string, x: number, y: number, w: number, h: number): string {
+    const mid = h * 0.48;
+    let face = tile(w, h);
+    let fn: Action | null = null;
+    if (o.k === "i") return label(o.name, x + 4, y + mid, 19, w - 12);
+    if (o.k === "k") {
+      const capturing = capture === o.id;
+      return (
+        label(o.name, x + 9, y + mid, 17, w * 0.47) +
+        mini(
+          id,
+          capturing ? "Press a key" : (o.key ?? ""),
+          x + w * 0.52,
+          y,
+          w * 0.29,
+          h,
+          () => {
+            capture = o.id;
+            send({ t: "capture", id: o.id });
+            // The game takes keys only while nothing of the page's has focus.
+            const focused = document.activeElement;
+            if (focused instanceof HTMLElement || focused instanceof SVGElement) focused.blur();
+            refresh();
+          },
+          capturing || !!o.clash,
+        ) +
+        mini("reset" + id, "Reset", x + w * 0.825, y, w * 0.175, h, o.def ? null : () => send({ t: "reset", id: o.id }))
+      );
+    }
+    if (o.k === "s") {
+      registry[id] = { o, x, w, h };
+      return hot(
+        id,
+        o.name + " " + (o.val ?? ""),
+        x,
+        y,
+        w,
+        h,
+        face + '<g id="u-bar' + id + '">' + sliderFace(o, w, h) + "</g>",
+        o.off ? null : () => {},
+        'data-slide="1"',
+        o.tip,
+      );
+    }
+    let name = o.name;
+    if (o.off && (o.k === "c" || o.k === "s")) {
+      // A setting this browser can't change: shown locked, as the design shows unavailable settings.
+      const locked = o.tog !== undefined || !o.val ? name : name + " - " + o.val;
+      return group(
+        sc(x, y),
+        (o.tip ? "<title>" + esc(o.tip) + "</title>" : "") +
+          face +
+          icon("lock", 30, mid, 17) +
+          label(locked, 53, mid, 16, w - 68, MIST),
+        'opacity=".63"',
+      );
+    }
+    if (o.k === "n" || o.k === "r") {
+      if (o.js === "skin" && skin) name = "Change Skin";
+      face +=
+        icon(o.ico ?? "next", 39, mid, 24) +
+        label(name, 72, mid, 18, w - 121) +
+        use("arrow", w - 36, mid - 9, 1.28, hue(0));
+      const { to, url, ev } = o;
+      if (to) fn = () => openPage(to);
+      else if (o.js === "skin") fn = () => picker.click();
+      else if (url) fn = () => void page.open(url, "_blank", "noopener");
+      else if (ev) fn = () => send({ t: ev });
+    } else if (o.k === "l") {
+      face += icon("lock", 30, mid, 17) + label(name, 53, mid, 16, w - 68, MIST);
+      return group(sc(x, y), face, 'opacity=".63"');
+    } else {
+      // A setting that cycles, or a switch.
+      const v = o.val ?? "";
+      face += label(name, 19, mid, 16, w * 0.58);
+      if (o.tog !== undefined) {
+        const on = o.tog;
+        const shown = v.length > 1 ? (v[0] ?? "") + v.slice(1).toLowerCase() : v;
+        face +=
+          label(shown, w - 105, mid, 14, 40, on ? orchid : MIST) +
+          path(cut(48, 23, 4, w - 66, mid - 12), on ? hue(4) : hue(3)) +
+          rect(w - (on ? 40 : 62), mid - 9, 18, 17, on ? "#fff" : "#a79cb7");
+      } else face += label(v, w * 0.81, mid, 15, w * 0.31, orchid, "middle");
+      const part = o.part;
+      if (part !== undefined) {
+        fn = () => {
+          parts[part] = !o.tog;
+          send({ t: "part", id: o.id.slice(5) });
+        };
+      } else fn = () => send({ t: "cycle", id: o.id, dir: 1 });
+    }
+    return hot(id, name + (o.val ? " " + o.val : ""), x, y, w, h, face, o.off ? null : fn, "", o.tip);
+  }
+  function tileSearch(w: number): string {
+    return (
+      path(cut(w, 52, 6, 0, 145), hue(3)) +
+      outline(cut(w, 52, 6, 0, 145), hue(1), 2) +
+      (!filter ? label("Search", 17, 171, 16, w - 32, MIST) : "")
+    );
+  }
+
+  function drawOptions(p: Page, W: number, H: number): string {
+    actions = {};
+    registry = {};
+    surfaces = [];
+    searchRect = null;
+    const id = p.id,
+      narrow = W / H < 1.24;
+    const k = narrow ? Math.min(W / 540, H / 820) : Math.min(W / 1440, H / 810),
+      width = W / k,
+      height = H / k;
+    const left = id === "packs" && !narrow ? (width - 1190) / 2 : narrow ? (width - 492) / 2 : width * 0.054,
+      top = (height - 810) / 2;
+    const span = narrow ? 492 : id === "packs" ? 1190 : 808,
+      cx = span / 2,
+      cols = narrow ? 1 : 2;
+    const tabs = p.blocks.map(([n]) => n),
+      hasTabs = tabs.length > 1,
+      search = id === "lang" || id === "packs";
+    section = Math.min(section, Math.max(0, tabs.length - 1));
+    let list: (Item | undefined)[] = p.blocks[section]?.[1] ?? [];
+    let body = "",
+      right = "",
+      oy: number;
+    const small = (...a: Parameters<typeof mini>): void => {
+      body += mini(...a);
+    };
+    body += text("SETTINGS" + (id === "options" ? "" : "  /  GAME OPTIONS"), 0, 50, 13, orchid, "left", 2, span - 20);
+    body += label(p.title, 0, 95, 34, span - 60) + group(sc(span - 10, 92), star(0, 0, 1.65, orchid), 'id="u-beacon"');
+    if (id === "options") {
+      body += group(
+        sc(span - 10, 92),
+        Array.from({ length: 10 }, (_, i) => rect(-2, -2, i % 2 ? 4 : 6, i % 2 ? 4 : 6, i % 2 ? "white" : orchid)).join(
+          "",
+        ),
+        'id="u-flare" opacity="0"',
+      );
+    }
+    body += group(sc(0, 127), rect(0, 0, span, 2, hue(0), 0.55), 'id="u-rule"');
+    if (hasTabs) {
+      const s = (span + 10) / tabs.length;
+      tabs.forEach((n, i) =>
+        small(
+          "tab" + i,
+          n,
+          i * s,
+          148,
+          s - 10,
+          47,
+          () => {
+            section = i;
+            tab = 0;
+            redraw(1);
+          },
+          section === i,
+        ),
+      );
+      oy = 203;
+    } else oy = 141;
+    if (search) {
+      searchRect = [(left + 4) * k, (top + 149) * k, (span - 8) * k, 44 * k];
+      body += tileSearch(span);
+      oy = 207;
+      const match = (n: string): boolean => n.toLowerCase().includes(filter.toLowerCase());
+      if (id === "lang") list = list.filter((o) => o && match(o.name));
+      else {
+        const hits = list.filter((o): o is Item => !!o && (match(o.name) || match(o.desc ?? "")));
+        const chosen = hits.filter((o) => o.sel),
+          available = hits.filter((o) => !o.sel);
+        if (narrow) {
+          for (let j = 0; j < 2; j++) {
+            small(
+              "list" + j,
+              j ? (p.selected ?? "Selected") : (p.available ?? "Available"),
+              j * 251,
+              208,
+              241,
+              42,
+              () => {
+                section = j;
+                tab = 0;
+                redraw(1);
+              },
+              section === j,
+            );
+          }
+          oy = 254;
+          list = section ? chosen : available;
+        } else {
+          body +=
+            label(p.available ?? "Available", 12, 233, 18, cx - 20, orchid) +
+            label(p.selected ?? "Selected", cx + 18, 233, 18, cx - 20, orchid);
+          oy = 254;
+          list = Array.from({ length: Math.max(chosen.length, available.length) }, (_, i) => [
+            available[i],
+            chosen[i],
+          ]).flat();
+        }
+      }
+      if (!list.some(Boolean)) body += text("No matches", cx, 382, 19, MIST);
+    }
+    if (id === "online") {
+      body += label("Singleplayer only. Online services are disabled.", 2, 175, 17, span, MIST);
+      oy = 201;
+    }
+    const groups: [Item | undefined, number, number, number, number, number][][] = [[]];
+    let r = 0,
+      c = 0;
+    const cap = id === "packs" ? 3 : narrow ? 8 : id === "keys" ? 9 : 6;
+    let step = (662 - oy) / cap;
+    list.forEach((o, i) => {
+      let units = o?.wide || (id === "options" && i === 0) ? 2 : 1;
+      if ((narrow && id !== "packs") || id === "packs") units = 1;
+      if (c + units > cols) {
+        r++;
+        c = 0;
+      }
+      if (r >= cap) {
+        groups.push([]);
+        r = c = 0;
+      }
+      groups.at(-1)?.push([o, i, c, r, units, cols]);
+      c += units;
+      if (c === cols) {
+        r++;
+        c = 0;
+      }
+    });
+    lastCount = groups.length;
+    tab = Math.min(tab, lastCount - 1);
+    if (id === "keys") {
+      const rows = groups[tab]?.length ?? 0;
+      step = (662 - oy) / Math.max(6, Math.min(cap, rows));
+      oy += (662 - oy - step * Math.min(cap, rows)) * 0.25;
+    }
+    if (id !== "keys" && groups.length === 1 && !search && r < cap) oy += (cap - r - (c ? 1 : 0)) * step * 0.34;
+    for (const [o, i, col, row, len, count] of groups[tab] ?? []) {
+      let w = (span + 14) / count;
+      const x = col * w,
+        y = oy + row * step + 7,
+        h = step - (id === "keys" ? 8 : 13);
+      w = w * len - 14;
+      if (!o) continue;
+      if (o.k === "g") {
+        small(
+          "lang" + i,
+          o.name,
+          x,
+          y,
+          w,
+          h,
+          () => {
+            for (const other of list) if (other) other.sel = other === o;
+            send({ t: "lang", id: o.id });
+            refresh();
+          },
+          !!o.sel,
+        );
+      } else if (o.k === "p") {
+        const face = packFace(o, w, h);
+        // A pack the game requires (Default) shows its lock, not dimmed.
+        body += o.can
+          ? hot("pack" + i, o.name + " " + (o.desc ?? ""), x, y, w, h, face, () =>
+              send({ t: "pack", id: o.id, op: "toggle" }),
+            )
+          : group(sc(x, y), face);
+        if (o.sel && (o.up || o.down)) {
+          const half = (h - 18) / 2;
+          body += mini(
+            "packup" + i,
+            "Move up",
+            x + w - 72,
+            y + 6,
+            30,
+            half,
+            o.up ? () => send({ t: "pack", id: o.id, op: "up" }) : null,
+            false,
+            "up",
+          );
+          body += mini(
+            "packdown" + i,
+            "Move down",
+            x + w - 72,
+            y + half + 12,
+            30,
+            half,
+            o.down ? () => send({ t: "pack", id: o.id, op: "down" }) : null,
+            false,
+            "down",
+          );
+        }
+      } else body += item(o, "row" + i, x, y, w, h);
+    }
+    if (id === "keys") small("resetall", "Reset Keys", 0, 692, span * 0.32, 61, () => send({ t: "resetkeys" }));
+    if (id === "lang") small("fonts", "Font Settings", 0, 692, span * 0.32, 61, () => openPage("font"));
+    if (id === "packs") small("import", "Add Pack", 0, 692, span * 0.32, 61, () => zip.click());
+    const pager = groups.length > 1,
+      px = id === "keys" || search ? span * 0.35 : 0;
+    if (pager) {
+      small("previous", "Previous page", px, 697, 47, 51, tab ? () => turn(-1) : null, false, "prev");
+      body += text(tab + 1 + " / " + lastCount, px + 83, 722, 15);
+      small("next", "Next page", px + 118, 697, 47, 51, tab < lastCount - 1 ? () => turn(1) : null, false, "next");
+    }
+    const bw = narrow ? 134 : 242;
+    body += hot(
+      "done",
+      "Done",
+      span - bw,
+      692,
+      bw,
+      62,
+      tile(bw, 62, true) +
+        icon("check", bw / 2 - 42, 30, 21) +
+        text("Done", bw / 2 + 17, 30, 18) +
+        star(bw - 21, 6, 1, orchid),
+      back,
+    );
+    if (id === "options" && !pager)
+      body += icon("lock", 10, 724, 16) + label("Telemetry Data - Off", 32, 724, 14, span - bw - 42, MIST);
+    if (id === "lang") body += label(p.note ?? "Translations may be incomplete.", 0, 675, 12, span, MIST);
+    if (id === "packs") body += label("Drop a ZIP here to add a pack.", 0, 675, 12, span, MIST);
+    const spot = PLACES[p.place] ?? PLACES.cave ?? ["", "", ""];
+    if (!narrow && id === "packs")
+      body += icon("pin", span - 144, 673, 16) + label(spot[0], span - 125, 673, 13, 125, orchid);
+    if (!narrow && id !== "packs") {
+      const at = width * 0.776,
+        yy = height - 100;
+      if (id === "skin") right += group(sc(at, height / 2 + 202, 0.92), displayPlayer());
+      else {
+        right +=
+          icon("pin", at - 92, yy - 50, 19) + text(spot[2].toUpperCase(), at + 15, yy - 50, 13, hue(0), "middle", 2);
+        right +=
+          text(spot[0], at, yy - 8, 28, "white", "middle", 1, 420) +
+          text(spot[1], at, yy + 32, 14, "#f1e7ff", "middle", 1, 425);
+      }
+    }
+    let tools = control("volume", "", width - 107, 54, 49, 49, muted ? "mute" : "sound", toggleAudio);
+    if (document.fullscreenEnabled)
+      tools += control(
+        "expand",
+        "",
+        width - 49,
+        54,
+        49,
+        49,
+        document.fullscreenElement ? "shrink" : "full",
+        () => void fullscreen(),
+      );
+    return (
+      rect(0, 0, W, H, paint("localShade")) +
+      rect(0, 0, W, H, paint("floor")) +
+      group(
+        sc(0, 0, k),
+        group(sc(left, top), body, 'id="u-sheet"') + group(sc(0, 0), right, 'id="u-location"') + (narrow ? "" : tools),
+      )
+    );
+  }
+
   function drawScene(W: number, H: number): string {
+    return themeDefs() + compose(W, H);
+  }
+  function compose(W: number, H: number): string {
+    searchRect = null;
+    const open = pages[screenName];
+    if (open) return drawOptions(open, W, H);
+    // Settings, or Game Options for the tick before the game's pages arrive (they're drawn then).
+    const home = screenName === "home";
     actions = {};
     const mobile = W / H < 1.08;
     const k = mobile ? Math.min(W / 410, H / 815) : Math.min(W / 1440, H / 810);
@@ -605,8 +1347,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     const cy = H * 0.5;
     let result =
       rect(0, 0, W, H, paint("veil")) + rect(0, 0, W, H, paint("horizon")) + rect(0, 0, W, H, paint("vignette"));
-    if (screenName !== "home") result += rect(0, 0, W, H, "#100a20", 0.42);
-    const short = mobile && screenName !== "home";
+    if (!home) result += rect(0, 0, W, H, "#100a20", 0.42);
+    const short = mobile && !home;
     const size = mobile ? k : Math.min(1.12 * k, v);
     const nameW = mobile ? Math.min(W * 0.84, 357 * v) : k * 663,
       row = mobile ? Math.min(W * 0.865, 387 * v) : k * 590;
@@ -616,15 +1358,14 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     let menu = "",
       player = "",
       toolbar = "";
-    const button = (id: string, label: string, y: number, sym: string, action: Action, big = false): string =>
-      control(id, label, fx, y, row, (mobile ? (big ? 69 : 59) : big ? 94 : 80) * size, sym, action, big);
-    if (screenName === "home") {
+    const button = (id: string, name: string, y: number, sym: string, action: Action, big = false): string =>
+      control(id, name, fx, y, row, (mobile ? (big ? 69 : 59) : big ? 94 : 80) * size, sym, action, big);
+    if (home) {
       const center = mobile ? cy - 282 * v : cy - 165 * size;
-      menu += title(nameW, fx, center);
-      menu += caption("STORY MODE", fx, center + nameW * 0.219, nameW * 0.8);
+      menu += title(nameW, fx, center) + caption("STORY MODE", fx, center + nameW * 0.219, nameW * 0.8);
       const start = mobile ? cy + 235 * v : cy + 88 * size;
       menu += button("start", "Start your journey", start, "play", startJourney, true);
-      menu += button("settings", "Settings", start + (mobile ? 80 : 108) * size, "settings", () => page_("settings"));
+      menu += button("settings", "Settings", start + (mobile ? 80 : 108) * size, "settings", () => go("settings"));
     } else {
       const rows: [string, string, string, Action][] = [
         ["audio", "Sound: " + (muted ? "Off" : "On"), muted ? "mute" : "sound", toggleAudio],
@@ -634,19 +1375,18 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
           "motion",
           () => {
             motion = !motion;
-            save(STORE.motion, motion ? "1" : "0");
+            store(STORE.motion, motion ? "1" : "0");
             reset();
             refresh();
           },
         ],
-        ["options", "Game Options", "settings", () => ask("options")],
+        ["options", "Game Options", "settings", () => openPage("options")],
       ];
       if (skin) rows.push(["clear", "Remove Skin", "skin", removeSkin]);
-      rows.push(["done", "Done", "check", () => page_("home")]);
-      const step = Math.min(98, (H / size - 260) / rows.length) * size;
-      const top = cy - ((rows.length - 1) * step) / 2 + 50 * size;
+      rows.push(["done", "Done", "check", () => go("home")]);
+      const top = cy - (rows.length - 1) * 49 * size + 50 * size;
       menu += text("Settings", fx, top - 111 * size, 34 * size);
-      rows.forEach(([id, label, sym, action], i) => (menu += button(id, label, top + i * step, sym, action)));
+      rows.forEach(([id, name, sym, action], i) => (menu += button(id, name, top + i * 98 * size, sym, action)));
     }
     if (!short) {
       player = group(sc(ax, feet, playerScale), displayPlayer());
@@ -679,26 +1419,370 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
         fn,
       );
     });
-    return result + menu + player + toolbar;
+    return result + group(sc(0, 0), menu, 'id="u-menuLayer"') + group(sc(0, 0), player, 'id="u-hero"') + toolbar;
   }
 
-  // Input and state.
-  let loadID = 0;
-  let drag: { id: number; left: number; top: number; x: number; y: number } | null = null;
-  let dx = 0,
-    dy = 0,
-    x = 0,
-    y = 0,
-    lastFrame = 0,
-    lastPose = 0;
+  // Backgrounds: each place's picture, small first, then large for big screens; crossfaded.
+  const images: Record<string, Promise<HTMLImageElement> | undefined> = {};
+  let currentImage: HTMLImageElement | null = null;
+  let serial = 0;
+  function decoded(key: string, large = false): Promise<HTMLImageElement> {
+    const id = key + (large ? "-lg" : "-sm");
+    let found = images[id];
+    if (!found) {
+      found = picture("unstable/" + id + ".webp").then(async (url) => {
+        const img = new Image();
+        img.alt = "";
+        img.decoding = "async";
+        img.className = "place " + key;
+        img.src = url;
+        await img.decode();
+        return img;
+      });
+      found.catch(() => (images[id] = undefined));
+      images[id] = found;
+    }
+    return found;
+  }
+  function background(): void {
+    const key = pages[screenName]?.place ?? "cave";
+    const large = Math.max(page.innerWidth, page.innerHeight * 1.77) * page.devicePixelRatio > 2200;
+    const sig = key + String(large);
+    if (sig === geo) return;
+    geo = sig;
+    const token = ++serial;
+    const show = (img: HTMLImageElement | null): void => {
+      if (token !== serial || img === currentImage) return;
+      const old = currentImage;
+      currentImage = img;
+      for (const child of [...rack.children]) if (child !== old && child !== img) child.remove();
+      if (img) {
+        img.getAnimations().forEach((a) => a.cancel());
+        rack.append(img);
+        if (motion && key === "capital-city" && screenName === "options" && !old && img === rack.children[0]) {
+          img.animate(
+            [
+              { scale: "1.063", translate: "-1.6% 0" },
+              { scale: "1", translate: "0 0" },
+            ],
+            { duration: 610, easing: "cubic-bezier(.18,.74,.16,1)" },
+          );
+        }
+        img.style.opacity = "1";
+        if (motion) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: "ease-out" });
+      }
+      if (old) {
+        const drop = (): void => {
+          if (currentImage !== old) old.remove();
+        };
+        if (motion && !img) old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 210 }).finished.then(drop, drop);
+        else if (img && motion) page.setTimeout(drop, 290);
+        else drop();
+      }
+    };
+    if (key === "cave") {
+      show(null);
+      return;
+    }
+    decoded(key)
+      .then((img) => {
+        if (token !== serial) return;
+        show(img);
+        if (large) {
+          decoded(key, true)
+            .then((full) => {
+              if (token !== serial) return;
+              page.setTimeout(() => show(full), key === "capital-city" ? 630 : 280);
+              // Only one large picture is kept decoded at a time.
+              for (const s of Object.keys(images)) if (s.endsWith("-lg") && s !== key + "-lg") images[s] = undefined;
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => show(null));
+  }
+  async function preload(): Promise<void> {
+    for (const key of ["capital-city", "spawn", "highwater-city", "clownpierce-castle", "merchant-city"]) {
+      await new Promise((r) => page.setTimeout(r, 130));
+      try {
+        await decoded(key);
+      } catch {
+        // Fetched again when needed.
+      }
+    }
+  }
+
+  // Animations, as the design's arrive(), intro() and redraw().
+  function arrive(): void {
+    const sheet = $("#u-sheet");
+    if (!sheet) return;
+    const ease = "cubic-bezier(.16,.85,.21,1)";
+    const reveal = (el: Element | null, frames: Keyframe[], duration: number, delay = 0): void => {
+      el?.animate(frames, { duration, delay, easing: ease, fill: "backwards" });
+    };
+    const rise = [
+      { opacity: 0, translate: "0 17px" },
+      { opacity: 1, translate: "0 0" },
+    ];
+    reveal(
+      sheet,
+      [
+        { opacity: 0, translate: "-28px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      290,
+    );
+    reveal($("#u-rule"), [{ scale: "0 1" }, { scale: "1 1" }], 380, 28);
+    reveal(
+      $("#u-beacon"),
+      [
+        { opacity: 0, translate: "-74px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      340,
+      80,
+    );
+    reveal($("#u-location"), rise, 380, 95);
+    sheet.querySelectorAll("[data-act]").forEach((el, i) => reveal(el, rise, 260, 25 + Math.ceil(i / 2) * 19));
+    const flare = $("#u-flare");
+    if (flare) {
+      flare.animate(
+        [
+          { opacity: 0, translate: "-104px 0" },
+          { opacity: 1, offset: 0.32 },
+          { opacity: 0, translate: "0 0" },
+        ],
+        { duration: 410, easing: "ease-out" },
+      );
+      [...flare.children].forEach((el, i) => {
+        const a = i * 2.4,
+          d = 16 + 8 * (i % 4);
+        el.animate([{ translate: "0 0" }, { translate: Math.cos(a) * d + "px " + Math.sin(a) * d + "px" }], {
+          duration: 390,
+          easing: "ease-out",
+        });
+      });
+    }
+  }
+  function intro(): void {
+    if (!motion) return;
+    const opts = { duration: 550, easing: "cubic-bezier(.18,.8,.22,1)" };
+    $("#u-menuLayer")?.animate(
+      [
+        { opacity: 0, translate: "0 28px" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      opts,
+    );
+    $("#u-hero")?.animate(
+      [
+        { opacity: 0, translate: "24px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      { ...opts, delay: 70, fill: "backwards" },
+    );
+    world.animate([{ scale: "1.065" }, { scale: "1" }], { ...opts, duration: 830 });
+  }
+  function redraw(dir: number, grand = false): void {
+    refresh(false);
+    const el = $("#u-sheet") ?? $("#u-menuLayer");
+    if (motion && grand) {
+      arrive();
+      return;
+    }
+    if (motion && el)
+      el.animate(
+        [
+          { opacity: 0.26, translate: dir * 18 + "px 0" },
+          { opacity: 1, translate: "0px 0" },
+        ],
+        { duration: 175, easing: "cubic-bezier(.18,.78,.2,1)" },
+      );
+  }
+
+  // Navigation. The game hears of each page change: leaving a page applies it, as its screen would on closing.
+  function openPage(id: string): void {
+    route.push([screenName, section, tab, filter, document.activeElement?.getAttribute("data-act") ?? null]);
+    screenName = id;
+    section = tab = 0;
+    filter = capture = "";
+    slider = null;
+    send({ t: "page", id });
+    bridge.wantsModel = true;
+    redraw(1, id === "options");
+  }
+  function back(): void {
+    const [id, s, t, f, focus] = route.pop() ?? ["settings", 0, 0, "", null];
+    screenName = id;
+    section = s;
+    tab = t;
+    filter = f;
+    capture = "";
+    slider = null;
+    send({ t: "page", id });
+    redraw(-1);
+    if (focus) scene.querySelector<SVGElement>('[data-act="' + focus + '"]')?.focus({ preventScroll: true });
+  }
+  function go(name: string): void {
+    screenName = name;
+    route.length = 0;
+    send({ t: "page", id: name });
+    bridge.wantsModel = name !== "home";
+    redraw(name === "home" ? -1 : 1);
+  }
+  function turn(d: number): void {
+    if (tab + d >= 0 && tab + d < lastCount) {
+      tab += d;
+      redraw(d);
+    }
+  }
+
+  // Sliders: dragged here, applied by the game (at most once a frame while dragging).
+  function adjust(id: string, pos: number, done: boolean): void {
+    const reg = registry[id];
+    if (!reg) return;
+    reg.o = { ...reg.o, pos: Math.max(0, Math.min(1, pos)) };
+    const bar = document.getElementById("u-bar" + id);
+    if (bar) bar.innerHTML = sliderFace(reg.o, reg.w, reg.h);
+    const now = performance.now();
+    if (done || now - slideSent > 16) {
+      slideSent = now;
+      send({ t: "slide", id: reg.o.id, pos: reg.o.pos, done });
+    }
+  }
+  function moveBar(e: PointerEvent): void {
+    if (slider) adjust(slider.id, (e.clientX - slider.l) / slider.w, false);
+  }
+  function finishBar(e?: PointerEvent): void {
+    if (!slider) return;
+    const { id, l, w } = slider;
+    slider = null;
+    const reg = registry[id];
+    if (reg) adjust(id, e ? (e.clientX - l) / w : (reg.o.pos ?? 0), true);
+  }
+  const controlAt = (target: EventTarget | null): HTMLElement | null =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-act]") : null;
+  scene.addEventListener("pointerdown", (e) => {
+    const b = controlAt(e.target);
+    if (capture) {
+      // Binding a key: a mouse button is the key (DOM 0 left, 1 middle, 2 right; the game's 0, 2, 1).
+      e.preventDefault();
+      e.stopPropagation();
+      send({ t: "mouse", button: [0, 2, 1][e.button] ?? e.button });
+      return;
+    }
+    if (!b?.hasAttribute("data-slide")) return;
+    const id = b.dataset.act ?? "";
+    const reg = registry[id];
+    if (!reg || reg.o.off) return;
+    e.stopPropagation();
+    e.preventDefault();
+    b.focus({ preventScroll: true });
+    const box = b.firstElementChild?.getBoundingClientRect();
+    if (!box) return;
+    slider = { id, l: box.left + (box.width * 24) / reg.w, w: (box.width * (reg.w - 48)) / reg.w, h: reg.h };
+    scene.setPointerCapture(e.pointerId);
+    moveBar(e);
+  });
+  scene.addEventListener("pointermove", moveBar);
+  scene.addEventListener("lostpointercapture", () => finishBar());
+  scene.addEventListener("pointerup", (e) => finishBar(e));
+  page.addEventListener(
+    "wheel",
+    (e) => {
+      if (
+        !visible ||
+        !pages[screenName] ||
+        lastCount < 2 ||
+        performance.now() - wheelTime < 200 ||
+        Math.abs(e.deltaY) < 1 ||
+        capture ||
+        slider
+      )
+        return;
+      wheelTime = performance.now();
+      turn(Math.sign(e.deltaY));
+    },
+    { passive: true },
+  );
+  function optionsKey(e: KeyboardEvent): boolean {
+    if (!pages[screenName]) return false;
+    if (capture) {
+      // The game binds the key itself (it sees every key, Escape cancelling); the menu stays still.
+      e.preventDefault();
+      if (!e.repeat) {
+        capture = "";
+        page.setTimeout(() => refresh(), 0);
+      }
+      return true;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (slider) finishBar();
+      back();
+      sound("back");
+      return true;
+    }
+    if (e.target === searchBox) return true;
+    const reg = registry[controlAt(e.target)?.dataset.act ?? ""];
+    if (reg && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      send({ t: "nudge", id: reg.o.id, dir: e.key === "ArrowRight" ? 1 : -1 });
+      return true;
+    }
+    if (e.key === "PageDown" || e.key === "PageUp") {
+      e.preventDefault();
+      turn(e.key === "PageDown" ? 1 : -1);
+      return true;
+    }
+    return false;
+  }
+  searchBox.addEventListener("input", () => {
+    filter = searchBox.value;
+    tab = 0;
+    refresh(false);
+  });
+  searchBox.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+  // Resource packs: the ZIP goes to the game, which adds it to its packs folder.
+  function packs(files: FileList | null): void {
+    for (const f of Array.from(files ?? [])) {
+      if (!/\.zip$/i.test(f.name)) {
+        notify("Choose a ZIP resource pack.");
+        continue;
+      }
+      if (f.size > 268435456) {
+        notify("This pack is too large.");
+        continue;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const url = String(reader.result);
+        send({ t: "packfile", name: f.name, data: url.slice(url.indexOf(",") + 1) });
+        notify("Adding " + f.name);
+      };
+      reader.onerror = () => notify("Could not open " + f.name);
+      reader.readAsDataURL(f);
+    }
+    if (screenName === "packs") {
+      tab = section = 0;
+      filter = "";
+    }
+  }
+  zip.addEventListener("change", () => {
+    packs(zip.files);
+    zip.value = "";
+  });
+  stage.addEventListener("dragover", (e) => e.preventDefault());
+  stage.addEventListener("drop", (e) => {
+    e.preventDefault();
+    if (screenName === "packs") packs(e.dataTransfer?.files ?? null);
+  });
+
   function notify(message: string): void {
     page.clearTimeout(timer);
     notice.textContent = message;
     timer = page.setTimeout(() => (notice.textContent = ""), 4200);
-  }
-  function page_(name: "home" | "settings"): void {
-    screenName = name;
-    refresh(false);
   }
   function refresh(restore = true): void {
     if (!visible) return;
@@ -707,11 +1791,20 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       h = page.innerHeight;
     view.setAttribute("viewBox", "0 0 " + w + " " + h);
     root.classList.toggle("still", !motion);
+    slider = null;
     scene.innerHTML = drawScene(w, h);
+    background();
+    stage.style.cssText = "--shine:" + orchid + ";--ink:" + hue(3);
+    searchBox.hidden = !searchRect;
+    if (searchRect) {
+      const [l, t, b, d] = searchRect;
+      searchBox.style.cssText =
+        "left:" + l + "px;top:" + t + "px;width:" + b + "px;height:" + d + "px;font-size:" + d * 0.48 + "px";
+      if (searchBox.value !== filter) searchBox.value = filter;
+    }
     surfaces = surfaces.filter((f) => f.animated).map((f) => ({ ...f, node: document.getElementById(f.id) }));
     pose(performance.now());
-    if (active)
-      (document.querySelector('[data-act="' + active + '"]') as SVGElement | null)?.focus({ preventScroll: true });
+    if (active) document.querySelector<SVGElement>('[data-act="' + active + '"]')?.focus({ preventScroll: true });
   }
   function pose(now: number): void {
     for (const f of surfaces) f.node?.setAttribute("transform", f.mat(motion ? now / 1000 : 0));
@@ -719,7 +1812,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   function toggleAudio(): void {
     muted = !muted;
     bridge.muted = muted;
-    save(STORE.muted, muted ? "1" : "0");
+    store(STORE.muted, muted ? "1" : "0");
     if (!muted) sound("tap");
     refresh();
   }
@@ -732,7 +1825,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   }
   function startJourney(): void {
     // The campaign's hook: a listener may cancel this to start its own flow; else the game opens the story world.
-    if (page.dispatchEvent(new CustomEvent("unstable:journey", { cancelable: true }))) ask("start");
+    if (page.dispatchEvent(new CustomEvent("unstable:mission", { cancelable: true, detail: { id: 1 } }))) ask("start");
   }
   async function fullscreen(): Promise<void> {
     try {
@@ -746,50 +1839,44 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     const fn = actions[id];
     if (!fn || busy) return;
     try {
-      sound(id === "start" ? "start" : id === "done" ? "back" : "tap");
+      sound(id === "options" ? "enter" : id === "start" ? "start" : id === "done" ? "back" : "tap");
     } catch {
       // No audio: the pick still counts.
     }
     fn();
   }
-  const controlAt = (target: EventTarget | null): HTMLElement | null =>
-    (target as Element | null)?.closest?.("[data-act]") as HTMLElement | null;
   scene.addEventListener("click", (e) => {
     const b = controlAt(e.target);
-    if (b?.dataset.act) activate(b.dataset.act);
+    if (b?.dataset.act && !b.hasAttribute("data-slide")) activate(b.dataset.act);
   });
   scene.addEventListener("pointerover", (e) => {
-    if (
-      e.pointerType === "mouse" &&
-      audio &&
-      !drag &&
-      controlAt(e.target) !== controlAt(e.relatedTarget ?? stage) &&
-      controlAt(e.target)
-    )
+    const over = controlAt(e.target);
+    if (e.pointerType === "mouse" && audio && !slider && over && over !== controlAt(e.relatedTarget ?? stage))
       sound("hover");
   });
   document.addEventListener("keydown", (e) => {
-    if (!visible) return;
+    if (!visible || optionsKey(e)) return;
     const focus = controlAt(e.target);
     if (e.key === "Escape" && screenName !== "home") {
       e.preventDefault();
-      page_("home");
+      go("home");
       sound("back");
     } else if (e.key === "Enter" || e.key === " ") {
-      if (e.repeat) return;
+      if (e.repeat || e.target === searchBox) return;
       e.preventDefault();
       if (focus?.dataset.act) activate(focus.dataset.act);
       else if (screenName === "home") activate("start");
     } else if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
       e.preventDefault();
-      const list = [...scene.querySelectorAll<SVGElement>("[data-act]")];
-      const index = focus ? list.indexOf(focus as unknown as SVGElement) : -1;
+      const list = [...scene.querySelectorAll<HTMLElement>("[data-act]")];
+      const index = focus ? list.indexOf(focus) : -1;
       const step = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
       list[index === -1 ? 0 : (index + step + list.length) % list.length]?.focus({ preventScroll: true });
     }
   });
 
-  // Skins: the PNG stays on the player's device.
+  // Skins: the PNG stays on the player's device; the game gets a copy for the player in the world.
+  let loadID = 0;
   function giveGame(url: string): void {
     bridge.skinData = url.slice(url.indexOf(",") + 1);
     bridge.skinSlim = slim;
@@ -799,7 +1886,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     loadID++;
     skin = null;
     slim = false;
-    save(STORE.skin, null);
+    store(STORE.skin, null);
     bridge.skinData = "";
     bridge.skinSlim = false;
     bridge.skinVersion++;
@@ -823,13 +1910,12 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       if (!pixels.some((a, i) => i % 4 === 3 && a)) throw new Error("empty");
       // Slim (Alex) arms leave the 4th column of the right arm's front clear.
       slim = image.height === 64 && [54, 55].every((px) => !pixels[(64 * 25 + px) * 4 + 3]);
-      const atlas = $<SVGImageElement>("#u-atlas");
       atlas.setAttribute("height", String(image.height));
       atlas.setAttribute("href", url);
       atlas.setAttributeNS(XLINK, "xlink:href", url);
       skin = { height: image.height };
       giveGame(url);
-      if (remember && !save(STORE.skin, url)) notify("Skin changes apply to this session only.");
+      if (remember && !store(STORE.skin, url)) notify("Skin changes apply to this session only.");
       refresh();
     } catch {
       if (remember) notify("Choose a 64×64 or 64×32 PNG skin.");
@@ -850,6 +1936,13 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   });
 
   // Mouse follow and drag share one damped camera; the interface stays anchored.
+  let drag: { id: number; left: number; top: number; x: number; y: number } | null = null;
+  let dx = 0,
+    dy = 0,
+    x = 0,
+    y = 0,
+    lastFrame = 0,
+    lastPose = 0;
   function reset(): void {
     drag = null;
     dx = dy = 0;
@@ -860,13 +1953,13 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     }
   }
   stage.addEventListener("pointerdown", (e) => {
-    if (controlAt(e.target) || e.target === picker || e.button !== 0 || drag || !motion) return;
+    if (pages[screenName] || controlAt(e.target) || e.target === picker || e.button !== 0 || drag || !motion) return;
     stage.setPointerCapture(e.pointerId);
     drag = { id: e.pointerId, left: e.clientX, top: e.clientY, x, y };
     stage.classList.add("drag");
   });
   page.addEventListener("pointermove", (e) => {
-    if (!motion || !visible) return;
+    if (!motion || !visible || pages[screenName]) return;
     if (drag) {
       if (e.pointerId !== drag.id) return;
       const limit = (n: number, s: number): number => s * 0.026 * Math.tanh(n / (s * 0.026));
@@ -899,14 +1992,14 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       raf = 0;
       return;
     }
-    if (motion) {
+    if (motion && !document.hidden && (!pages[screenName] || surfaces.length)) {
       const k = 1 - Math.exp(-Math.min(65, now - lastFrame) * (drag ? 0.034 : 0.009));
       if (Math.abs(dx - x) + Math.abs(dy - y) > 0.01) {
         x += (dx - x) * k;
         y += (dy - y) * k;
         world.style.transform = "translate3d(" + x.toFixed(3) + "px," + y.toFixed(3) + "px,0)";
       }
-      if (now - lastPose > 15) {
+      if (surfaces.length && now - lastPose > 30) {
         pose(now);
         lastPose = now;
       }
@@ -915,24 +2008,36 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     raf = page.requestAnimationFrame(frame);
   }
 
-  /** Shown over the game's menu screen; while a world plays, the scene and the decoded background go. */
+  /** Shown over the game's menu screen; while a world plays, the scene and the decoded pictures go. */
   function setVisible(show: boolean): void {
     visible = show;
     root.hidden = !show;
-    // For the browser checks (ci-steps.txt), which wait for these.
-    console.log(show ? "[Unstable] Menu shown" : "[Unstable] Menu hidden");
     busy = false;
     pending = "";
+    // For the browser checks (ci-steps.txt), which wait for these.
+    console.log(show ? "[Unstable] Menu shown" : "[Unstable] Menu hidden");
     if (show) {
+      bridge.wantsModel = screenName !== "home";
       if (worldUrl) world.src = worldUrl;
+      geo = "";
       refresh(false);
+      if (!shownOnce) {
+        shownOnce = true;
+        intro();
+        void preload();
+      }
       if (raf === 0) raf = page.requestAnimationFrame(frame);
     } else {
       if (raf !== 0) page.cancelAnimationFrame(raf);
       raf = 0;
+      if (slider) finishBar();
+      capture = "";
       scene.innerHTML = "";
       surfaces = [];
       world.removeAttribute("src");
+      for (const child of [...rack.children]) child.remove();
+      currentImage = null;
+      for (const key of Object.keys(images)) images[key] = undefined;
       reset();
       void audio?.suspend();
     }
@@ -941,4 +2046,4 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   const stored = load(STORE.skin);
   if (stored?.startsWith("data:image/png;base64,")) void importSkin(stored, false);
 }
-/* eslint-enable @typescript-eslint/no-base-to-string, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-unnecessary-condition, @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/non-nullable-type-assertion-style, @typescript-eslint/restrict-plus-operands -- end of the port */
+/* eslint-enable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- end of the port */

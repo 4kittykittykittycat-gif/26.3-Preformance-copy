@@ -13,8 +13,17 @@ public interface MenuBridge {
     /** Shows the menu over the game, or hides it and lets its resources go. */
     void setVisible(boolean visible);
 
-    /** What the player picked since the last call ({@code start}, {@code options}), or "". */
+    /** What the player picked since the last call ({@code start}), or "". */
     String takeAction();
+
+    /** The Game Options pages' events since the last call, as a JSON array ({@link MenuModel}), or "". */
+    String takeEvents();
+
+    /** Whether the page shows Game Options, and so wants its pages ({@link #putModel}). */
+    boolean wantsModel();
+
+    /** Gives the page the Game Options pages and their values, as JSON ({@link MenuModel}). */
+    void putModel(String json);
 
     /** The menu's sound toggle: off silences the game too. */
     boolean muted();

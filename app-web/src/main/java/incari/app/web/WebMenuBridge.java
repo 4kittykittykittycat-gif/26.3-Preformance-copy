@@ -25,6 +25,21 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public String takeEvents() {
+        return events();
+    }
+
+    @Override
+    public boolean wantsModel() {
+        return wants();
+    }
+
+    @Override
+    public void putModel(String json) {
+        model(json);
+    }
+
+    @Override
     public boolean muted() {
         return isMuted();
     }
@@ -52,6 +67,15 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(script = "return window.__unstable.takeAction() || '';")
     private static native String action();
+
+    @JSBody(script = "return window.__unstable.takeEvents() || '';")
+    private static native String events();
+
+    @JSBody(script = "return !!window.__unstable.wantsModel;")
+    private static native boolean wants();
+
+    @JSBody(params = "json", script = "window.__unstable.putModel(json);")
+    private static native void model(String json);
 
     @JSBody(script = "return !!window.__unstable.muted;")
     private static native boolean isMuted();

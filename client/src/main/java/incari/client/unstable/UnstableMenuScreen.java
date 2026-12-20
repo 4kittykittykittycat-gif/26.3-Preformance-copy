@@ -1,6 +1,8 @@
 package incari.client.unstable;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -23,6 +25,12 @@ public final class UnstableMenuScreen extends Screen {
     @Override
     public boolean shouldCloseOnEsc() {
         return false;
+    }
+
+    /** A key bound on the menu's Key Binds page takes the next key pressed. */
+    @Override
+    public boolean keyPressed(final KeyEvent event) {
+        return Unstable.keyPressed(InputConstants.getKey(event)) || super.keyPressed(event);
     }
 
     @Override
