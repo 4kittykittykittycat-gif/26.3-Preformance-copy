@@ -137,7 +137,7 @@ final class Bandits {
         this.tick++;
         Mannequin[] alive = new Mannequin[5];
         for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof Mannequin mannequin) {
+            if (entity instanceof Mannequin mannequin && mannequin.isAlive()) {
                 for (int id = 0; id < 5; id++) {
                     if (entity.entityTags().contains(TAG + "_" + id)) {
                         alive[id] = mannequin;
@@ -151,10 +151,9 @@ final class Bandits {
             if (down.contains(id)) {
                 continue;
             }
-            if (alive[id] == null || !alive[id].isAlive()) {
+            if (alive[id] == null) {
                 // Dead (fire included) or gone: it counts once, by its ID.
                 fallen.add(id);
-                alive[id] = null;
             } else {
                 count++;
                 if (this.brains[id] == null) {
@@ -194,7 +193,7 @@ final class Bandits {
         boolean rotate = this.tick >= this.rotateAt;
         for (int slot = 0; slot < ENGAGED; slot++) {
             int id = this.engaged[slot];
-            if (id >= 0 && (alive[id] == null || rotate && slot == (this.tick / 60) % ENGAGED)) {
+            if (id >= 0 && (alive[id] == null || (rotate && slot == (this.tick / 60) % ENGAGED))) {
                 if (id >= 0 && this.brains[id] != null) {
                     this.brains[id].waited = 0;
                 }
@@ -242,7 +241,7 @@ final class Bandits {
         double flat = Math.hypot(target.x - me.x, target.z - me.z);
         float charge = Math.min(1.0F, (brain.sinceSwing + 0.5F) / CHARGE_TICKS);
 
-        if (this.eat(level, player, bandit, brain, distance, engagedNow)) {
+        if (this.eat(player, bandit, brain, distance, engagedNow)) {
             return;
         }
         if (this.mine(level, player, bandit, brain, distance)) {
@@ -343,7 +342,7 @@ final class Bandits {
         bandit.setSpeed((float) bandit.getAttributeValue(Attributes.MOVEMENT_SPEED));
 
         // Jumps: the path's steps, a wall, a crit, or getting unstuck.
-        boolean jump = brain.jumpNext || bandit.horizontalCollision && bandit.onGround() && length > 0.2;
+        boolean jump = brain.jumpNext || (bandit.horizontalCollision && bandit.onGround() && length > 0.2);
         brain.jumpNext = false;
         if (engagedNow && bandit.onGround() && !player.isBlocking() && !bandit.isUsingItem()
                 && distance < REACH + 0.6 && brain.sinceSwing >= CHARGE_TICKS - 7 && brain.sinceSwing <= CHARGE_TICKS - 4
@@ -492,7 +491,7 @@ final class Bandits {
      * ticks), steak when a little hurt and nobody is close. A mannequin has no hunger bar, so steak
      * stands in for the regeneration a full bar gives: 4 health when it's finished. Returns true while eating (the bandit does nothing else).
      */
-    private boolean eat(ServerLevel level, ServerPlayer player, Mannequin bandit, Brain brain, double distance, boolean engagedNow) {
+    private boolean eat(ServerPlayer player, Mannequin bandit, Brain brain, double distance, boolean engagedNow) {
         if (brain.eating != 0) {
             if (bandit.isUsingItem()) {
                 // Back off while chewing, a little sideways.
