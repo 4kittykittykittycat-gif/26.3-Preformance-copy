@@ -25,6 +25,17 @@ final class Doors {
         }
     }
 
+    /** Whether a world position is part of any mission door (bandits never mine these). */
+    static boolean inAny(net.minecraft.core.BlockPos pos) {
+        for (Door door : new Door[] {SOUTH_GATE, VAULT_DOOR, EAST_DOOR, EAST_GAP}) {
+            if (pos.getX() >= door.x0() && pos.getX() <= door.x1() && pos.getZ() >= door.z0() && pos.getZ() <= door.z1()
+                    && pos.getY() >= door.y0() + 64 && pos.getY() <= door.y1() + 64) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static final Door SOUTH_GATE = new Door(-4, 1, 42, 4, 6, 43, Blocks.IRON_BARS.defaultBlockState());
     static final Door VAULT_DOOR = new Door(-3, 1, 20, 3, 6, 22, Blocks.IRON_BLOCK.defaultBlockState());
     static final Door EAST_DOOR = new Door(19, 1, -2, 22, 5, 2, Blocks.IRON_BLOCK.defaultBlockState());

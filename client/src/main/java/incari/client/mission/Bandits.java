@@ -16,12 +16,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.Mannequin;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -90,6 +93,7 @@ final class Bandits {
             set(bandit, Attributes.MOVEMENT_SPEED, WALK_SPEED);
             set(bandit, Attributes.STEP_HEIGHT, 0.6);
             Brain brain = new Brain(id, level.getRandom());
+            brain.sword = bandit.getMainHandItem().copy();
             // Staggered starts: they don't all arrive on the same tick.
             brain.sinceSwing = -id * 3;
             this.brains[id] = brain;
@@ -155,6 +159,9 @@ final class Bandits {
                 count++;
                 if (this.brains[id] == null) {
                     this.brains[id] = new Brain(id, level.getRandom());
+                    if (alive[id].getMainHandItem().is(Items.DIAMOND_SWORD)) {
+                        this.brains[id].sword = alive[id].getMainHandItem().copy();
+                    }
                 }
             }
         }
@@ -170,9 +177,10 @@ final class Bandits {
             for (int id = 0; id < 5; id++) {
                 Brain brain = this.brains[id];
                 if (alive[id] != null && brain != null) {
-                    line.append(String.format(" | %d %s (%.1f,%.1f) d%.1f path%d stuck%d swings%d hits%d crits%d blocks%d",
+                    line.append(String.format(" | %d %s (%.1f,%.1f) d%.1f path%d stuck%d swings%d hits%d crits%d blocks%d eats%d gaps%d mines%d hp%.1f",
                             id, this.isEngaged(id) ? "E" : "w", alive[id].getX(), alive[id].getZ(), alive[id].distanceTo(player),
-                            brain.path.size(), brain.stuck, brain.swings, brain.hits, brain.crits, brain.blocks));
+                            brain.path.size(), brain.stuck, brain.swings, brain.hits, brain.crits, brain.blocks,
+                            brain.eats, brain.gaps, brain.mines, alive[id].getHealth()));
                 }
             }
             line.append(String.format(" | player hp %.1f", player.getHealth()));
@@ -234,6 +242,12 @@ final class Bandits {
         double flat = Math.hypot(target.x - me.x, target.z - me.z);
         float charge = Math.min(1.0F, (brain.sinceSwing + 0.5F) / CHARGE_TICKS);
 
+        if (this.eat(level, player, bandit, brain, distance, engagedNow)) {
+            return;
+        }
+        if (this.mine(level, player, bandit, brain, distance)) {
+            return;
+        }
         this.updateShield(level, player, bandit, brain, distance, engagedNow, charge);
 
         // Where to stand.
@@ -397,6 +411,10 @@ final class Bandits {
             brain.goalCell = goalCell;
             brain.next = 0;
             brain.repath = 15;
+            if (brain.path.isEmpty() && flat > 2.5) {
+                // No way there at all: the pickaxe makes one.
+                brain.stuck = Math.max(brain.stuck, 40);
+            }
         }
         while (brain.next < brain.path.size()) {
             BlockPos node = brain.path.get(brain.next);
@@ -456,12 +474,161 @@ final class Bandits {
             brain.path = List.of();
             brain.repath = 0;
         }
+        if (brain.stuck >= 40 && brain.mining == null) {
+            // Still boxed in: dig out toward the player with the pickaxe.
+            brain.mining = this.blocker(bandit, player);
+            brain.mined = 0;
+        }
         if (brain.stuck > 160 && !player.hasLineOfSight(bandit)) {
             int[] at = ANCHORS[brain.id];
             bandit.teleportTo(at[0] + 0.5, 65, at[1] + 0.5);
             brain.stuck = 0;
             brain.path = List.of();
         }
+    }
+
+    /**
+     * Eating, as a player would: a golden apple when hurt badly (backing off while it goes down, 32
+     * ticks), steak when a little hurt and nobody is close. A mannequin has no hunger bar, so steak
+     * stands in for the regeneration a full bar gives: 4 health when it's finished. Returns true while eating (the bandit does nothing else).
+     */
+    private boolean eat(ServerLevel level, ServerPlayer player, Mannequin bandit, Brain brain, double distance, boolean engagedNow) {
+        if (brain.eating != 0) {
+            if (bandit.isUsingItem()) {
+                // Back off while chewing, a little sideways.
+                Vec3 away = bandit.position().subtract(player.position());
+                away = new Vec3(away.x, 0, away.z).normalize();
+                float yaw = bandit.getYRot() * Mth.DEG_TO_RAD;
+                float sin = Mth.sin(yaw);
+                float cos = Mth.cos(yaw);
+                bandit.zza = (float) (away.x * -sin + away.z * cos) * 0.2F;
+                bandit.xxa = (float) (away.x * cos + away.z * sin) * 0.2F + brain.strafe * 0.15F;
+                bandit.setSprinting(false);
+                bandit.setJumping(false);
+                return true;
+            }
+            // Finished (the item's own effects applied: absorption and regeneration for the apple).
+            if (brain.eating == 2) {
+                bandit.heal(4.0F);
+            }
+            brain.ate = 40;
+            brain.eating = 0;
+            bandit.setItemSlot(EquipmentSlot.MAINHAND, sword(brain));
+            return false;
+        }
+        if (brain.ate > 0) {
+            brain.ate--;
+            return false;
+        }
+        float health = bandit.getHealth();
+        boolean apple = brain.gaps > 0 && health <= 10.0F && bandit.getAbsorptionAmount() <= 0;
+        boolean steak = !apple && brain.steak > 0 && health <= 16.0F && distance > 5.0 && !engagedNow;
+        if (!apple && !steak) {
+            return false;
+        }
+        if (bandit.isUsingItem()) {
+            bandit.stopUsingItem();
+            brain.shieldFor = 0;
+        }
+        bandit.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(apple ? Items.GOLDEN_APPLE : Items.COOKED_BEEF));
+        bandit.startUsingItem(InteractionHand.MAIN_HAND);
+        if (apple) {
+            brain.gaps--;
+        } else {
+            brain.steak--;
+        }
+        brain.eating = apple ? 1 : 2;
+        brain.eats++;
+        return true;
+    }
+
+    /** The bandit's own Sharpness I sword, back in hand after eating or digging. */
+    private static ItemStack sword(Brain brain) {
+        return brain.sword == null ? new ItemStack(Items.DIAMOND_SWORD) : brain.sword.copy();
+    }
+
+    /** The block in the way toward the player: feet height first, then head height; null when open or off-limits. */
+    private @Nullable BlockPos blocker(Mannequin bandit, ServerPlayer player) {
+        Vec3 to = player.position().subtract(bandit.position());
+        Vec3 dir = new Vec3(to.x, 0, to.z).normalize();
+        BlockPos feet = BlockPos.containing(bandit.getX() + dir.x * 0.9, bandit.getY() + 0.1, bandit.getZ() + dir.z * 0.9);
+        ServerLevel level = (ServerLevel) bandit.level();
+        for (BlockPos pos : new BlockPos[] {feet, feet.above(), BlockPos.containing(bandit.position()).above(2)}) {
+            if (!GridPath.open(level, pos) && mineable(level, pos)) {
+                return pos;
+            }
+        }
+        return null;
+    }
+
+    /** Never the mission's doors, nothing with a block entity (lectern, barrel, chests, banners), nothing unbreakable. */
+    private static boolean mineable(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        float hardness = state.getDestroySpeed(level, pos);
+        return hardness >= 0 && hardness <= 25 && !state.hasBlockEntity() && !Doors.inAny(pos);
+    }
+
+    /**
+     * Digging out with the unenchanted diamond pickaxe, at a player's breaking speed (the tool's
+     * speed over the block's hardness, over 30 with the right tool, 100 without), with the crack
+     * animation; the sword comes back when the way is open. True while digging.
+     */
+    private boolean mine(ServerLevel level, ServerPlayer player, Mannequin bandit, Brain brain, double distance) {
+        BlockPos pos = brain.mining;
+        if (pos == null) {
+            return false;
+        }
+        int crackId = -1000 - brain.id;
+        if (distance < REACH && bandit.hasLineOfSight(player) || GridPath.open(level, pos) || !mineable(level, pos)
+                || bandit.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > 4.5 * 4.5) {
+            // The player is right here (fight instead), the block's gone, or out of reach.
+            level.destroyBlockProgress(crackId, pos, -1);
+            brain.mining = null;
+            brain.stuck = 0;
+            bandit.setItemSlot(EquipmentSlot.MAINHAND, sword(brain));
+            return false;
+        }
+        if (!bandit.getMainHandItem().is(Items.DIAMOND_PICKAXE)) {
+            if (bandit.isUsingItem()) {
+                bandit.stopUsingItem();
+            }
+            bandit.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        }
+        ItemStack pickaxe = bandit.getMainHandItem();
+        BlockState state = level.getBlockState(pos);
+        float hardness = Math.max(0.05F, state.getDestroySpeed(level, pos));
+        boolean right = !state.requiresCorrectToolForDrops() || pickaxe.isCorrectToolForDrops(state);
+        brain.mined += pickaxe.getDestroySpeed(state) / hardness / (right ? 30.0F : 100.0F);
+        Vec3 at = Vec3.atCenterOf(pos);
+        float yaw = (float) (Mth.atan2(at.z - bandit.getZ(), at.x - bandit.getX()) * Mth.RAD_TO_DEG) - 90.0F;
+        bandit.setYRot(yaw);
+        bandit.setYHeadRot(yaw);
+        bandit.setYBodyRot(yaw);
+        bandit.setXRot((float) (-Mth.atan2(at.y - bandit.getEyeY(), Math.max(0.1, Math.hypot(at.x - bandit.getX(), at.z - bandit.getZ()))) * Mth.RAD_TO_DEG));
+        bandit.zza = 0;
+        bandit.xxa = 0;
+        bandit.setSprinting(false);
+        bandit.setJumping(false);
+        if (level.getGameTime() % 5 == 0) {
+            bandit.swing(InteractionHand.MAIN_HAND, pickaxe.getAttackAnimation(), false);
+        }
+        if (brain.mined >= 1.0F) {
+            level.destroyBlockProgress(crackId, pos, -1);
+            level.destroyBlock(pos, false, bandit, 512);
+            brain.mines++;
+            brain.mined = 0;
+            // The next block in the way, if any; else back to the fight.
+            brain.mining = this.blocker(bandit, player);
+            brain.path = List.of();
+            brain.repath = 0;
+            if (brain.mining == null) {
+                brain.stuck = 0;
+                bandit.setItemSlot(EquipmentSlot.MAINHAND, sword(brain));
+            }
+        } else {
+            level.destroyBlockProgress(crackId, pos, (int) (brain.mined * 10.0F));
+        }
+        return true;
     }
 
     /**
@@ -591,6 +758,17 @@ final class Bandits {
         int hits;
         int crits;
         int blocks;
+        /** Supplies: four golden apples, eight steak (Mission kit), an unenchanted pickaxe. */
+        int gaps = 4;
+        int steak = 8;
+        /** Eating: what's in the hand (0 none, 1 golden apple, 2 steak). */
+        int eating;
+        int ate;
+        @Nullable BlockPos mining;
+        float mined;
+        int mines;
+        int eats;
+        @Nullable ItemStack sword;
         @Nullable Vec3 last;
         List<BlockPos> path = List.of();
         int next;

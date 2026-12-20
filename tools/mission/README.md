@@ -40,8 +40,9 @@ other bot:
 
 - **Movement** matches a player's: walking speed, the sprint bonus, sprint-jumps, and slowing to a fifth
   behind a shield. They path over the live blocks with A*, which handles steps, drops, diagonals that
-  never clip a corner and shut gates. When they can't move, they jump, sidestep and then re-path. Only
-  after 8 seconds stuck and out of the player's sight do they return to their anchor.
+  never clip a corner and shut gates. When they can't move, they jump, sidestep and then re-path. They
+  dig out with the pickaxe if that fails. Only after 8 seconds stuck and out of the player's sight do
+  they return to their anchor.
 - **Sword timing:** they swing only on a full charge (12.5 ticks for a diamond sword). Sprint hits add
   knockback, then they w-tap to restart the sprint. Some hits are jump crits landed on the way down.
   Sharpness, knockback, crit sounds and particles all apply. Reach is 3 blocks, and they need line of
@@ -49,6 +50,14 @@ other bot:
 - **Shields:** a bandit raises its shield when you are charged and facing it, and drops it the moment
   you swing, then counter-hits. An axe on a raised shield disables it for 5 seconds. Against your shield
   they circle to its open side.
+- **Supplies:** each bandit has 4 golden apples, 8 steak and an unenchanted diamond pickaxe. At 5
+  hearts or less it backs off and eats a golden apple, which takes 32 ticks and applies the apple's
+  real absorption and regeneration. When a little hurt and nobody is close, it eats steak. Mannequins
+  have no hunger bar, so steak heals 4 health when finished.
+- **Digging out:** if a bandit has been stuck for 2 seconds or has no path at all, it switches to the
+  pickaxe. It mines the block in its way toward you at a player's breaking speed, with the crack
+  animation. It never mines the mission doors, the lectern, barrel, chests or banners, or anything
+  unbreakable.
 - **Group:** two press, two flank behind your shoulder and one guards the exit. Only two are engaged at
   a time and the turn rotates, while the rest circle and block. At most two swings land in any second
   (Story.md).
