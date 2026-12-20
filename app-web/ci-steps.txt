@@ -3,7 +3,11 @@
 # world. Screenshots go to app-web/build/ci-shots/, which CI publishes on the ci-results branch.
 # Positions are fractions of the window (BrowserCheck.runStep lists the steps).
 
-wait:.*\[Unstable\] Menu shown.*
+# What the page shows first, in case the menu never comes.
+# (A sleep takes the console's messages, so after one the check looks at the page itself.)
+sleep:8000
+shot:build/ci-shots/00-start.png
+until:!document.getElementById('unstable').hidden
 sleep:2500
 shot:build/ci-shots/01-menu-1280x720.png
 
@@ -49,7 +53,6 @@ sleep:600
 # Start Your Journey: the story world is made (the first time) and opened.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Menu hidden.*
-sleep:3000
 shot:build/ci-shots/09-loading.png
 wait:.*\[Unstable\] In a world.*
 sleep:20000

@@ -2,6 +2,7 @@ package incari.client.unstable;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
@@ -26,6 +27,7 @@ public final class Unstable {
     private static boolean muted;
     private static int skinVersion;
     private static boolean inWorld;
+    private static boolean toldMissing;
 
     private Unstable() {}
 
@@ -47,9 +49,19 @@ public final class Unstable {
     public static void tick(Minecraft minecraft) {
         MenuBridge menu = bridge;
         if (menu == null || !menu.available()) {
+            if (menu != null && !toldMissing) {
+                toldMissing = true;
+                LOGGER.warn("[Unstable] The page has no menu; keeping the title screen");
+            }
             return;
         }
         Screen screen = minecraft.gui.screen();
+        // The first start's accessibility screen would come before the title screen: the menu
+        // comes first instead (the game's own options keep those settings).
+        if (screen instanceof AccessibilityOnboardingScreen) {
+            minecraft.options.onboardingAccessibilityFinished();
+            screen = new TitleScreen();
+        }
         if (screen instanceof TitleScreen) {
             screen = new UnstableMenuScreen();
             minecraft.gui.setScreen(screen);
