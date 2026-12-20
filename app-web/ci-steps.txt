@@ -273,6 +273,7 @@ rclick:0.5,0.5
 sleep:1500
 until:JSON.parse(window.__unstable.lastHud).passed === true
 shot:build/ci-shots/56-passed.png
-wait:.*\[Unstable\] Menu shown.*
+sleep:9000
+until:!document.getElementById('unstable').hidden
 sleep:1500
 shot:build/ci-shots/57-menu-after.png

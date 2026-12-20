@@ -73,7 +73,7 @@ tree(116,0,15,10);box(114,1,15,118,1,15,'oak_log[axis=x]');box(115,4,14,117,4,16
 box(-2,1,140,-1,1,141,'cartography_table');post(-2,2,141,2,lamp)
 
 // Unstable art pass: masonry recesses, arrow slits, buttresses, cart tracks, a guard desk and a raised root.
-const slab='stone_brick_slab[type=bottom]',bars='iron_bars',chain='chain[axis=y]',rail='rail[shape=north_south]',railx='rail[shape=east_west]'
+const slab='stone_brick_slab[type=bottom]',bars='iron_bars',chain='iron_chain[axis=y]',rail='rail[shape=north_south]',railx='rail[shape=east_west]'
 // Outer walls: buttresses every 8 blocks on the outside and arrow slits between them.
 for(let a=-34;a<=34;a+=8){
  for(let [x,z,dx,dz] of [[a,43,0,1],[a,-43,0,-1],[43,a,1,0],[-43,a,-1,0]]){

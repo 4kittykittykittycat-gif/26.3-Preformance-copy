@@ -11,6 +11,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import com.mojang.logging.LogUtils;
 
 /**
  * The Law outpost map ({@link MissionMapData}), decoded once, by world position. The map spans
@@ -18,6 +20,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MissionMap {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     public static final int HALF = 250;
     public static final int SIZE = 500;
     /** World y of the map's lowest layer (local -6; the ground, local 0, is world 64). */
@@ -66,8 +69,10 @@ public final class MissionMap {
         for (int i = 0; i < palette.length; i++) {
             try {
                 palette[i] = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, MissionMapData.PALETTE[i], false).blockState();
-            } catch (CommandSyntaxException e) {
-                throw new IllegalStateException("The mission map names an unknown block: " + MissionMapData.PALETTE[i], e);
+            } catch (CommandSyntaxException | RuntimeException e) {
+                // A block this version doesn't know (a rename): stone in its place, never a crash.
+                LOGGER.error("[Unstable] The mission map names an unknown block, using stone: {} ({})", MissionMapData.PALETTE[i], e.getMessage());
+                palette[i] = Blocks.STONE.defaultBlockState();
             }
         }
         return new MissionMap(blocks, palette);

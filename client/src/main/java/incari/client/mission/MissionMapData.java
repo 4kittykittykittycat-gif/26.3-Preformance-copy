@@ -38,7 +38,7 @@ final class MissionMapData {
         "minecraft:barrel[facing=north]",
         "minecraft:cartography_table",
         "minecraft:stone_brick_slab[type=bottom]",
-        "minecraft:chain[axis=y]",
+        "minecraft:iron_chain[axis=y]",
         "minecraft:rail[shape=north_south]",
         "minecraft:barrel[facing=up]",
         "minecraft:spruce_stairs[facing=south]",

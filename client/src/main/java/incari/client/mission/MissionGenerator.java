@@ -23,6 +23,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import com.mojang.logging.LogUtils;
 
 /**
  * The mission world's terrain: the Law outpost map ({@link MissionMap}) and nothing around it. No
@@ -30,6 +32,8 @@ import org.jspecify.annotations.Nullable;
  * {@code minecraft:unstable_mission} ({@code ChunkGenerators}), so the world reopens with it.
  */
 public final class MissionGenerator extends ChunkGenerator {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
 
     public static final MapCodec<MissionGenerator> CODEC = RecordCodecBuilder.mapCodec(
             i -> i.group(BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource))
@@ -53,11 +57,26 @@ public final class MissionGenerator extends ChunkGenerator {
             BiomeManager biomeManager,
             @Nullable WorldGenRegion carverBiomeRegion,
             Set<Holder<Biome>> possibleBiomes) {
+        try {
+            this.fill(chunk);
+        } catch (RuntimeException | Error e) {
+            // The cause in words (a browser build's stack has no names), then the game's own report.
+            StringBuilder why = new StringBuilder();
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                why.append(" <- ").append(t.getClass().getName()).append(": ").append(t.getMessage());
+            }
+            LOGGER.error("[Unstable] The mission map failed in chunk {}{}", chunk.getPos(), why);
+            throw e;
+        }
+        return CompletableFuture.completedFuture(chunk);
+    }
+
+    private void fill(ChunkAccess chunk) {
         MissionMap map = MissionMap.get();
         int baseX = chunk.getPos().getMinBlockX();
         int baseZ = chunk.getPos().getMinBlockZ();
         if (baseX + 15 < -MissionMap.HALF || baseX >= MissionMap.HALF || baseZ + 15 < -MissionMap.HALF || baseZ >= MissionMap.HALF) {
-            return CompletableFuture.completedFuture(chunk);
+            return;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         Heightmap oceanFloor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
@@ -74,7 +93,6 @@ public final class MissionGenerator extends ChunkGenerator {
                 }
             }
         }
-        return CompletableFuture.completedFuture(chunk);
     }
 
     @Override
