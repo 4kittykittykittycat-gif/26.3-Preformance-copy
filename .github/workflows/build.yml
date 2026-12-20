@@ -56,6 +56,25 @@ jobs:
           node-version: 24
           cache: npm
 
+      # Mojang sometimes re-publishes a version's metadata. Pin what Mojang serves now, and say
+      # whether the game jar itself changed (then the patches may need work).
+      - name: Re-pin Minecraft to what Mojang serves now
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          props = open("incari.properties").read()
+          version = re.search(r"^minecraft\.version=(.+)$", props, re.M).group(1).strip()
+          manifest = json.load(urllib.request.urlopen("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
+          entry = next(v for v in manifest["versions"] if v["id"] == version)
+          client = json.load(urllib.request.urlopen(entry["url"]))["downloads"]["client"]["sha1"]
+          old_client = re.search(r"^minecraft\.client\.sha1=(.+)$", props, re.M).group(1).strip()
+          print(f"{version}: version JSON {entry['sha1']}, client jar {client}")
+          print("Client jar unchanged" if client == old_client else f"::warning::The client jar changed (was {old_client}); the patches may not apply")
+          props = re.sub(r"^minecraft\.versionJson\.sha1=.*$", "minecraft.versionJson.sha1=" + entry["sha1"], props, flags=re.M)
+          props = re.sub(r"^minecraft\.client\.sha1=.*$", "minecraft.client.sha1=" + client, props, flags=re.M)
+          open("incari.properties", "w").write(props)
+          PY
+
       # Downloads Minecraft 26.3 from Mojang and decompiles it, on the runner only.
       - name: Set up the patched game
         run: ./incari setup
