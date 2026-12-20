@@ -98,6 +98,10 @@ shot:build/ci-shots/31-access.png
 eval:document.querySelector('[data-act=tab1]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:700
 shot:build/ci-shots/32-access-tab1.png
+eval:document.querySelector('[data-act=tab0]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+eval:document.querySelector('[data-act=next]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
 eval:[...document.querySelectorAll('[data-act]')].find(e => (e.getAttribute('aria-label') || '').startsWith('Font')).dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:1200
 shot:build/ci-shots/33-font.png

@@ -738,7 +738,8 @@ final class MenuModel {
             @SuppressWarnings("unchecked")
             OptionInstance.SliderableValueSet<T> values = (OptionInstance.SliderableValueSet<T>) option.values();
             item.addProperty("pos", values.toSliderValue(value));
-        } else if (option.values() == OptionInstance.BOOLEAN_VALUES) {
+        } else if (option.values() == OptionInstance.BOOLEAN_VALUES && isOnOff(item.get("val").getAsString())) {
+            // A switch; a yes/no option with labels of its own (Text Background: Chat) cycles instead.
             item.addProperty("tog", (Boolean) value);
         }
         Tooltip tooltip = option.tooltip(value);
@@ -764,6 +765,11 @@ final class MenuModel {
             item.addProperty("off", true);
         }
         return item;
+    }
+
+    private static boolean isOnOff(String text) {
+        return text.equals(net.minecraft.network.chat.CommonComponents.OPTION_ON.getString())
+                || text.equals(net.minecraft.network.chat.CommonComponents.OPTION_OFF.getString());
     }
 
     /** The value part of the option's own label ("Normal" of "FOV: Normal"). */
