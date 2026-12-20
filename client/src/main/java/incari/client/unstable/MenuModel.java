@@ -62,6 +62,7 @@ final class MenuModel {
     private String page = "";
     private @Nullable String capturing;
     private @Nullable PackSelectionModel packs;
+    private List<String> packsAtOpen = List.of();
     private @Nullable String chosenLanguage;
     private int oldMipmaps;
     private int oldAnisotropy;
@@ -181,11 +182,16 @@ final class MenuModel {
                 PackRepository repository = minecraft.getResourcePackRepository();
                 repository.reload();
                 this.packs = new PackSelectionModel(entry -> this.dirty = true, pack -> UNKNOWN_ICON, repository, options::updateResourcePacks);
+                this.packsAtOpen = selectedIds(this.packs);
             }
             case "lang" -> this.chosenLanguage = minecraft.getLanguageManager().getSelected();
             default -> {}
         }
         this.everything = true;
+    }
+
+    private static List<String> selectedIds(PackSelectionModel model) {
+        return model.getSelected().map(PackSelectionModel.Entry::getId).toList();
     }
 
     private void leave(Minecraft minecraft, String last) {
@@ -206,7 +212,8 @@ final class MenuModel {
                 // PackSelectionScreen.onClose: commit, which reloads if the packs changed
                 PackSelectionModel model = this.packs;
                 this.packs = null;
-                if (model != null) {
+                // Only when the packs changed: committing reloads every resource.
+                if (model != null && !selectedIds(model).equals(this.packsAtOpen)) {
                     model.commit();
                 }
             }
@@ -722,8 +729,11 @@ final class MenuModel {
         T value = this.pending.containsKey(id) ? (T) this.pending.get(id) : option.get();
         boolean slider = option.values() instanceof OptionInstance.SliderableValueSet<?>
                 && !(option.values() instanceof OptionInstance.SliderableOrCyclableValueSet<?> both && both.createCycleButton());
-        JsonObject item = item(slider ? "s" : "c", id, caption);
-        item.addProperty("val", valueText(option, value));
+        // The option's own label ("Chat Delay: None"): its caption can be a key the game never shows.
+        String full = option.label(value).getString();
+        int colon = full.indexOf(": ");
+        JsonObject item = item(slider ? "s" : "c", id, colon > 0 ? Component.literal(full.substring(0, colon)) : caption);
+        item.addProperty("val", colon > 0 ? full.substring(colon + 2) : valueText(option, value));
         if (slider) {
             @SuppressWarnings("unchecked")
             OptionInstance.SliderableValueSet<T> values = (OptionInstance.SliderableValueSet<T>) option.values();

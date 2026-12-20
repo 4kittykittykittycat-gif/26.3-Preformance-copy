@@ -1837,7 +1837,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   }
   function activate(id: string): void {
     const fn = actions[id];
-    if (!fn || busy) return;
+    // Nothing happens while hidden (a world, a reload): the menu takes picks only where it shows.
+    if (!fn || busy || !visible) return;
     try {
       sound(id === "options" ? "enter" : id === "start" ? "start" : id === "done" ? "back" : "tap");
     } catch {
