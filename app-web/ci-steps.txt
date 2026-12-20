@@ -180,19 +180,77 @@ sleep:600
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:800
 
-# Start Your Journey: the story world is made (the first time) and opened.
+# Mission 01, The Prison Book: Start your journey, the loading screen, the briefing (skipped), then
+# the raid through the mission's own interactions (developer jumps stand in for the walking). The
+# HUD's state (__unstable.lastHud) says where the mission is.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Menu hidden.*
-shot:build/ci-shots/09-loading.png
+shot:build/ci-shots/40-loading.png
 wait:.*\[Unstable\] In a world.*
-sleep:20000
-shot:build/ci-shots/10-world.png
-key:F5
-sleep:2500
-shot:build/ci-shots/11-third-person-skin.png
-key:F5
-key:F5
-sleep:500
-key:Escape
+sleep:4000
+shot:build/ci-shots/41-briefing-table.png
+until:JSON.parse(window.__unstable.lastHud).cine === true
+sleep:5000
+shot:build/ci-shots/42-briefing-vault.png
+sleep:4500
+shot:build/ci-shots/43-briefing-oak.png
+key:Space
 sleep:1500
-shot:build/ci-shots/12-pause.png
+until:!JSON.parse(window.__unstable.lastHud).cine
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
+shot:build/ci-shots/44-after-briefing.png
+sleep:2500
+shot:build/ci-shots/45-approach.png
+eval:window.__unstable.dev('unstable dev lock')
+sleep:2000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Break the lock'
+shot:build/ci-shots/46-lock.png
+# The wrong tool first (the sword), then the axe.
+key:Digit1
+click:0.5,0.5
+sleep:400
+click:0.5,0.5
+sleep:600
+shot:build/ci-shots/47-wrong-tool.png
+key:Digit2
+sleep:300
+click:0.5,0.5
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Steal the red book'
+shot:build/ci-shots/48-vault-open.png
+eval:window.__unstable.dev('unstable dev book')
+sleep:2000
+shot:build/ci-shots/49-lectern.png
+rclick:0.5,0.5
+sleep:1200
+until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
+shot:build/ci-shots/50-ambush.png
+sleep:2500
+shot:build/ci-shots/51-fight.png
+key:F5
+sleep:1500
+shot:build/ci-shots/52-fight-third-person.png
+key:F5
+key:F5
+eval:window.__unstable.dev('unstable dev kill 0')
+sleep:800
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 1/5'
+eval:window.__unstable.dev('unstable dev kill 1')
+eval:window.__unstable.dev('unstable dev kill 2')
+eval:window.__unstable.dev('unstable dev kill 3')
+sleep:800
+shot:build/ci-shots/53-fight-4-down.png
+eval:window.__unstable.dev('unstable dev kill 4')
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
+shot:build/ci-shots/54-gate-open.png
+eval:window.__unstable.dev('unstable dev tree')
+sleep:2500
+shot:build/ci-shots/55-oak.png
+rclick:0.5,0.5
+sleep:1500
+until:JSON.parse(window.__unstable.lastHud).passed === true
+shot:build/ci-shots/56-passed.png
+wait:.*\[Unstable\] Menu shown.*
+sleep:1500
+shot:build/ci-shots/57-menu-after.png

@@ -36,6 +36,11 @@ public final class Unstable {
         bridge = menu;
     }
 
+    /** The page's menu and HUD, if there is one. */
+    public static @Nullable MenuBridge bridge() {
+        return bridge;
+    }
+
     /** Whether the page's menu stands in for the title screen. */
     public static boolean active() {
         MenuBridge menu = bridge;
@@ -85,6 +90,11 @@ public final class Unstable {
         }
         if (atMenu) {
             MODEL.tick(minecraft, menu);
+        } else if (minecraft.level == null && screen != null) {
+            // Loading a world: the page's loading screen shows the game's own stage.
+            com.google.gson.JsonObject loading = new com.google.gson.JsonObject();
+            loading.addProperty("load", screen.getTitle().getString());
+            menu.hud(loading.toString());
         }
         boolean playing = minecraft.level != null && minecraft.player != null;
         if (playing != inWorld) {

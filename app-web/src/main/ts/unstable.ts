@@ -26,6 +26,16 @@ export interface UnstableBridge {
   skinVersion: number;
   skinData: string;
   skinSlim: boolean;
+  /** The mission HUD (client MissionClient), each frame; "{}" for none. */
+  hud(json: string): void;
+  /** maz_35's skin PNG as Base64, for the game. */
+  mazSkin: string;
+  /** Developer control: queues a game command (the browser check; no menu offers it). */
+  dev(command: string): void;
+  /** The game takes the queued command, or "". */
+  takeDev(): string;
+  /** The last HUD state the game sent, for the browser check. */
+  lastHud: string;
 }
 
 /** One row of a Game Options page, as the game sends it (client `MenuModel.item`). */
@@ -498,6 +508,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   let orchid = CAVE[0] ?? "#fff";
   const hue = (i: number): string => tone[i] ?? "#fff";
 
+  const devQueue: string[] = [];
   const send = (event: object): void => {
     events.push(event);
   };
@@ -524,6 +535,18 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     skinVersion: 0,
     skinData: "",
     skinSlim: false,
+    hud(json: string) {
+      bridge.lastHud = json;
+      mission.update(json);
+    },
+    mazSkin: "",
+    dev(command: string) {
+      devQueue.push(command);
+    },
+    takeDev() {
+      return devQueue.shift() ?? "";
+    },
+    lastHud: "{}",
   };
   page.__unstable = bridge;
 
@@ -551,6 +574,23 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
 
   // Pictures, as blobs: the single-file build answers these fetches from its embedded files.
   const picture = async (name: string): Promise<string> => URL.createObjectURL(await (await page.fetch(name)).blob());
+  const mission = installMission(
+    page,
+    picture,
+    () => muted,
+    () => startJourney(),
+  );
+  picture("unstable/mission/maz_35.png")
+    .then(async (url) => {
+      const blob = await (await page.fetch(url)).blob();
+      const data = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsDataURL(blob);
+      });
+      bridge.mazSkin = data.slice(data.indexOf(",") + 1);
+    })
+    .catch(() => {});
   picture("unstable/world.webp")
     .then((url) => {
       worldUrl = url;
@@ -1825,7 +1865,10 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   }
   function startJourney(): void {
     // The campaign's hook: a listener may cancel this to start its own flow; else the game opens the story world.
-    if (page.dispatchEvent(new CustomEvent("unstable:mission", { cancelable: true, detail: { id: 1 } }))) ask("start");
+    if (page.dispatchEvent(new CustomEvent("unstable:mission", { cancelable: true, detail: { id: 1 } }))) {
+      ask("start");
+      mission.loading();
+    }
   }
   async function fullscreen(): Promise<void> {
     try {
@@ -2011,6 +2054,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
 
   /** Shown over the game's menu screen; while a world plays, the scene and the decoded pictures go. */
   function setVisible(show: boolean): void {
+    // Back at the menu while the mission was loading: it didn't open.
+    if (show) mission.backAtMenu();
     visible = show;
     root.hidden = !show;
     busy = false;
@@ -2047,4 +2092,359 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   const stored = load(STORE.skin);
   if (stored?.startsWith("data:image/png;base64,")) void importSkin(stored, false);
 }
+/** The mission HUD's state, as the game sends it (client `MissionClient.frame`). */
+interface Hud {
+  ready?: boolean;
+  load?: string;
+  cine?: boolean;
+  speaker?: string;
+  caption?: string;
+  skip?: string;
+  title?: string;
+  passed?: boolean;
+  prompt?: string;
+  objective?: { text: string; icon: string; color: string };
+  marker?: { x: number; y: number; dist: number; icon: string; color: string; edge?: boolean; angle?: number };
+  music?: { track: string; volume: number; paused: boolean; duck: boolean };
+}
+
+const MISSION_CSS = `
+#u-load{position:fixed;inset:0;z-index:30;background:#071119;color:#fff;overflow:hidden;font-family:monospace}
+#u-load[hidden],#u-hud[hidden]{display:none}
+#u-load img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1.3s}
+#u-load .shade{position:absolute;inset:0;background:linear-gradient(0deg,#040810f5,transparent 60%,#08111c40),linear-gradient(90deg,#030b175c,transparent)}
+#u-load svg,#u-hud svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#u-load .bar{position:absolute;left:6%;right:6%;bottom:6%;height:4px;background:#ffffff3a;overflow:hidden}
+#u-load .bar i{display:block;height:100%;width:23%;background:#ffdc93;animation:u-load 2s ease-in-out infinite alternate}
+#u-load.done .bar i{animation:none;width:100%}
+@keyframes u-load{to{transform:translateX(335%)}}
+#u-load .buttons{position:absolute;right:6%;bottom:11%;display:flex;gap:12px}
+#u-load .buttons[hidden]{display:none}
+#u-load button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
+#u-hud{position:fixed;inset:0;z-index:12;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#u-load img{transition:none}#u-load .bar i{animation:none}}
+`;
+
+// The loading screen's places: the first rotates across tries; the large art is the menu's small backdrops.
+const POIS: [string, string][] = [
+  ["unstable/mission/harbor.webp", "Highwater City Cave"],
+  ["unstable/highwater-city-sm.webp", "Highwater City"],
+  ["unstable/spawn-sm.webp", "Spawn"],
+  ["unstable/merchant-city-sm.webp", "Merchant City"],
+  ["unstable/clownpierce-castle-sm.webp", "ClownPierce Castle"],
+  ["unstable/capital-city-sm.webp", "Capital City"],
+];
+const HUD_ICONS: Record<string, string> = {
+  diamond: "M8 0L16 8L8 16L0 8Z",
+  lock: "M4 1H12V3H13V7H15V15H1V7H3V3H4ZM6 3V4H5V7H11V4H10V3ZM7 9V13H9V9Z",
+  book: "M2 1H13V2H14V15H3V14H2ZM4 3V12H12V3ZM6 5H10V6H6Z",
+  swords:
+    "M1 1H4V2H5V3H6V4H7V5H9V4H10V3H11V2H12V1H15V4H14V5H13V6H12V7H11V9H12V10H13V11H14V12H15V15H12V14H11V13H10V12H9V11H7V12H6V13H5V14H4V15H1V12H2V11H3V10H4V9H5V7H4V6H3V5H2V4H1Z",
+  stash: "M2 2H14V14H2ZM4 4V7H12V4ZM4 9V12H12V9ZM7 7H9V9H7Z",
+};
+const HUD_COLORS: Record<string, [string, string]> = {
+  gold: ["#ffd479", "#5a3a08"],
+  red: ["#ff6a52", "#4a0c0c"],
+  green: ["#7cf0a2", "#0b3a22"],
+};
+
+/**
+ * The mission's page side: the loading screen (from the journey click: the places cycling every
+ * 8 s with a 1.3 s crossfade, the game's real loading stage, Before Dawn playing, Retry and Back if
+ * the world didn't open), and the HUD over the game, in the menu's pixel style.
+ */
+function installMission(
+  page: Window,
+  picture: (name: string) => Promise<string>,
+  muted: () => boolean,
+  retry: () => void,
+) {
+  const document = page.document;
+  const style = document.createElement("style");
+  style.textContent = MISSION_CSS;
+  document.head.append(style);
+  const load = document.createElement("div");
+  load.id = "u-load";
+  load.hidden = true;
+  load.innerHTML =
+    '<img alt=""><img alt=""><div class="shade"></div><svg xmlns="http://www.w3.org/2000/svg"></svg><div class="bar"><i></i></div><div class="buttons" hidden><button data-load="retry">Retry</button><button data-load="back">Back</button></div>';
+  document.body.append(load);
+  const hud = document.createElement("div");
+  hud.id = "u-hud";
+  hud.hidden = true;
+  hud.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+  document.body.append(hud);
+  const loadSvg = load.querySelector("svg") ?? document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const hudSvg = hud.querySelector("svg") ?? document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const frames = [...load.querySelectorAll("img")];
+  const buttons = load.querySelector<HTMLElement>(".buttons") ?? document.createElement("div");
+  const still = page.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let loading = false;
+  let slide = 0;
+  let slideTimer = 0;
+  let stage = "Preparing the world";
+  let place = "";
+  let lastHud = "";
+  let combatOn = false;
+
+  // Music: Before Dawn over the loading screen, the vault cue over the fight. Both follow the
+  // game's master and music levels and the menu's sound switch.
+  const tracks: Record<string, HTMLAudioElement | null> = { dawn: null, combat: null };
+  const audio = (name: string, file: string): HTMLAudioElement => {
+    let found = tracks[name];
+    if (!found) {
+      found = new Audio();
+      found.loop = true;
+      found.preload = "auto";
+      void picture(file).then((url) => {
+        if (found) found.src = url;
+      });
+      tracks[name] = found;
+    }
+    return found;
+  };
+  const fades = new Map<HTMLAudioElement, number>();
+  function fade(el: HTMLAudioElement, to: number, ms: number, stop = false): void {
+    page.clearInterval(fades.get(el));
+    const from = el.volume,
+      t0 = performance.now();
+    if (to > 0 && el.paused) void el.play().catch(() => {});
+    fades.set(
+      el,
+      page.setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / Math.max(1, ms));
+        el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+        if (k >= 1) {
+          page.clearInterval(fades.get(el));
+          if (stop) {
+            el.pause();
+            el.currentTime = 0;
+          }
+        }
+      }, 30),
+    );
+  }
+
+  function nextSlide(): void {
+    const [file, name] = POIS[slide % POIS.length] ?? POIS[0] ?? ["", ""];
+    const el = frames[slide % 2],
+      old = frames[1 - (slide % 2)];
+    slide++;
+    if (el && old) {
+      void picture(file).then(async (url) => {
+        const previous = el.src;
+        el.src = url;
+        await el.decode().catch(() => {});
+        if (previous.startsWith("blob:")) URL.revokeObjectURL(previous);
+        if (!still)
+          el.animate([{ transform: "scale(1.03) translateX(-0.8%)" }, { transform: "scale(1.095) translateX(1.2%)" }], {
+            duration: 9800,
+            fill: "forwards",
+          });
+        el.style.opacity = "1";
+        old.style.opacity = "0";
+        place = name;
+        drawLoad();
+      });
+    }
+    slideTimer = page.setTimeout(nextSlide, 8000);
+  }
+  function drawLoad(): void {
+    const W = page.innerWidth,
+      H = page.innerHeight,
+      k = Math.min(W / 1440, H / 810);
+    let s = text("MISSION 01", W * 0.06, H * 0.64, 15 * k, "#ffdd97", "left", 3);
+    s += text("The Prison Book", W * 0.06, H * 0.71, 64 * k, "#fff", "left", 1, W * 0.8);
+    s += text(stage.toUpperCase(), W * 0.06, H * 0.88, 13 * k, "#afd7d0", "left", 3, W * 0.5);
+    s += label(place, W * 0.94 - Math.min(W * 0.4, place.length * 13 * k), H * 0.88, 15 * k, W * 0.4, "#fff");
+    loadSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    loadSvg.innerHTML = s;
+  }
+
+  function hideLoad(): void {
+    if (!loading) return;
+    loading = false;
+    page.clearTimeout(slideTimer);
+    const dawn = tracks.dawn;
+    if (dawn) fade(dawn, 0, 700, true);
+    load.classList.add("done");
+    load.animate([{ opacity: 1 }, { opacity: 0 }], { duration: still ? 1 : 600 }).finished.then(
+      () => {
+        load.hidden = true;
+        load.classList.remove("done");
+        for (const f of frames) {
+          if (f.src.startsWith("blob:")) URL.revokeObjectURL(f.src);
+          f.removeAttribute("src");
+          f.style.opacity = "0";
+        }
+      },
+      () => {},
+    );
+  }
+
+  load.addEventListener("click", (e) => {
+    const which = (e.target as HTMLElement).dataset.load;
+    if (which === "retry") {
+      buttons.hidden = true;
+      retry();
+    } else if (which === "back") {
+      buttons.hidden = true;
+      hideLoad();
+    }
+  });
+
+  function drawHud(h: Hud): void {
+    const W = page.innerWidth,
+      H = page.innerHeight,
+      k = Math.max(0.75, Math.min(W / 1440, H / 810));
+    let s = "";
+    const panel = (x: number, y: number, w: number, hh: number, rim: string, fill = "#0d1018e6"): string =>
+      path(cut(w, hh, 6, x, y + 3), "#05060b") +
+      path(cut(w, hh, 6, x, y), fill) +
+      outline(cut(w - 6, hh - 6, 4, x + 3, y + 3), rim, 2);
+    const glyph = (name: string, color: string, x: number, y: number, size: number): string => {
+      const [light, dark] = HUD_COLORS[color] ?? ["#fff", "#000"];
+      return group(
+        sc(x - size / 2, y - size / 2, size / 16),
+        path(HUD_ICONS[name] ?? "", dark, 'transform="translate(1 1)" fill-rule="evenodd"') +
+          path(HUD_ICONS[name] ?? "", light, 'fill-rule="evenodd"'),
+      );
+    };
+    if (h.objective && !h.cine) {
+      const o = h.objective,
+        [light] = HUD_COLORS[o.color] ?? ["#fff"];
+      const w = Math.min(W * 0.45, (64 + o.text.length * 10.5) * k);
+      s += panel(24 * k, 22 * k, w, 46 * k, light);
+      s += glyph(o.icon, o.color, 50 * k, 45 * k, 20 * k);
+      s += label(o.text, 70 * k, 45 * k, 16 * k, w - 56 * k);
+    }
+    const m = h.marker;
+    if (m && !h.cine) {
+      const x = m.x * W,
+        y = m.y * H;
+      if (m.edge) {
+        const a = ((m.angle ?? 0) * Math.PI) / 180;
+        const [light] = HUD_COLORS[m.color] ?? ["#fff"];
+        s += group(
+          "translate(" + x + " " + y + ") rotate(" + (a * 180) / Math.PI + ")",
+          path("M14 0L-8 -11L-3 0L-8 11Z", light, 'stroke="#05060b" stroke-width="2"'),
+        );
+      } else {
+        s += glyph(m.icon, m.color, x, y, 26 * k);
+        s += text(m.dist + " m", x, y + 26 * k, 13 * k, "#fff");
+      }
+    }
+    if (h.prompt && !h.cine) {
+      const w = (40 + h.prompt.length * 10) * k;
+      s += panel(W / 2 - w / 2, H * 0.74, w, 40 * k, "#ffd479");
+      s += label(h.prompt, W / 2, H * 0.74 + 20 * k, 15 * k, w - 24 * k, "#fff", "middle");
+    }
+    if (h.cine) {
+      s += rect(0, 0, W, H * 0.09, "#000", 0.85) + rect(0, H * 0.91, W, H * 0.09, "#000", 0.85);
+      if (h.caption) {
+        const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);
+        s += panel(W / 2 - w / 2, H * 0.74, w, 70 * k, "#ffd479", "#0b0d16d9");
+        s += text(
+          (h.speaker ?? "").toUpperCase(),
+          W / 2 - w / 2 + 22 * k,
+          H * 0.74 + 20 * k,
+          12 * k,
+          "#ffd479",
+          "left",
+          2,
+        );
+        s += label(h.caption, W / 2, H * 0.74 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
+      }
+      if (h.skip) s += label(h.skip, W - 30 * k - h.skip.length * 9 * k, H * 0.955, 13 * k, W * 0.3, "#d3dbe4");
+    }
+    if (h.title) {
+      s +=
+        text(h.title, W / 2, H * 0.3, 40 * k, "#fff", "middle", 2) +
+        rect(W / 2 - 180 * k, H * 0.3 + 34 * k, 360 * k, 3 * k, "#ffd479", 0.8);
+    }
+    if (h.passed) {
+      s += rect(0, H * 0.32, W, H * 0.3, "#05070d", 0.72);
+      s += text("MISSION PASSED", W / 2, H * 0.4, 46 * k, "#ffd479", "middle", 2);
+      s += text("The Prison Book", W / 2, H * 0.48, 22 * k, "#fff", "middle");
+      s += label("Next up \u2014 Prison Break", W / 2, H * 0.54, 15 * k, W * 0.6, "#d3dbe4", "middle");
+    }
+    hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    hudSvg.innerHTML = s;
+  }
+
+  function music(m: Hud["music"]): void {
+    const volume = muted() || !m ? 0 : Math.max(0, Math.min(1, m.volume));
+    const combat = m?.track === "combat";
+    if (combat && !combatOn) {
+      combatOn = true;
+      const el = audio("combat", "unstable/mission/Vault-Ambush.ogg");
+      el.currentTime = 0;
+      el.volume = volume;
+      void el.play().catch(() => {});
+    } else if (!combat && combatOn) {
+      combatOn = false;
+      const el = tracks.combat;
+      if (el) fade(el, 0, 800, true);
+    }
+    const el = tracks.combat;
+    if (el && combatOn) {
+      if (m?.paused) el.pause();
+      else if (el.paused) void el.play().catch(() => {});
+      if (!fades.has(el) || el.volume !== volume) el.volume = m?.duck ? volume * 0.35 : volume;
+    }
+  }
+
+  return {
+    /** The journey click: the loading screen, and Before Dawn starts (the click lets it play). */
+    loading(): void {
+      if (loading) return;
+      loading = true;
+      buttons.hidden = true;
+      stage = "Preparing the world";
+      let first = 0;
+      try {
+        first = Number(localStorage.getItem("unstable.loadingPlace") ?? "0") || 0;
+        localStorage.setItem("unstable.loadingPlace", String((first + 1) % POIS.length));
+      } catch {
+        // No storage: start from the first place.
+      }
+      slide = first;
+      load.hidden = false;
+      drawLoad();
+      nextSlide();
+      const dawn = audio("dawn", "unstable/mission/Before-Dawn.ogg");
+      dawn.currentTime = 0;
+      dawn.volume = muted() ? 0 : 0.72;
+      void dawn.play().catch(() => {});
+    },
+    /** The menu came back while loading: the world didn't open. */
+    backAtMenu(): void {
+      if (!loading) return;
+      stage = "The mission couldn't load";
+      drawLoad();
+      buttons.hidden = false;
+    },
+    update(json: string): void {
+      if (json === lastHud) return;
+      lastHud = json;
+      let h: Hud;
+      try {
+        h = JSON.parse(json) as Hud;
+      } catch {
+        return;
+      }
+      if (h.load && loading) {
+        stage = h.load;
+        drawLoad();
+      }
+      if (h.ready && loading) hideLoad();
+      hud.hidden = !h.ready;
+      music(h.music);
+      if (h.ready) drawHud(h);
+      else hudSvg.innerHTML = "";
+    },
+  };
+}
+
 /* eslint-enable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- end of the port */

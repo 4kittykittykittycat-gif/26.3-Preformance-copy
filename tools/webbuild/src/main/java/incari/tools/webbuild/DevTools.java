@@ -510,6 +510,22 @@ final class DevTools implements AutoCloseable {
         mouse("mouseReleased", x2, y2, 1);
     }
 
+    /** Moves the mouse to ({@code x}, {@code y}) in CSS pixels and clicks the right button there (using an item or block). */
+    void rightClick(double x, double y) throws IOException, InterruptedException {
+        mouse("mouseMoved", x, y, 0);
+        for (String type : new String[] {"mousePressed", "mouseReleased"}) {
+            JsonObject params = new JsonObject();
+            params.addProperty("type", type);
+            params.addProperty("x", x);
+            params.addProperty("y", y);
+            params.addProperty("button", "right");
+            params.addProperty("buttons", type.equals("mousePressed") ? 2 : 0);
+            params.addProperty("clickCount", 1);
+            call("Input.dispatchMouseEvent", params);
+            Thread.sleep(60);
+        }
+    }
+
     /** Moves the mouse without clicking, as a player's hover. */
     void move(double x, double y) throws IOException, InterruptedException {
         mouse("mouseMoved", x, y, 0);

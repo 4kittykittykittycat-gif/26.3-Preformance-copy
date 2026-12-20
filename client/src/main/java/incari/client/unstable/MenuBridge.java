@@ -36,4 +36,13 @@ public interface MenuBridge {
 
     /** Whether the uploaded skin has slim (Alex) arms. */
     boolean skinSlim();
+
+    /** The mission HUD the page draws over the game, as JSON (incari.client.mission.MissionClient); "{}" for none. */
+    void hud(String json);
+
+    /** maz_35's skin PNG as Base64, once the page has it; "" until then. */
+    String missionSkin();
+
+    /** A developer command the page queued (the browser check's mission run), or "". Never from a menu. */
+    String takeDev();
 }

@@ -1,0 +1,329 @@
+package incari.client.mission;
+
+import com.google.gson.JsonObject;
+import incari.client.unstable.MenuBridge;
+import incari.client.unstable.Unstable;
+import net.minecraft.client.Camera;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreHolder;
+
+/**
+ * The mission on the player's side: the briefing (Cinema, its subtitles and skip), and each frame
+ * the HUD the page draws over the game: one objective line with its icon, the marker for the
+ * current goal (projected, with its distance, clamped to the screen's edge when behind), the key
+ * prompt near what can be hit or used, the chapter and completion titles, and which music plays.
+ * The server's state comes through the scoreboard ({@link Mission#OBJECTIVE}). Client, render thread.
+ */
+public final class MissionClient {
+
+    /** Story.md's briefing lines, by when they show. */
+    private static final double[][] LINE_TIMES = {{0.4, 5.0}, {5.3, 9.4}, {9.7, 13.9}, {14.2, 16.6}};
+    private static final String[] LINES = {
+        "They took our friend last night. I followed the guards as far as the bridge. Then I lost \u2019em.",
+        "The Law keeps a red book in that vault. It\u2019s got the prison coords written inside.",
+        "Break in, grab the book, and stash it under the oak with the red cloth. I\u2019ll pick it up tonight.",
+        "Tomorrow, we\u2019re getting our friend back.",
+    };
+    private static final Vec3 GATE = new Vec3(0.5, 66.5, 42.5);
+    private static final Vec3 LOCK = new Vec3(0.5, 66.5, 23.5);
+    private static final Vec3 VAULT_DOOR = new Vec3(0.5, 66.0, 19.5);
+    private static final Vec3 BOOK = new Vec3(0.5, 67.2, -3.5);
+    private static final Vec3 STASH = new Vec3(116.5, 66.0, 13.6);
+
+    private static boolean shown;
+    private static boolean briefingDone;
+    private static boolean briefingStarted;
+    private static boolean hudWasHidden;
+    private static long titleUntil;
+    private static long passedAt;
+    private static boolean left;
+    private static int framesInWorld;
+    private static long fightStarted;
+    private static int lastStage = -1;
+
+    private MissionClient() {}
+
+    /** Gui.extractRenderState's hook, each frame. */
+    public static void frame(Minecraft minecraft) {
+        MenuBridge bridge = Unstable.bridge();
+        if (bridge == null) {
+            return;
+        }
+        ClientLevel level = minecraft.level;
+        LocalPlayer player = minecraft.player;
+        Objective objective = level == null ? null : level.getScoreboard().getObjective(Mission.OBJECTIVE);
+        if (level == null || player == null || objective == null) {
+            if (shown) {
+                shown = false;
+                bridge.hud("{}");
+            }
+            reset(minecraft);
+            return;
+        }
+        shown = true;
+        framesInWorld++;
+        String dev = bridge.takeDev();
+        if (!dev.isEmpty()) {
+            Mission.devControls = true;
+            player.connection.sendCommand(dev);
+        }
+        if (!MissionSkins.hasMaz()) {
+            MissionSkins.setMaz(bridge.missionSkin());
+        }
+        int stage = score(level, objective, "stage");
+        int down = score(level, objective, "down");
+        if (stage != lastStage) {
+            if (stage == Mission.Stage.FIGHT.ordinal()) {
+                fightStarted = Util.getMillis();
+            }
+            if (stage == Mission.Stage.PASSED.ordinal() && passedAt == 0) {
+                passedAt = Util.getMillis();
+            }
+            lastStage = stage;
+        }
+
+        JsonObject hud = new JsonObject();
+        hud.addProperty("ready", true);
+        // The briefing.
+        if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone) {
+            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null) {
+                startBriefing(minecraft, player);
+            }
+            if (briefingStarted) {
+                if (Cinema.done()) {
+                    finishBriefing(minecraft);
+                } else {
+                    double t = Cinema.time();
+                    hud.addProperty("cine", true);
+                    for (int i = 0; i < LINES.length; i++) {
+                        if (t >= LINE_TIMES[i][0] && t < LINE_TIMES[i][1]) {
+                            hud.addProperty("speaker", "maz_35");
+                            hud.addProperty("caption", LINES[i]);
+                        }
+                    }
+                    hud.addProperty("skip", "Space \u2022 Skip");
+                }
+            }
+        } else if (Cinema.active()) {
+            finishBriefing(minecraft);
+        }
+        if (!hud.has("cine")) {
+            objective(minecraft, player, stage, down, hud);
+        }
+        if (Util.getMillis() < titleUntil) {
+            hud.addProperty("title", "THE PRISON BOOK");
+        }
+        if (stage == Mission.Stage.PASSED.ordinal()) {
+            hud.addProperty("passed", true);
+            if (!left && Util.getMillis() - passedAt > 9000) {
+                // Saved on the server already; back to the main menu.
+                left = true;
+                minecraft.disconnectFromWorld(Component.literal("Mission passed"));
+            }
+        }
+        // Music: the combat cue over the fight, faded when it's won; nothing paused.
+        JsonObject music = new JsonObject();
+        music.addProperty("track", stage == Mission.Stage.FIGHT.ordinal() ? "combat" : "");
+        music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
+                * minecraft.options.getSoundSourceOptionInstance(SoundSource.MUSIC).get());
+        music.addProperty("paused", minecraft.isPaused());
+        music.addProperty("duck", stage == Mission.Stage.FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
+        hud.add("music", music);
+        bridge.hud(hud.toString());
+    }
+
+    static void skipBriefing() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (briefingStarted && !briefingDone) {
+            finishBriefing(minecraft);
+        }
+    }
+
+    private static void startBriefing(Minecraft minecraft, LocalPlayer player) {
+        briefingStarted = true;
+        hudWasHidden = minecraft.gui.hud.isHidden();
+        if (!hudWasHidden) {
+            minecraft.gui.hud.toggle();
+        }
+        Cinema.settleTo(player.getEyePosition(), 180.0F, 0.0F);
+        Cinema.start();
+        minecraft.gui.setScreen(new CutsceneScreen());
+    }
+
+    /** The briefing's end, skipped or not: camera, HUD and controls back exactly once; the server hears of it. */
+    private static void finishBriefing(Minecraft minecraft) {
+        if (briefingDone) {
+            return;
+        }
+        briefingDone = true;
+        Cinema.stop();
+        if (minecraft.gui.screen() instanceof CutsceneScreen) {
+            minecraft.gui.setScreen(null);
+        }
+        if (minecraft.gui.hud.isHidden() != hudWasHidden) {
+            minecraft.gui.hud.toggle();
+        }
+        titleUntil = Util.getMillis() + 2000;
+        LocalPlayer player = minecraft.player;
+        if (player != null) {
+            player.connection.sendCommand("unstable briefing");
+        }
+    }
+
+    private static void reset(Minecraft minecraft) {
+        if (Cinema.active()) {
+            Cinema.stop();
+        }
+        briefingDone = false;
+        briefingStarted = false;
+        left = false;
+        passedAt = 0;
+        framesInWorld = 0;
+        lastStage = -1;
+        titleUntil = 0;
+    }
+
+    /** The one objective line, its marker and the key prompt. */
+    private static void objective(Minecraft minecraft, LocalPlayer player, int stage, int down, JsonObject hud) {
+        Vec3 at = player.position();
+        String text;
+        String icon;
+        String color;
+        Vec3 target = null;
+        String prompt = null;
+        Mission.Stage[] stages = Mission.Stage.values();
+        Mission.Stage current = stage >= 0 && stage < stages.length ? stages[stage] : Mission.Stage.BRIEF;
+        switch (current) {
+            case APPROACH -> {
+                text = "Reach the Law Vault";
+                icon = "diamond";
+                color = "gold";
+                target = at.z > 44 ? GATE : LOCK;
+            }
+            case LOCK -> {
+                text = "Break the lock";
+                icon = "lock";
+                color = "gold";
+                target = LOCK;
+                if (at.distanceTo(LOCK) < 4.5) {
+                    prompt = key(minecraft.options.keyAttack) + " \u2022 Break the lock";
+                }
+            }
+            case BOOK -> {
+                text = "Steal the red book";
+                icon = "book";
+                color = "gold";
+                target = at.z > 21 ? VAULT_DOOR : BOOK;
+                if (at.distanceTo(BOOK) < 4.2) {
+                    prompt = key(minecraft.options.keyUse) + " \u2022 Take book";
+                }
+            }
+            case FIGHT -> {
+                text = "Defeat the bandits \u00B7 " + down + "/5";
+                icon = "swords";
+                color = "red";
+            }
+            case TREE -> {
+                boolean near = at.distanceTo(STASH) < 14;
+                text = near ? "Hide the book" : "Find the oak with the red cloth";
+                icon = "stash";
+                color = "green";
+                if (at.x < 20) {
+                    target = new Vec3(21.5, 66, 0.5);
+                } else if (at.x < 41) {
+                    target = new Vec3(42.5, 66, 0.5);
+                } else if (at.x < 100 && Math.abs(at.z) < 20) {
+                    target = new Vec3(116.5, 66, 0.5);
+                } else {
+                    target = STASH;
+                }
+                if (at.distanceTo(STASH) < 4.2) {
+                    prompt = key(minecraft.options.keyUse) + " \u2022 Hide the book";
+                }
+            }
+            case PASSED -> {
+                text = "Mission passed";
+                icon = "stash";
+                color = "green";
+            }
+            default -> {
+                text = "";
+                icon = "diamond";
+                color = "gold";
+            }
+        }
+        JsonObject line = new JsonObject();
+        line.addProperty("text", text);
+        line.addProperty("icon", icon);
+        line.addProperty("color", color);
+        hud.add("objective", line);
+        if (prompt != null) {
+            hud.addProperty("prompt", prompt);
+        }
+        if (target != null) {
+            hud.add("marker", project(minecraft, target, icon, color));
+        }
+    }
+
+    /** The target on the screen, as fractions; or, behind or off the screen, an arrow at the edge. */
+    private static JsonObject project(Minecraft minecraft, Vec3 target, String icon, String color) {
+        Camera camera = minecraft.gameRenderer.mainCamera();
+        Vec3 eye = camera.position();
+        Vec3 d = target.subtract(eye);
+        float yaw = camera.yRot() * Mth.DEG_TO_RAD;
+        float pitch = camera.xRot() * Mth.DEG_TO_RAD;
+        double c = Mth.cos(yaw), s = Mth.sin(yaw), cp = Mth.cos(pitch), sp = Mth.sin(pitch);
+        // Camera axes: right, up and forward (Minecraft's yaw 0 looks along +z).
+        double x = d.x * -c + d.z * -s;
+        double y = d.x * (-s * sp) + d.y * cp + d.z * (c * sp);
+        double z = d.x * (-s * cp) + d.y * -sp + d.z * (c * cp);
+        double aspect = (double) minecraft.getWindow().getScreenWidth() / Math.max(1, minecraft.getWindow().getScreenHeight());
+        double tan = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0);
+        JsonObject marker = new JsonObject();
+        marker.addProperty("icon", icon);
+        marker.addProperty("color", color);
+        marker.addProperty("dist", Math.round(target.distanceTo(minecraft.player == null ? eye : minecraft.player.position())));
+        double sx = 0.5 + x / (Math.max(z, 1e-3) * tan * aspect) * 0.5;
+        double sy = 0.5 - y / (Math.max(z, 1e-3) * tan) * 0.5;
+        boolean onScreen = z > 0.1 && sx > 0.04 && sx < 0.96 && sy > 0.06 && sy < 0.94;
+        if (!onScreen) {
+            // At the edge, pointing the way to turn (behind: left or right, a little toward the horizon).
+            double angle = z > 0 ? Math.atan2(-y, x) : Math.atan2(-y * 0.3, x == 0 ? 1e-3 : x);
+            double ex = Math.cos(angle), ey = Math.sin(angle);
+            double scale = 0.42 / Math.max(Math.abs(ex), Math.abs(ey));
+            sx = 0.5 + ex * scale;
+            sy = 0.5 + ey * scale;
+            marker.addProperty("edge", true);
+            marker.addProperty("angle", Math.toDegrees(angle));
+        }
+        marker.addProperty("x", sx);
+        marker.addProperty("y", sy);
+        return marker;
+    }
+
+    /** The player's own binding, as a prompt names it ("Right Click"). */
+    private static String key(KeyMapping mapping) {
+        String name = mapping.getTranslatedKeyMessage().getString();
+        return switch (name) {
+            case "Left Button" -> "Left Click";
+            case "Right Button" -> "Right Click";
+            case "Middle Button" -> "Middle Click";
+            default -> name;
+        };
+    }
+
+    private static int score(ClientLevel level, Objective objective, String name) {
+        ReadOnlyScoreInfo info = level.getScoreboard().getPlayerScoreInfo(ScoreHolder.forNameOnly(name), objective);
+        return info == null ? -1 : info.value();
+    }
+}

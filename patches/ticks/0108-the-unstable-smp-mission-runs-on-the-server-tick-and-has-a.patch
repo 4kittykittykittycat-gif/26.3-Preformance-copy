@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 16:07:52 -0500
+Subject: [PATCH] ticks: The Unstable SMP mission runs on the server tick and
+ has a command
+
+
+diff --git a/src/main/java/net/minecraft/commands/Commands.java b/src/main/java/net/minecraft/commands/Commands.java
+index 58adab36a1a97fdc7e84c9c1787c35b5c87ef47e..407eaef4925c97f226502812dc06ead2d460b366 100644
+--- a/src/main/java/net/minecraft/commands/Commands.java
++++ b/src/main/java/net/minecraft/commands/Commands.java
+@@ -306,2 +306,4 @@
+ 
++        // Incari: the Unstable SMP mission's command (the briefing's end, developer controls)
++        incari.client.mission.Mission.register(this.dispatcher);
+         this.dispatcher.setConsumer(ExecutionCommandSource.resultConsumer());
+diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
+index 2fdbd21e77706275cf40c338c1265412d0cb8999..3d4ef222603b6487573042007257574dc77a4574 100644
+--- a/src/main/java/net/minecraft/server/MinecraftServer.java
++++ b/src/main/java/net/minecraft/server/MinecraftServer.java
+@@ -969,2 +969,4 @@
+         this.tickChildren(haveTime);
++        // Incari: the Unstable SMP mission, on the simulation thread
++        incari.client.mission.Mission.tick(this);
+         if (nano - this.lastServerStatus >= STATUS_EXPIRE_TIME_NANOS) {

@@ -184,6 +184,13 @@ public final class BrowserCheck {
                 System.out.println("==> Saved " + file.toAbsolutePath());
                 yield true;
             }
+            case "rclick" -> {
+                // rclick:x,y in fractions of the viewport: the right button (use).
+                String[] parts = value.split(",", -1);
+                double[] viewport = devTools.viewport();
+                devTools.rightClick(Double.parseDouble(parts[0]) * viewport[0], Double.parseDouble(parts[1]) * viewport[1]);
+                yield true;
+            }
             case "move", "click" -> {
                 String[] parts = value.split(",", -1);
                 double[] viewport = devTools.viewport();

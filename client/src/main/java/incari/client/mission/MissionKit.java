@@ -1,0 +1,140 @@
+package incari.client.mission;
+
+import java.util.List;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.network.chat.TextColor;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.entity.BannerPattern;
+import net.minecraft.world.level.block.entity.BannerPatternLayers;
+import net.minecraft.world.level.block.entity.BannerPatterns;
+
+/**
+ * The mission's items: the player's kit (Story.md's table), a bandit's, the Law shield and the red
+ * book with the prison's coordinates. Server thread.
+ */
+final class MissionKit {
+
+    /** The quest book's tag in its custom data. */
+    static final String BOOK_TAG = "unstable_quest";
+    static final String BOOK_ID = "prison_book";
+    /** Hotbar slot 9, kept for the book. */
+    static final int BOOK_SLOT = 8;
+
+    private MissionKit() {}
+
+    /** Story.md's kit: diamond with Protection III, the weapons, food, pearls and wind charges; the shield in the offhand. */
+    static void give(ServerPlayer player) {
+        HolderLookup.RegistryLookup<Enchantment> enchantments = enchantments(player);
+        Inventory inventory = player.getInventory();
+        inventory.clearContent();
+        player.setItemSlot(EquipmentSlot.HEAD, enchanted(Items.DIAMOND_HELMET, enchantments, Enchantments.PROTECTION, 3));
+        player.setItemSlot(EquipmentSlot.CHEST, enchanted(Items.DIAMOND_CHESTPLATE, enchantments, Enchantments.PROTECTION, 3));
+        player.setItemSlot(EquipmentSlot.LEGS, enchanted(Items.DIAMOND_LEGGINGS, enchantments, Enchantments.PROTECTION, 3));
+        player.setItemSlot(EquipmentSlot.FEET, enchanted(Items.DIAMOND_BOOTS, enchantments, Enchantments.PROTECTION, 3));
+        ItemStack sword = enchanted(Items.DIAMOND_SWORD, enchantments, Enchantments.SHARPNESS, 4);
+        sword.enchant(enchantments.getOrThrow(Enchantments.FIRE_ASPECT), 1);
+        inventory.setItem(0, sword);
+        inventory.setItem(1, enchanted(Items.DIAMOND_AXE, enchantments, Enchantments.SHARPNESS, 3));
+        inventory.setItem(2, new ItemStack(Items.GOLDEN_APPLE, 16));
+        inventory.setItem(3, new ItemStack(Items.ENDER_PEARL, 6));
+        inventory.setItem(4, new ItemStack(Items.WIND_CHARGE, 5));
+        inventory.setItem(5, new ItemStack(Items.COOKED_BEEF, 32));
+        player.setItemSlot(EquipmentSlot.OFFHAND, shield(player));
+        inventory.setSelectedSlot(0);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.getFoodData().setSaturation(5.0F);
+        player.clearFire();
+        player.removeAllEffects();
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    /** A bandit's kit: diamond with Protection I, a Sharpness I sword, the Law shield. */
+    static void equipBandit(LivingEntity bandit) {
+        HolderLookup.RegistryLookup<Enchantment> enchantments = enchantments(bandit);
+        bandit.setItemSlot(EquipmentSlot.HEAD, enchanted(Items.DIAMOND_HELMET, enchantments, Enchantments.PROTECTION, 1));
+        bandit.setItemSlot(EquipmentSlot.CHEST, enchanted(Items.DIAMOND_CHESTPLATE, enchantments, Enchantments.PROTECTION, 1));
+        bandit.setItemSlot(EquipmentSlot.LEGS, enchanted(Items.DIAMOND_LEGGINGS, enchantments, Enchantments.PROTECTION, 1));
+        bandit.setItemSlot(EquipmentSlot.FEET, enchanted(Items.DIAMOND_BOOTS, enchantments, Enchantments.PROTECTION, 1));
+        bandit.setItemSlot(EquipmentSlot.MAINHAND, enchanted(Items.DIAMOND_SWORD, enchantments, Enchantments.SHARPNESS, 1));
+        bandit.setItemSlot(EquipmentSlot.OFFHAND, shield(bandit));
+    }
+
+    /**
+     * The Law shield: a green field with a white flower charge, the provisional infantry crest
+     * (REFERENCES.md). The same layers make the vault's banners (Mission.dressVault).
+     */
+    static ItemStack shield(LivingEntity holder) {
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        shield.set(DataComponents.BASE_COLOR, DyeColor.GREEN);
+        shield.set(DataComponents.BANNER_PATTERNS, crest(holder));
+        return shield;
+    }
+
+    static BannerPatternLayers crest(LivingEntity holder) {
+        HolderLookup.RegistryLookup<BannerPattern> patterns = holder.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+        Holder<BannerPattern> flower = patterns.getOrThrow(BannerPatterns.FLOWER);
+        Holder<BannerPattern> border = patterns.getOrThrow(BannerPatterns.BORDER);
+        return new BannerPatternLayers(List.of(
+                new BannerPatternLayers.Layer(flower, DyeColor.WHITE), new BannerPatternLayers.Layer(border, DyeColor.GREEN)));
+    }
+
+    /** The red book: the prison transfer record, with the reserved prison entrance (Campaign). */
+    static ItemStack book() {
+        ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+        Campaign.Site prison = Campaign.PRISON;
+        Component page = Component.empty()
+                .append(Component.literal("THE LAW\n").withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(0x1B5E20))))
+                .append(Component.literal("Prison transfer record\n\n"))
+                .append(Component.literal("Prison entrance\n").withStyle(Style.EMPTY.withBold(true)))
+                .append(Component.literal("X " + prison.x() + "   Y " + prison.y() + "   Z " + prison.z() + "\n\n"))
+                .append(Component.literal("Prisoner arrived last night."));
+        book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                Filterable.passThrough("The Law"), "The Law", 0, List.of(Filterable.passThrough(page)), true));
+        book.set(DataComponents.CUSTOM_NAME, Component.literal("Red Book").withStyle(Style.EMPTY.withItalic(false).withColor(TextColor.fromRgb(0xE0453A))));
+        CompoundTag tag = new CompoundTag();
+        tag.putString(BOOK_TAG, BOOK_ID);
+        book.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return book;
+    }
+
+    static boolean isBook(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && BOOK_ID.equals(data.copyTag().getStringOr(BOOK_TAG, ""));
+    }
+
+    static boolean isAxe(ItemStack stack) {
+        return stack.is(Items.DIAMOND_AXE) || stack.is(Items.IRON_AXE) || stack.is(Items.STONE_AXE)
+                || stack.is(Items.WOODEN_AXE) || stack.is(Items.GOLDEN_AXE) || stack.is(Items.NETHERITE_AXE);
+    }
+
+    private static HolderLookup.RegistryLookup<Enchantment> enchantments(LivingEntity entity) {
+        return entity.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+    }
+
+    private static ItemStack enchanted(Item item, HolderLookup.RegistryLookup<Enchantment> enchantments,
+            ResourceKey<Enchantment> key, int level) {
+        ItemStack stack = new ItemStack(item);
+        stack.enchant(enchantments.getOrThrow(key), level);
+        return stack;
+    }
+}

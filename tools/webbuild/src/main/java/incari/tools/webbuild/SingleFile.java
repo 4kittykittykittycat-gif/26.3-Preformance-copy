@@ -179,6 +179,15 @@ public final class SingleFile {
         if (path.endsWith(".jar")) {
             return "application/java-archive";
         }
+        if (path.endsWith(".webp")) {
+            return "image/webp";
+        }
+        if (path.endsWith(".png")) {
+            return "image/png";
+        }
+        if (path.endsWith(".ogg")) {
+            return "audio/ogg";
+        }
         return "application/octet-stream";
     }
 

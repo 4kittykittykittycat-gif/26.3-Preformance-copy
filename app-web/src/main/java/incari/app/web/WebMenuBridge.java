@@ -40,6 +40,21 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public void hud(String json) {
+        setHud(json);
+    }
+
+    @Override
+    public String missionSkin() {
+        return mazSkin();
+    }
+
+    @Override
+    public String takeDev() {
+        return dev();
+    }
+
+    @Override
     public boolean muted() {
         return isMuted();
     }
@@ -76,6 +91,15 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(params = "json", script = "window.__unstable.putModel(json);")
     private static native void model(String json);
+
+    @JSBody(params = "json", script = "window.__unstable.hud(json);")
+    private static native void setHud(String json);
+
+    @JSBody(script = "return window.__unstable.takeDev() || '';")
+    private static native String dev();
+
+    @JSBody(script = "return window.__unstable.mazSkin || '';")
+    private static native String mazSkin();
 
     @JSBody(script = "return !!window.__unstable.muted;")
     private static native boolean isMuted();

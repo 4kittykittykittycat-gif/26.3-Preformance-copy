@@ -44,6 +44,10 @@ const PAGE_FILES = new Set([
   "unstable/merchant-city-lg.webp",
   "unstable/spawn-sm.webp",
   "unstable/spawn-lg.webp",
+  "unstable/mission/Before-Dawn.ogg",
+  "unstable/mission/Vault-Ambush.ogg",
+  "unstable/mission/harbor.webp",
+  "unstable/mission/maz_35.png",
   "build.json",
   "asset-index.json",
 ]);

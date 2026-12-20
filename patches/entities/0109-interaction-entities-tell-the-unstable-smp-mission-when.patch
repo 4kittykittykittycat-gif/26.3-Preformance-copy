@@ -1,0 +1,26 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 16:07:52 -0500
+Subject: [PATCH] entities: Interaction entities tell the Unstable SMP mission
+ when they are hit or used
+
+
+diff --git a/src/main/java/net/minecraft/world/entity/Interaction.java b/src/main/java/net/minecraft/world/entity/Interaction.java
+index b889ab86850cf595d188fe705e6eb7a13ef90032..d2429bb34caff7a3bb9a4e36800fbd657f6fed40 100644
+--- a/src/main/java/net/minecraft/world/entity/Interaction.java
++++ b/src/main/java/net/minecraft/world/entity/Interaction.java
+@@ -102,2 +102,6 @@
+             this.attack = new Interaction.PlayerAction(player.getUUID(), this.level().getGameTime());
++            // Incari: the Unstable SMP mission's lock, lectern and stash
++            if (player instanceof ServerPlayer mission) {
++                incari.client.mission.Mission.interacted(this, mission, true);
++            }
+             if (player instanceof ServerPlayer serverPlayer) {
+@@ -124,2 +128,6 @@
+         this.interaction = new Interaction.PlayerAction(player.getUUID(), this.level().getGameTime());
++        // Incari: the Unstable SMP mission's lock, lectern and stash
++        if (player instanceof ServerPlayer mission) {
++            incari.client.mission.Mission.interacted(this, mission, false);
++        }
+         return InteractionResult.CONSUME;

@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 16:07:53 -0500
+Subject: [PATCH] render: The Unstable SMP briefing camera, mission character
+ skins and the mission HUD each frame
+
+
+diff --git a/src/main/java/net/minecraft/client/Camera.java b/src/main/java/net/minecraft/client/Camera.java
+index de5172d8ef4c63e62590fab82cd5154b436e8574..28aad00bb9cb6731f7676d0b6cc86aab9f97972d 100644
+--- a/src/main/java/net/minecraft/client/Camera.java
++++ b/src/main/java/net/minecraft/client/Camera.java
+@@ -295,4 +295,14 @@
+         }
++        // Incari: the Unstable SMP mission's briefing camera
++        incari.client.mission.Cinema.camera(this, partialTicks);
+     }
+ 
++    // Incari start: for the Unstable SMP mission's briefing camera (incari.client.mission.Cinema)
++    public void incariPose(final double x, final double y, final double z, final float yRot, final float xRot) {
++        this.setRotation(yRot, xRot);
++        this.setPosition(x, y, z);
++        this.detached = true;
++    }
++    // Incari end
++
+     private float getMaxZoom(float cameraDist) {
+diff --git a/src/main/java/net/minecraft/client/entity/ClientMannequin.java b/src/main/java/net/minecraft/client/entity/ClientMannequin.java
+index 072228c5ec32d8340c972f702fae018a23903488..6e5d63cb1fc7cc96525b3d7ed8c8920d822643da 100644
+--- a/src/main/java/net/minecraft/client/entity/ClientMannequin.java
++++ b/src/main/java/net/minecraft/client/entity/ClientMannequin.java
+@@ -63,2 +63,8 @@
+ 
++        // Incari: the Unstable SMP mission's characters wear their own skins, with no skin service
++        java.util.Optional<net.minecraft.world.entity.player.PlayerSkin> missionSkin = incari.client.mission.MissionSkins.forProfile(this.getProfile());
++        if (missionSkin.isPresent()) {
++            this.skinLookup = CompletableFuture.completedFuture(missionSkin);
++            return;
++        }
+         this.skinLookup = this.skinRenderCache.lookup(this.getProfile()).thenApply(info -> info.map(PlayerSkinRenderCache.RenderInfo::playerSkin));
+diff --git a/src/main/java/net/minecraft/client/gui/Gui.java b/src/main/java/net/minecraft/client/gui/Gui.java
+index f8a5f75460e6d60f1e7876f0fdd01c61db39b7a8..19e95d85a86d75ad64203d70d72ada92709b8972 100644
+--- a/src/main/java/net/minecraft/client/gui/Gui.java
++++ b/src/main/java/net/minecraft/client/gui/Gui.java
+@@ -148,2 +148,4 @@
+         profiler.push("gui");
++        // Incari: the Unstable SMP mission's HUD, drawn by the page over the game
++        incari.client.mission.MissionClient.frame(this.minecraft);
+         this.guiRenderState.reset();
