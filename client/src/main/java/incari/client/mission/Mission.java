@@ -90,6 +90,8 @@ public final class Mission {
     private final Bandits bandits = new Bandits();
     private int lastPlayerId = -1;
     private boolean diedInFight;
+    /** Died outside the fight: the next player entity goes back to the stage's checkpoint. */
+    private boolean diedElsewhere;
     private Vec3 safe = START;
     private int offRouteTicks;
     private int syncedStage = -1;
@@ -156,6 +158,7 @@ public final class Mission {
                         .then(Commands.literal("book").executes(c -> run(c.getSource(), Mission::jumpToBook)))
                         .then(Commands.literal("lock").executes(c -> run(c.getSource(), m -> m.jumpToLock())))
                         .then(Commands.literal("tree").executes(c -> run(c.getSource(), Mission::jumpToTree)))
+                        .then(Commands.literal("die").executes(c -> run(c.getSource(), Mission::devDie)))
                         .then(Commands.literal("kill").then(Commands.argument("id", IntegerArgumentType.integer(0, 4))
                                 .executes(c -> run(c.getSource(), m -> m.devKill(IntegerArgumentType.getInteger(c, "id"))))))));
     }
@@ -276,6 +279,8 @@ public final class Mission {
         if (player.isDeadOrDying()) {
             if (this.stage == Stage.FIGHT) {
                 this.diedInFight = true;
+            } else {
+                this.diedElsewhere = true;
             }
             return;
         }
@@ -440,6 +445,11 @@ public final class Mission {
             this.event("death", -1);
             return;
         }
+        if (this.diedElsewhere) {
+            this.diedElsewhere = false;
+            this.respawnAtCheckpoint(level, player);
+            return;
+        }
         switch (this.stage) {
             case BRIEF -> this.teleport(player, START, 180.0F, 0.0F);
             case FIGHT -> {
@@ -580,6 +590,46 @@ public final class Mission {
         }
     }
 
+    /**
+     * Every stage has a checkpoint: a death outside the fight puts the player back at the current
+     * stage's start with a fresh kit (the book kept once it's taken), never back at the beginning.
+     */
+    private void respawnAtCheckpoint(ServerLevel level, ServerPlayer player) {
+        switch (this.stage) {
+            case BRIEF, APPROACH -> {
+                MissionKit.give(player);
+                this.teleport(player, START, 180.0F, 0.0F);
+            }
+            case LOCK -> {
+                MissionKit.give(player);
+                this.teleport(player, new Vec3(0.5, 65, 25.5), 180.0F, 15.0F);
+            }
+            case BOOK -> {
+                MissionKit.give(player);
+                Doors.set(level, Doors.VAULT_DOOR, false);
+                this.teleport(player, RETRY, 180.0F, 10.0F);
+            }
+            case TREE -> {
+                // Past the east gate, which stays open, with the book back in slot 9.
+                Inventory inventory = player.getInventory();
+                for (int i = 0; i < inventory.getContainerSize(); i++) {
+                    if (MissionKit.isBook(inventory.getItem(i))) {
+                        inventory.setItem(i, ItemStack.EMPTY);
+                    }
+                }
+                MissionKit.give(player);
+                inventory.setItem(MissionKit.BOOK_SLOT, MissionKit.book());
+                this.book = true;
+                this.teleport(player, new Vec3(46.5, 65, 0.5), -90.0F, 0.0F);
+            }
+            default -> {
+                return;
+            }
+        }
+        player.inventoryMenu.broadcastChanges();
+        player.sendSystemMessage(Component.literal("Back to the checkpoint"), true);
+    }
+
     /** The checkpoint before the pickup: at the retry spot facing the book, a fresh kit, the book back, the bandits gone. */
     private void restoreCheckpoint(ServerLevel level, ServerPlayer player) {
         Inventory inventory = player.getInventory();
@@ -683,6 +733,14 @@ public final class Mission {
         ServerPlayer player = this.player();
         if (player != null) {
             this.teleport(player, new Vec3(0.5, 65, -1.5), 180.0F, 20.0F);
+        }
+    }
+
+    /** The player dies where they stand: the checkpoint test. */
+    private void devDie() {
+        ServerPlayer player = this.player();
+        if (player != null) {
+            player.kill(this.server.overworld());
         }
     }
 

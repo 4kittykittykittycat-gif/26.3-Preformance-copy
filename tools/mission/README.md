@@ -21,6 +21,18 @@ rattles open → stash the book in the barrel under the oak → MISSION PASSED �
 
 The rebuild steps: `node build.cjs && node check.cjs && node test.mjs`, then `python3 encode.py`.
 
+## Checkpoints
+
+A death never sends you back to the start. You respawn at the current stage's checkpoint with a fresh kit:
+
+| Stage | Checkpoint |
+| --- | --- |
+| Reach the vault | The start |
+| Break the lock | In front of the lock |
+| Take the book | Inside the vault, facing the book |
+| Fight | Inside the vault before the pickup. The book goes back on the lectern and the bandits reset |
+| Escape to the oak | Just past the east gate, with the book in slot 9 |
+
 ## VexBot
 
 No authorised, compatible VexBot install exists for this client. The client is a browser build with no
@@ -39,6 +51,7 @@ the page's developer hook has queued one in this session:
 - `/unstable dev book`: opens the vault and jumps to the lectern
 - `/unstable dev kill <0-4>`: defeats one bandit
 - `/unstable dev tree`: ends the fight and jumps to the oak
+- `/unstable dev die`: kills the player, to test the checkpoints
 
 The page queues them with `window.__unstable.dev("unstable dev book")`, which the browser check uses.
 

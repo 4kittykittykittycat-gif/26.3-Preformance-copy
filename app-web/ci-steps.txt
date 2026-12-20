@@ -232,6 +232,16 @@ sleep:1500
 shot:build/ci-shots/52-fight-third-person.png
 key:F5
 key:F5
+# A death in the fight: back to the vault before the pickup, the book on the lectern again.
+eval:window.__unstable.dev('unstable dev die')
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Steal the red book'
+shot:build/ci-shots/52a-fight-retry.png
+eval:window.__unstable.dev('unstable dev book')
+sleep:1500
+rclick:0.5,0.5
+sleep:1500
+until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 eval:window.__unstable.dev('unstable dev kill 0')
 sleep:800
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 1/5'
@@ -244,6 +254,11 @@ eval:window.__unstable.dev('unstable dev kill 4')
 sleep:1500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
 shot:build/ci-shots/54-gate-open.png
+# A death after the fight: the checkpoint past the east gate, the book kept.
+eval:window.__unstable.dev('unstable dev die')
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
+shot:build/ci-shots/54a-tree-checkpoint.png
 eval:window.__unstable.dev('unstable dev tree')
 sleep:2500
 shot:build/ci-shots/55-oak.png
