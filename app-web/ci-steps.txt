@@ -225,8 +225,15 @@ rclick:0.5,0.5
 sleep:1200
 until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 shot:build/ci-shots/50-ambush.png
+# Real fighting for ten seconds, the player standing still: the bandits' log lines show paths,
+# swings, crits, blocks and the player's health.
 sleep:2500
 shot:build/ci-shots/51-fight.png
+sleep:3000
+shot:build/ci-shots/51b-fight.png
+sleep:4500
+shot:build/ci-shots/51c-fight.png
+until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 key:F5
 sleep:1500
 shot:build/ci-shots/52-fight-third-person.png

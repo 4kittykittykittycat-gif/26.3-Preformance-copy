@@ -14,7 +14,7 @@ rattles open → stash the book in the barrel under the oak → MISSION PASSED �
 | Map in the game | `encode.py` → `client/.../mission/MissionMapData.java`; `MissionGenerator` (world generator `minecraft:unstable_mission`) |
 | Mission logic (server thread) | `Mission.java`: stages, checkpoint, saving (`unstable-mission.json` in the world folder), the `/unstable` command |
 | Doors | `Doors.java`: 350 ms shutters, one layer a tick, chain sounds, and they wait for anyone standing in them |
-| Bandits | `Bandits.java`: native mannequin NPCs. Two press, two flank, one guards the exit. A shield is raised before the first swing, and no more than two swings happen at a time |
+| Bandits | `Bandits.java` and `GridPath.java`: native mannequin NPCs that fight by player rules. Covered in the next section |
 | Kit and crest | `MissionKit.java` |
 | Briefing camera, HUD state | `Cinema.java`, `CutsceneScreen.java`, `MissionClient.java` |
 | Loading screen, HUD, music | `app-web/src/main/ts/unstable.ts` (`installMission`), `app-web/src/main/web/unstable/mission/` |
@@ -33,13 +33,34 @@ A death never sends you back to the start. You respawn at the current stage's ch
 | Fight | Inside the vault before the pickup. The book goes back on the lectern and the bandits reset |
 | Escape to the oak | Just past the east gate, with the book in slot 9 |
 
+## The bandits
+
+The bandits are written for this client from Minecraft's own combat numbers, not taken from any
+other bot:
+
+- **Movement** matches a player's: walking speed, the sprint bonus, sprint-jumps, and slowing to a fifth
+  behind a shield. They path over the live blocks with A*, which handles steps, drops, diagonals that
+  never clip a corner and shut gates. When they can't move, they jump, sidestep and then re-path. Only
+  after 8 seconds stuck and out of the player's sight do they return to their anchor.
+- **Sword timing:** they swing only on a full charge (12.5 ticks for a diamond sword). Sprint hits add
+  knockback, then they w-tap to restart the sprint. Some hits are jump crits landed on the way down.
+  Sharpness, knockback, crit sounds and particles all apply. Reach is 3 blocks, and they need line of
+  sight and to be facing the player, turning at a human rate.
+- **Shields:** a bandit raises its shield when you are charged and facing it, and drops it the moment
+  you swing, then counter-hits. An axe on a raised shield disables it for 5 seconds. Against your shield
+  they circle to its open side.
+- **Group:** two press, two flank behind your shoulder and one guards the exit. Only two are engaged at
+  a time and the turn rotates, while the rest circle and block. At most two swings land in any second
+  (Story.md).
+
+Every 2 seconds the game logs a `[Unstable] Bandits` line with each bandit's position, path, stuck
+counter, swings, hits, crits and blocks, plus the player's health.
+
 ## VexBot
 
-No authorised, compatible VexBot install exists for this client. The client is a browser build with no
-mod loader, no external server and no multiplayer. So the native fallback from the handoff is used:
-five locally controlled humanoid NPCs (`minecraft:mannequin`), each with a unique tag
-(`unstable_bandit_0..4`). The mission scopes them to its own instance and ignores stale ones from
-earlier attempts. No VexBot code, binary or command is included.
+The user supplied VexBot 3.3.37, which is a Fabric mod marked All-Rights-Reserved. The client has no
+Fabric loader and the repository is public. So no VexBot code, binary or asset is included, and none
+was decompiled into this project. The bandits above are this client's own implementation.
 
 ## Developer controls
 
