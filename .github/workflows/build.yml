@@ -129,7 +129,11 @@ jobs:
       - name: Check the build in a browser
         id: check
         continue-on-error: true
+        # Google Chrome, not the runner's snap Chromium, which can't open the check's profile in /tmp.
+        env:
+          INCARI_CHROME: /usr/bin/google-chrome
         run: |
+          "$INCARI_CHROME" --version
           python3 - <<'PY'
           # A 64x64 test skin with slim arms, written with the standard library alone.
           import struct, zlib
@@ -148,7 +152,7 @@ jobs:
           PY
           set -o pipefail
           ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
-            -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=900 2>&1 | tee /tmp/check.log
+            -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=900 -Pteavm.fast -Pteavm.release 2>&1 | tee /tmp/check.log
 
       # The screenshots and the end of the log, on the ci-results branch (replaced each run), so they
       # can be looked at without downloading anything. Never the game or Mojang's files.
