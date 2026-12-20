@@ -507,7 +507,8 @@ final class MenuModel {
                 boolean clash = false;
                 if (!mapping.isUnbound()) {
                     for (KeyMapping other : options.keyMappings) {
-                        if (other != mapping && mapping.same(other)) {
+                        // As vanilla's list: two keys left at their defaults never count (some share by design).
+                        if (other != mapping && mapping.same(other) && (!other.isDefault() || !mapping.isDefault())) {
                             clash = true;
                             break;
                         }

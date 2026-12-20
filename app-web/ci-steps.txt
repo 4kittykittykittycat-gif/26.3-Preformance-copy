@@ -185,65 +185,65 @@ sleep:800
 # HUD's state (__unstable.lastHud) says where the mission is.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Menu hidden.*
-shot:build/ci-shots/40-loading.png
+shot:build/ci-shots/60-loading.png
 wait:.*\[Unstable\] In a world.*
 sleep:4000
-shot:build/ci-shots/41-briefing-table.png
+shot:build/ci-shots/61-briefing-table.png
 until:JSON.parse(window.__unstable.lastHud).cine === true
 sleep:5000
-shot:build/ci-shots/42-briefing-vault.png
+shot:build/ci-shots/62-briefing-vault.png
 sleep:4500
-shot:build/ci-shots/43-briefing-oak.png
+shot:build/ci-shots/63-briefing-oak.png
 key:Space
 sleep:1500
 until:!JSON.parse(window.__unstable.lastHud).cine
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
-shot:build/ci-shots/44-after-briefing.png
+shot:build/ci-shots/64-after-briefing.png
 sleep:2500
-shot:build/ci-shots/45-approach.png
+shot:build/ci-shots/65-approach.png
 eval:window.__unstable.dev('unstable dev lock')
 sleep:2000
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Break the lock'
-shot:build/ci-shots/46-lock.png
+shot:build/ci-shots/66-lock.png
 # The wrong tool first (the sword), then the axe.
 key:Digit1
 click:0.5,0.5
 sleep:400
 click:0.5,0.5
 sleep:600
-shot:build/ci-shots/47-wrong-tool.png
+shot:build/ci-shots/67-wrong-tool.png
 key:Digit2
 sleep:300
 click:0.5,0.5
 sleep:1500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Steal the red book'
-shot:build/ci-shots/48-vault-open.png
+shot:build/ci-shots/68-vault-open.png
 eval:window.__unstable.dev('unstable dev book')
 sleep:2000
-shot:build/ci-shots/49-lectern.png
+shot:build/ci-shots/69-lectern.png
 rclick:0.5,0.5
 sleep:1200
 until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
-shot:build/ci-shots/50-ambush.png
+shot:build/ci-shots/70-ambush.png
 # Real fighting for ten seconds, the player standing still: the bandits' log lines show paths,
 # swings, crits, blocks and the player's health.
 sleep:2500
-shot:build/ci-shots/51-fight.png
+shot:build/ci-shots/71-fight.png
 sleep:3000
-shot:build/ci-shots/51b-fight.png
+shot:build/ci-shots/71b-fight.png
 sleep:4500
-shot:build/ci-shots/51c-fight.png
+shot:build/ci-shots/71c-fight.png
 until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 key:F5
 sleep:1500
-shot:build/ci-shots/52-fight-third-person.png
+shot:build/ci-shots/72-fight-third-person.png
 key:F5
 key:F5
 # A death in the fight: back to the vault before the pickup, the book on the lectern again.
 eval:window.__unstable.dev('unstable dev die')
 sleep:2500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Steal the red book'
-shot:build/ci-shots/52a-fight-retry.png
+shot:build/ci-shots/72a-fight-retry.png
 eval:window.__unstable.dev('unstable dev book')
 sleep:1500
 rclick:0.5,0.5
@@ -256,24 +256,24 @@ eval:window.__unstable.dev('unstable dev kill 1')
 eval:window.__unstable.dev('unstable dev kill 2')
 eval:window.__unstable.dev('unstable dev kill 3')
 sleep:800
-shot:build/ci-shots/53-fight-4-down.png
+shot:build/ci-shots/73-fight-4-down.png
 eval:window.__unstable.dev('unstable dev kill 4')
 sleep:1500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
-shot:build/ci-shots/54-gate-open.png
+shot:build/ci-shots/74-gate-open.png
 # A death after the fight: the checkpoint past the east gate, the book kept.
 eval:window.__unstable.dev('unstable dev die')
 sleep:2500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
-shot:build/ci-shots/54a-tree-checkpoint.png
+shot:build/ci-shots/74a-tree-checkpoint.png
 eval:window.__unstable.dev('unstable dev tree')
 sleep:2500
-shot:build/ci-shots/55-oak.png
+shot:build/ci-shots/75-oak.png
 rclick:0.5,0.5
 sleep:1500
 until:JSON.parse(window.__unstable.lastHud).passed === true
-shot:build/ci-shots/56-passed.png
+shot:build/ci-shots/76-passed.png
 sleep:9000
 until:!document.getElementById('unstable').hidden
 sleep:1500
-shot:build/ci-shots/57-menu-after.png
+shot:build/ci-shots/77-menu-after.png
