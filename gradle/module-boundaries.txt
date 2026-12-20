@@ -1,0 +1,29 @@
+# Which Incari modules may depend on which. `./gradlew checkModuleBoundaries` (part of `check`)
+# fails on any project dependency that isn't listed here, and on any module missing from this file.
+# ARCHITECTURE.md explains the layers; changing a line here is an architecture change and needs
+# a decision record in docs/adr/.
+#
+# <module>            <modules it may depend on, or - for none>
+
+:platform-api         -
+:platform-desktop     :platform-api
+:platform-web         :platform-api
+:web-classlib         -
+:mesher               -
+:client               :platform-api :mesher
+:render-webgl2        :client
+:app-desktop          :client :platform-api :platform-desktop
+:app-web              :client :platform-api :platform-web :web-classlib :render-webgl2 :tools:webbuild :tools:shaders :tools:sprites
+
+:tools:build          -
+:tools:survey         :tools:build
+:tools:copycheck      :tools:build
+:tools:webbuild       :tools:build :tools:survey :tools:teavm-patches
+:tools:teavm-patches  -
+:tools:shaders        :render-webgl2 :client
+:tools:sprites        :client
+
+# app-web runs tools:webbuild (the TeaVM compile), tools:shaders (the shader translation) and
+# tools:sprites (the vanilla sprites decoded for the asset pack) as build tools; nothing of them
+# ships. tools:shaders loads the game on the build machine's JVM to list its pipelines (ADR 0007),
+# and tools:sprites to decode the sprites with the game's own code (ADR 0026).

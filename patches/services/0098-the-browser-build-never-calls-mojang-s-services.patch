@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: incari-client <335801235+incari-client@users.noreply.github.com>
+Date: Fri, 13 Nov 2026 22:10:17 -0500
+Subject: [PATCH] services: The browser build never calls Mojang's services
+
+Minecraft builds an online discovery service, which starts fetching
+from Mojang (and retrying) the moment it's made. Where the platform
+has Mojang's services off, it gets the offline one instead.
+
+Signed-off-by: incari-client <335801235+incari-client@users.noreply.github.com>
+
+diff --git a/src/main/java/net/minecraft/client/Minecraft.java b/src/main/java/net/minecraft/client/Minecraft.java
+index a5561fbd7115b072bc87df67224475143aa9f495..45ea03bd88f484878df4f6270d85868219d14486 100644
+--- a/src/main/java/net/minecraft/client/Minecraft.java
++++ b/src/main/java/net/minecraft/client/Minecraft.java
+@@ -402,3 +402,5 @@
+         this.offlineDeveloperMode = gameConfig.game.offlineDeveloperMode;
+-        MinecraftServicesDiscoveryService discoveryService = MinecraftServicesDiscoveryService.create(this.proxy, !this.offlineDeveloperMode);
++        // Incari start: the browser build never calls Mojang's services
++        MinecraftServicesDiscoveryService discoveryService = incari.client.platform.OnlineServices.discovery(this.proxy, !this.offlineDeveloperMode);
++        // Incari end
+         this.services = Services.create(discoveryService, this.gameDirectory);

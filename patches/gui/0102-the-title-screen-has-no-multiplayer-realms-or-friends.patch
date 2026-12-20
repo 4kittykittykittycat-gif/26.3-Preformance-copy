@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:30:00 -0500
+Subject: [PATCH] gui: The title screen has no Multiplayer, Realms or Friends
+ buttons
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/screens/TitleScreen.java b/src/main/java/net/minecraft/client/gui/screens/TitleScreen.java
+index 80d9e3e19ccfc348f8f073ece4fb4a678d8440ac..16dd61aac0c624518b5798a6c0f7a8acd7013ed8 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/TitleScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/TitleScreen.java
+@@ -122,10 +122,4 @@
+         topPos += 24;
+-        this.friends = this.addRenderableWidget(
+-            CommonButtons.friends(
+-                20,
+-                var1x -> OnlineOptionsScreen.confirmFriendsListEnabled(this.minecraft, () -> this.minecraft.gui.setScreen(new FriendsOverlayScreen(this)), this),
+-                !this.minecraft.isDemo() && !this.minecraft.isOfflineDeveloperMode()
+-            )
+-        );
+-        this.friends.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        // Incari start: singleplayer only: no Friends button
++        // Incari end
+         SpriteIconButton language = this.addRenderableWidget(
+@@ -135,3 +129,3 @@
+         );
+-        language.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        language.setPosition(this.getHorizontalPosition(++currentButton, 2, 20), topPos);
+         SpriteIconButton accessibility = this.addRenderableWidget(
+@@ -139,3 +133,3 @@
+         );
+-        accessibility.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        accessibility.setPosition(this.getHorizontalPosition(++currentButton, 2, 20), topPos);
+         Button.Builder var10001 = Button.builder(
+@@ -160,6 +154,4 @@
+         );
+-        if (this.realmsNotificationsScreen == null) {
+-            this.realmsNotificationsScreen = new RealmsNotificationsScreen();
+-        }
+-
++        // Incari start: singleplayer only: no Realms notifications
++        // Incari end
+         if (this.realmsNotificationsEnabled()) {
+@@ -188,17 +180,4 @@
+ 
+-        Component multiplayerDisabledReason = this.getMultiplayerDisabledReason();
+-        boolean multiplayerAllowed = multiplayerDisabledReason == null;
+-        Tooltip tooltip = multiplayerDisabledReason != null ? Tooltip.create(multiplayerDisabledReason) : null;
+-        int var7;
+-        this.addRenderableWidget(Button.builder(Component.translatable("menu.multiplayer"), button -> {
+-            Screen screen = this.minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this);
+-            this.minecraft.gui.setScreen(screen);
+-        }).bounds(this.width / 2 - 100, var7 = topPos + spacing, 200, 20).tooltip(tooltip).build()).active = multiplayerAllowed;
+-        this.addRenderableWidget(
+-                Button.builder(Component.translatable("menu.online"), var1 -> this.minecraft.gui.setScreen(new RealmsMainScreen(this)))
+-                    .bounds(this.width / 2 - 100, topPos = var7 + spacing, 200, 20)
+-                    .tooltip(tooltip)
+-                    .build()
+-            )
+-            .active = multiplayerAllowed;
++        // Incari start: singleplayer only: no Multiplayer or Realms buttons
++        // Incari end
+         return topPos;

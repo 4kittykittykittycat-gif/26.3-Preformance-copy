@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:30:00 -0500
+Subject: [PATCH] gui: The pause menu has no Friends or Player Reporting
+ buttons, World Options no Open to LAN
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+index 8a9c67674a1c3d9f33f0968937f3ad3bdc381429..1baa56dad6d8303ed6511c2c00317dd6c1328eda 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+@@ -125,32 +125,4 @@
+         iconButtonRow.addChild(feedbackButton);
+-        this.friends = CommonButtons.friends(
+-            20,
+-            var1x -> OnlineOptionsScreen.confirmFriendsListEnabled(this.minecraft, () -> this.minecraft.gui.setScreen(new FriendsOverlayScreen(this)), this),
+-            !this.minecraft.isDemo() && !this.minecraft.isOfflineDeveloperMode()
+-        );
+-        iconButtonRow.addChild(this.friends);
+-        SpriteIconButton playerReportingButton = SpriteIconButton.builder(
+-                PLAYER_REPORTING, var1x -> this.minecraft.gui.setScreen(new SocialInteractionsScreen(this)), true
+-            )
+-            .width(20)
+-            .sprite(Identifier.withDefaultNamespace("pause_menu/player_reporting"), 15, 15)
+-            .withTootip()
+-            .build();
+-        iconButtonRow.addChild(playerReportingButton);
+-        IntegratedServer integratedServer = this.minecraft.getSingleplayerServer();
+-        if (integratedServer != null && this.minecraft.player != null) {
+-            List<Entry<UUID, PlayerInfo>> list = this.minecraft
+-                .player
+-                .connection
+-                .getSeenPlayers()
+-                .entrySet()
+-                .stream()
+-                .filter(entry -> entry.getKey() != this.minecraft.player.getUUID())
+-                .toList();
+-            if (list.isEmpty()) {
+-                playerReportingButton.active = false;
+-                playerReportingButton.setTooltip(NO_PLAYERS_TO_REPORT_TOOLTIP);
+-            }
+-        }
+-
++        // Incari start: singleplayer only: no Friends or Player Reporting buttons
++        // Incari end
+         helper.addChild(iconButtonRow, 2, gridLayout.newCellSettings().alignHorizontallyCenter());
+diff --git a/src/main/java/net/minecraft/client/gui/screens/WorldOptionsScreen.java b/src/main/java/net/minecraft/client/gui/screens/WorldOptionsScreen.java
+index 0f277cba6561ae5b6a84218ab336b06991240ba1..0352f4586baa8a949c42af607047fb3d6f8cd779 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/WorldOptionsScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/WorldOptionsScreen.java
+@@ -145,5 +145,4 @@
+         this.generalOptions(content, singleplayerServer);
+-        if (singleplayerServer != null) {
+-            this.multiplayerOptions(content, singleplayerServer);
+-        }
++        // Incari start: singleplayer only: no Open to LAN section
++        // Incari end
+ 

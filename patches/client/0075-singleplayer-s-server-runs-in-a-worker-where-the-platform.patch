@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: incari-client <335801235+incari-client@users.noreply.github.com>
+Date: Tue, 6 Oct 2026 23:28:27 -0400
+Subject: [PATCH] client: Singleplayer's server runs in a worker where the
+ platform has one
+
+
+diff --git a/src/main/java/net/minecraft/client/Minecraft.java b/src/main/java/net/minecraft/client/Minecraft.java
+index 6185b0d1d745754cf50648cfb36eafb0072c6320..a5561fbd7115b072bc87df67224475143aa9f495 100644
+--- a/src/main/java/net/minecraft/client/Minecraft.java
++++ b/src/main/java/net/minecraft/client/Minecraft.java
+@@ -1239,3 +1239,6 @@
+         boolean var28 = this.pause;
+-        this.pause = this.hasSingleplayerServer() && this.gui.isPausing() && !this.singleplayerServer.isPublished();
++        this.pause = this.hasSingleplayerServer() && this.gui.isPausing() && !this.singleplayerServer.isPublished()
++            // Incari start: a world whose server runs in a worker pauses as an integrated server's does (ADR 0039)
++            || incari.client.singleplayer.WorkerWorlds.pauses(this);
++            // Incari end
+         if (!var28 && this.pause) {
+@@ -1617,3 +1620,6 @@
+     public void pauseGame(final boolean suppressPauseMenuIfWeReallyArePausing) {
+-        boolean canGameReallyBePaused = this.hasSingleplayerServer() && !this.singleplayerServer.isPublished();
++        boolean canGameReallyBePaused = this.hasSingleplayerServer() && !this.singleplayerServer.isPublished()
++            // Incari start: a world whose server runs in a worker can pause (ADR 0039)
++            || incari.client.singleplayer.WorkerWorlds.running();
++            // Incari end
+         this.gui.setPauseScreen(suppressPauseMenuIfWeReallyArePausing, canGameReallyBePaused);
+@@ -2050,2 +2056,12 @@
+         // Incari end
++        // Incari start: the world's server runs in a worker where the platform has one (ADR 0039)
++        if (incari.client.singleplayer.WorkerWorlds.load(this, levelSourceAccess, packRepository, worldStem, gameRules, newWorld)) {
++            Connection workerConnection = incari.client.singleplayer.WorkerWorlds.takeConnection();
++            if (workerConnection != null) {
++                this.isLocalServer = true;
++                this.pendingConnection = workerConnection;
++            }
++            return;
++        }
++        // Incari end
+         this.disconnectWithProgressScreen();
+@@ -2193,2 +2209,6 @@
+ 
++            // Incari start: a world whose server runs in a worker saves and stops there (ADR 0039)
++            incari.client.singleplayer.WorkerWorlds.stopAndWait(this);
++            // Incari end
++
+             this.setScreenAndShow(screen);
