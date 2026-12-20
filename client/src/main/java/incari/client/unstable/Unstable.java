@@ -75,12 +75,12 @@ public final class Unstable {
         }
 
         String action = menu.takeAction();
-        if (!atMenu || action.isEmpty()) {
+        if (!(screen instanceof UnstableMenuScreen menuScreen) || !atMenu || action.isEmpty()) {
             return;
         }
         switch (action) {
             case "start" -> StoryWorld.start(minecraft);
-            case "options" -> minecraft.gui.setScreen(new OptionsScreen(screen, minecraft.options));
+            case "options" -> minecraft.gui.setScreen(new OptionsScreen(menuScreen, minecraft.options));
             default -> LOGGER.warn("The menu asked for '{}', which the game doesn't know", action);
         }
     }
