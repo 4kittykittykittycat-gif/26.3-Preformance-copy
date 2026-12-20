@@ -1,13 +1,16 @@
-# Builds the game for the browser as one HTML file that plays from the disk, and attaches it to the
-# run as an artifact. The build contains Minecraft's code and files, so it only runs while this
-# repository is private (a private repository's artifacts are visible only to people with access to
-# it). Never make the repository public with builds attached, and never share a build.
+# Builds the game for the browser as one HTML file that plays from the disk.
+#
+# The build contains Minecraft's code and files, which must never be shared. This repository is
+# public, so the file is encrypted with the BUILD_PASSWORD secret before it's attached to the run:
+# the download is useless without that password. Never attach an unencrypted build.
+#
+# To open it:  openssl enc -d -aes-256-cbc -pbkdf2 -in minecraft.html.enc -out minecraft.html
 name: Build
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,42 +22,39 @@ concurrency:
 jobs:
   build:
     name: Browser build (Fast, single HTML file)
-    if: github.event.repository.private
     runs-on: ubuntu-latest
-    # The compile needs far more memory than the runner has, so it runs partly in swap: slow.
-    timeout-minutes: 350
+    timeout-minutes: 90
+    env:
+      BUILD_PASSWORD: ${{ secrets.BUILD_PASSWORD }}
     steps:
+      # First, so nothing is built that couldn't be encrypted.
+      - name: Check the encryption password is set
+        run: |
+          if [ -z "$BUILD_PASSWORD" ]; then
+            echo "::error::Add a repository secret named BUILD_PASSWORD (Settings > Secrets and variables > Actions). The build is encrypted with it."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
 
-      # The runner has 14 GB of disk and 8 GB of memory; the compile wants about 20 GB. Remove the
-      # preinstalled SDKs this build doesn't use, then add swap in the space that frees.
-      - name: Free disk space and add swap
+      # A little swap as a safety margin for the compile on the 16 GB runner.
+      - name: Add swap
         run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift || true
-          sudo docker image prune --all --force >/dev/null 2>&1 || true
           sudo swapoff -a || true
           sudo rm -f /mnt/swapfile /swapfile
-          sudo fallocate -l 16G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
           free -h
-          df -h /
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
+      # Gradle's own dependencies are cached between runs (never Mojang's files: they stay in work/).
       - uses: gradle/actions/setup-gradle@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-
-      # ffmpeg makes the single file's sounds smaller.
-      - name: Install ffmpeg
-        run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends ffmpeg
 
       # Downloads Minecraft 26.3 from Mojang and decompiles it, on the runner only.
       - name: Set up the patched game
@@ -64,24 +64,34 @@ jobs:
       - name: The game's sounds and languages
         run: ./incari assets
 
-      # The compile's heap: memory plus swap, less room for Gradle and the system, at most 20 GB.
-      - name: Size the compile to this runner
+      # The release build, Fast only. Heap: the runner's memory less room for Gradle and the system.
+      - name: Compile (TeaVM)
         run: |
           ram=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
-          swap=$(awk '/SwapTotal/ {print int($2 / 1048576)}' /proc/meminfo)
-          heap=$(( ram + swap - 5 ))
-          [ "$heap" -gt 20 ] && heap=20
-          echo "Memory ${ram} GB, swap ${swap} GB: compiling with a ${heap} GB heap"
-          mkdir -p ~/.gradle
-          echo "teavm.heap=${heap}g" >> ~/.gradle/gradle.properties
+          heap=$(( ram - 4 )); [ "$heap" -gt 20 ] && heap=20
+          echo "Memory ${ram} GB: compiling with a ${heap} GB heap"
+          ./gradlew --console=plain :app-web:teavm -Pteavm.release -Pteavm.fast -Pteavm.heap=${heap}g
 
-      - name: Build
-        run: ./incari build --only fast --html
+      # One HTML file, with the game's common sounds as they are (no re-encoding, no music).
+      - name: Pack one HTML file
+        run: |
+          mkdir -p dist
+          ./gradlew --console=plain :app-web:webFolder :app-web:singleFile \
+            -Pteavm.release -Pteavm.fast -Pweb.skipBuild -Pweb.builds=fast -Pweb.coreSounds \
+            -Pweb.out="$PWD/app-web/build/web-single" -Pweb.html="$PWD/dist/minecraft.html"
+          ls -la dist/
 
-      - name: Attach the build to this run
+      - name: Encrypt
+        run: |
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BUILD_PASSWORD \
+            -in dist/minecraft.html -out dist/minecraft.html.enc
+          rm dist/minecraft.html
+          ls -la dist/
+
+      - name: Attach the encrypted build to this run
         uses: actions/upload-artifact@v4
         with:
-          name: minecraft-26.3-singleplayer
-          path: dist/incari.html
+          name: minecraft-26.3-singleplayer-encrypted
+          path: dist/minecraft.html.enc
           retention-days: 7
           if-no-files-found: error
