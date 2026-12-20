@@ -23,7 +23,7 @@ jobs:
   build:
     name: Browser build (Fast, single HTML file)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       BUILD_PASSWORD: ${{ secrets.BUILD_PASSWORD }}
     steps:
@@ -36,6 +36,19 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+
+      # The browser stand-ins for the narrator and ICU's text classes (web-classlib), from Incari
+      # Client 0.1.9, wherever the checkout lacks them.
+      - name: Restore web-classlib stand-ins
+        run: |
+          base=https://raw.githubusercontent.com/4kittykittykittycat-gif/26.3-Preformance-/d8cd13343d1e1ae31e911a3c4f389efa2fe49863/web-classlib/src/main/java/incari/classlib/substitutes
+          dir=web-classlib/src/main/java/incari/classlib/substitutes
+          for f in com/mojang/text2speech/TNarrator.java com/ibm/icu/util/TCalendar.java com/ibm/icu/util/TTimeZone.java com/ibm/icu/util/TULocale.java com/ibm/icu/lang/TUCharacter.java com/ibm/icu/text/TArabicShaping.java com/ibm/icu/text/TArabicShapingException.java com/ibm/icu/text/TDateFormat.java com/ibm/icu/text/TSimpleDateFormat.java com/ibm/icu/text/TBidi.java com/ibm/icu/text/TCollator.java com/ibm/icu/text/TBidiRun.java; do
+            [ -f "$dir/$f" ] && continue
+            mkdir -p "$(dirname "$dir/$f")"
+            curl -fsSL "$base/$f" -o "$dir/$f"
+            echo "Restored $f"
+          done
 
       # A little swap as a safety margin for the compile on the 16 GB runner.
       - name: Add swap
