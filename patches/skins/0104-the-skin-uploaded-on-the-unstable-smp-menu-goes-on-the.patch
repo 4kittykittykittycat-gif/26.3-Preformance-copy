@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:10:05 -0500
+Subject: [PATCH] skins: The skin uploaded on the Unstable SMP menu goes on the
+ player's own player
+
+
+diff --git a/src/main/java/net/minecraft/client/multiplayer/PlayerInfo.java b/src/main/java/net/minecraft/client/multiplayer/PlayerInfo.java
+index 9356f5edb9f4112283dac54d765953e284709baa..a62c410a70237e85474c9a55d84ae3b4136a1712 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/PlayerInfo.java
++++ b/src/main/java/net/minecraft/client/multiplayer/PlayerInfo.java
+@@ -33,3 +33,5 @@
+         boolean requireSecure = !minecraft.isLocalPlayer(profile.id());
+-        return minecraft.getSkinManager().createLookup(profile, requireSecure);
++        // Incari start: the skin the player uploaded on the Unstable SMP menu goes on their own player
++        return incari.client.unstable.LocalSkin.lookup(profile, minecraft.getSkinManager().createLookup(profile, requireSecure));
++        // Incari end
+     }
+diff --git a/src/main/java/net/minecraft/client/renderer/texture/SkinTextureDownloader.java b/src/main/java/net/minecraft/client/renderer/texture/SkinTextureDownloader.java
+index b7a12d99b21b55987bef6232f39d34a250aec672..02e8a259f243bf53c162d16f7660b1b8ff9ea2a8 100644
+--- a/src/main/java/net/minecraft/client/renderer/texture/SkinTextureDownloader.java
++++ b/src/main/java/net/minecraft/client/renderer/texture/SkinTextureDownloader.java
+@@ -102,3 +102,4 @@
+ 
+-    private static NativeImage processLegacySkin(NativeImage image, final String url) {
++    // Incari: public, for the skin uploaded on the Unstable SMP menu (LocalSkin)
++    public static NativeImage processLegacySkin(NativeImage image, final String url) {
+         int height = image.getHeight();

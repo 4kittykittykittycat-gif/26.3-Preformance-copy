@@ -54,7 +54,7 @@ public final class WebFolder {
 
     /** The page's start-up scripts (src/main/ts, types stripped), beside {@code index.html}. */
     private static final List<String> SCRIPTS =
-            List.of("boot", "loader", "features", "jspi", "wakeups", "cache-policy", "sw", "game-worker");
+            List.of("boot", "loader", "features", "jspi", "wakeups", "cache-policy", "sw", "game-worker", "unstable");
 
     /**
      * The asset index's files the page fetches besides the sounds (its {@code WebAssets} and the
@@ -230,6 +230,11 @@ public final class WebFolder {
                 new GsonBuilder().setPrettyPrinting().create().toJson(manifest) + "\n");
 
         copy(requireFile(options.page(), "the page's index.html"), out.resolve("index.html"));
+        // The Unstable SMP menu's pictures (unstable.ts), from beside the page.
+        Path menu = options.page().resolveSibling("unstable");
+        if (Files.isDirectory(menu)) {
+            FileTrees.copyTree(menu, out.resolve("unstable"), "");
+        }
         for (String script : SCRIPTS) {
             copy(
                     requireFile(options.scripts().resolve(script + ".js"), "Run ./gradlew :app-web:pageScripts"),

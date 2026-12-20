@@ -31,6 +31,9 @@ const PAGE_FILES = new Set([
   "wakeups.js",
   "game-worker.js",
   "cache-policy.js",
+  "unstable.js",
+  "unstable/world.jpg",
+  "unstable/logo.webp",
   "build.json",
   "asset-index.json",
 ]);

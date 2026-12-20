@@ -18,6 +18,20 @@ Minecraft: Java Edition to play.
   preset below Fast.
 - **The game's own look.** Vanilla menus, fonts, HUD and loading screen.
 
+## The Unstable SMP menu
+
+In the browser the title screen is the Unstable SMP menu (`app-web/src/main/ts/unstable.ts`, its
+pictures in `app-web/src/main/web/unstable/`), drawn over the game while the game shows
+`incari.client.unstable.UnstableMenuScreen`. Start Your Journey opens the one story world, or makes
+it the first time (`StoryWorld`, which also has the hook for a campaign system). Settings has the
+sound and motion toggles, the game's own options, and Remove Skin. Upload Skin takes a 64x64 or
+legacy 64x32 PNG, works out classic or slim arms, and puts it on the menu's player and on your
+player in the game (`LocalSkin`). The skin and the toggles stay in the browser's storage. The
+desktop build keeps the vanilla title screen.
+
+CI plays each build in headless Chrome (`app-web/ci-steps.txt`) and pushes the screenshots to the
+`ci-results` branch.
+
 ## What was removed
 
 Compared with Incari Client:

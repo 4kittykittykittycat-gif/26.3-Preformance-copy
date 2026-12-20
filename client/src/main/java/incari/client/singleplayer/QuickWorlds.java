@@ -47,7 +47,8 @@ public final class QuickWorlds {
             minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE);
             return;
         }
-        boolean atTitle = minecraft.gui.overlay() == null && minecraft.gui.screen() instanceof TitleScreen;
+        boolean atTitle = minecraft.gui.overlay() == null && (minecraft.gui.screen() instanceof TitleScreen
+                || minecraft.gui.screen() instanceof incari.client.unstable.UnstableMenuScreen);
         if (leaving && atTitle) {
             leaving = false;
             ClientPlatform.get().profiling().mark("leftWorld");

@@ -1,0 +1,30 @@
+package incari.client.unstable;
+
+/**
+ * The page's Unstable SMP menu, as the game sees it: shown over the game while {@link UnstableMenuScreen}
+ * is, and polled once a tick for what the player picked. The browser build gives one (app-web
+ * {@code WebMenuBridge}); elsewhere there is none, and the vanilla title screen stays. Game thread.
+ */
+public interface MenuBridge {
+
+    /** Whether the page has the menu; without it the game keeps its own title screen. */
+    boolean available();
+
+    /** Shows the menu over the game, or hides it and lets its resources go. */
+    void setVisible(boolean visible);
+
+    /** What the player picked since the last call ({@code start}, {@code options}), or "". */
+    String takeAction();
+
+    /** The menu's sound toggle: off silences the game too. */
+    boolean muted();
+
+    /** Changes each time the player uploads or removes a skin. */
+    int skinVersion();
+
+    /** The uploaded skin's PNG as base64 (64x64, or legacy 64x32), or "" for none. */
+    String skinData();
+
+    /** Whether the uploaded skin has slim (Alex) arms. */
+    boolean skinSlim();
+}

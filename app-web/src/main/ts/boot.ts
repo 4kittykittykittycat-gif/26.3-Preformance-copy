@@ -7,6 +7,7 @@
  * Loaded by `index.html` as a module; `:app-web:pageScripts` strips the types.
  */
 import { detectFeatures } from "./features.ts";
+import { installUnstable } from "./unstable.ts";
 import { createJspiImports, supportsJspi } from "./jspi.ts";
 import {
   createAsyncImports,
@@ -364,6 +365,8 @@ async function startBuild(manifest: BuildManifest, kind: BuildKind, target: Wasm
 }
 
 async function boot(): Promise<void> {
+  // The Unstable SMP menu (unstable.ts): hidden until the game shows its menu screen.
+  installUnstable(window);
   // The game's stacks run deep; JavaScript keeps 10 frames of a trace by default.
   Error.stackTraceLimit = 1000;
   // An error that escapes Java (a JavaScript exception in the runtime) ends the game. main()

@@ -13,7 +13,8 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  # Write only for the check's screenshots, pushed to the ci-results branch (never the build).
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -121,6 +122,59 @@ jobs:
             -Pteavm.release -Pteavm.fast -Pweb.skipBuild -Pweb.builds=fast -Pweb.coreSounds \
             -Pweb.out="$PWD/app-web/build/web-single" -Pweb.html="$PWD/dist/minecraft.html"
           ls -la dist/
+
+      # Plays the file in headless Chrome (SwiftShader): the Unstable SMP menu at several window
+      # sizes, a skin upload, then Start Your Journey into the story world (app-web/ci-steps.txt).
+      # A failure here doesn't stop the build from being attached.
+      - name: Check the build in a browser
+        id: check
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          # A 64x64 test skin with slim arms, written with the standard library alone.
+          import struct, zlib
+          rows = []
+          for y in range(64):
+              row = bytearray([0])
+              for x in range(64):
+                  clear = 20 <= y < 32 and x in (54, 55)
+                  row += bytes([x * 4, y * 4, 200, 0 if clear else 255])
+              rows.append(bytes(row))
+          def chunk(kind, data):
+              return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 64, 64, 8, 6, 0, 0, 0))
+          png += chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+          open("app-web/build/ci-skin.png", "wb").write(png)
+          PY
+          set -o pipefail
+          ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
+            -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=900 2>&1 | tee /tmp/check.log
+
+      # The screenshots and the end of the log, on the ci-results branch (replaced each run), so they
+      # can be looked at without downloading anything. Never the game or Mojang's files.
+      - name: Publish the check's screenshots
+        if: always() && steps.check.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(mktemp -d)
+          cp app-web/build/ci-shots/*.png "$out/" 2>/dev/null || true
+          grep -v "^\s*$" /tmp/check.log | tail -n 400 > "$out/check-log.txt" || true
+          {
+            echo "# Browser check: run ${{ github.run_number }}"
+            echo
+            echo "Commit ${{ github.sha }}, outcome: ${{ steps.check.outcome }}"
+            echo
+            for f in "$out"/*.png; do [ -f "$f" ] && echo "![$(basename "$f")]($(basename "$f"))"; done
+          } > "$out/README.md"
+          cd "$out"
+          git init -q -b ci-results
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Browser check for ${{ github.sha }} (run ${{ github.run_number }})"
+          git push -fq "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-results
+          echo "Published to the ci-results branch: $(ls *.png 2>/dev/null | wc -l) screenshots"
 
       - name: Encrypt
         run: |

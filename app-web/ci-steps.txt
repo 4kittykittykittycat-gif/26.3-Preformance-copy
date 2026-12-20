@@ -1,0 +1,65 @@
+# The browser check CI runs on the single-file build (.github/workflows/build.yml): the Unstable SMP
+# menu at a few window sizes, its settings, a skin upload, then Start Your Journey into the story
+# world. Screenshots go to app-web/build/ci-shots/, which CI publishes on the ci-results branch.
+# Positions are fractions of the window (BrowserCheck.runStep lists the steps).
+
+wait:.*\[Unstable\] Menu shown.*
+sleep:2500
+shot:build/ci-shots/01-menu-1280x720.png
+
+resize:1920,1080
+sleep:1200
+shot:build/ci-shots/02-menu-1920x1080.png
+resize:1366,768
+sleep:1200
+shot:build/ci-shots/03-menu-1366x768.png
+resize:390,844
+sleep:1200
+shot:build/ci-shots/04-menu-phone-390x844.png
+resize:1024,1366
+sleep:1200
+shot:build/ci-shots/05-menu-tablet-1024x1366.png
+resize:1280,720
+sleep:1200
+
+eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+shot:build/ci-shots/06-settings.png
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+
+# Upload Skin, with the file chooser answered (the button sits right of centre, below the player).
+choose:0.747,0.774,build/ci-skin.png
+sleep:1500
+assert:window.__unstable.skinVersion > 0
+shot:build/ci-shots/07-menu-with-skin.png
+
+# Game Options opens the game's own options; Done comes back to the menu.
+eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:400
+eval:document.querySelector('[data-act=options]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Menu hidden.*
+sleep:1500
+shot:build/ci-shots/08-game-options.png
+key:Escape
+wait:.*\[Unstable\] Menu shown.*
+eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+sleep:600
+
+# Start Your Journey: the story world is made (the first time) and opened.
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Menu hidden.*
+sleep:3000
+shot:build/ci-shots/09-loading.png
+wait:.*\[Unstable\] In a world.*
+sleep:20000
+shot:build/ci-shots/10-world.png
+key:F5
+sleep:2500
+shot:build/ci-shots/11-third-person-skin.png
+key:F5
+key:F5
+sleep:500
+key:Escape
+sleep:1500
+shot:build/ci-shots/12-pause.png

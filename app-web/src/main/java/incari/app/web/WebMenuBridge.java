@@ -1,0 +1,67 @@
+package incari.app.web;
+
+import incari.client.unstable.MenuBridge;
+import org.teavm.jso.JSBody;
+
+/**
+ * The page's Unstable SMP menu ({@code src/main/ts/unstable.ts}) through {@code window.__unstable},
+ * which the page sets up before the game starts. Game thread (the page's).
+ */
+final class WebMenuBridge implements MenuBridge {
+
+    @Override
+    public boolean available() {
+        return present();
+    }
+
+    @Override
+    public void setVisible(boolean visible) {
+        show(visible);
+    }
+
+    @Override
+    public String takeAction() {
+        return action();
+    }
+
+    @Override
+    public boolean muted() {
+        return isMuted();
+    }
+
+    @Override
+    public int skinVersion() {
+        return version();
+    }
+
+    @Override
+    public String skinData() {
+        return data();
+    }
+
+    @Override
+    public boolean skinSlim() {
+        return slim();
+    }
+
+    @JSBody(script = "return !!window.__unstable;")
+    private static native boolean present();
+
+    @JSBody(params = "visible", script = "window.__unstable.setVisible(visible);")
+    private static native void show(boolean visible);
+
+    @JSBody(script = "return window.__unstable.takeAction() || '';")
+    private static native String action();
+
+    @JSBody(script = "return !!window.__unstable.muted;")
+    private static native boolean isMuted();
+
+    @JSBody(script = "return window.__unstable.skinVersion | 0;")
+    private static native int version();
+
+    @JSBody(script = "return window.__unstable.skinData || '';")
+    private static native String data();
+
+    @JSBody(script = "return !!window.__unstable.skinSlim;")
+    private static native boolean slim();
+}

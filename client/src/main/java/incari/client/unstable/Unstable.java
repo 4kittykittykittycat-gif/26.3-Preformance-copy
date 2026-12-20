@@ -1,0 +1,87 @@
+package incari.client.unstable;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.sounds.SoundSource;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+
+/**
+ * The Unstable SMP menu's side in the game. Once a tick ({@code IncariTicks}): the title screen
+ * becomes {@link UnstableMenuScreen}, the page's menu shows while that screen does (and not under the
+ * game's own loading overlay), and what the player picked there is done: Start Your Journey opens
+ * the story world ({@link StoryWorld}), Game Options the game's options. The menu's sound toggle
+ * silences the game ({@link #soundGain}, from {@code SoundEngine}), and its skin goes on the player
+ * ({@link LocalSkin}). Without a page menu ({@link MenuBridge#available}) none of this happens. Game
+ * thread.
+ */
+public final class Unstable {
+
+    private static final Logger LOGGER = LogUtils.getLogger();
+
+    private static @Nullable MenuBridge bridge;
+    private static boolean muted;
+    private static int skinVersion;
+    private static boolean inWorld;
+
+    private Unstable() {}
+
+    public static void install(MenuBridge menu) {
+        bridge = menu;
+    }
+
+    /** Whether the page's menu stands in for the title screen. */
+    public static boolean active() {
+        MenuBridge menu = bridge;
+        return menu != null && menu.available();
+    }
+
+    /** The game's volume under the menu's sound toggle: 0 while it's off. */
+    public static float soundGain() {
+        return muted ? 0.0F : 1.0F;
+    }
+
+    public static void tick(Minecraft minecraft) {
+        MenuBridge menu = bridge;
+        if (menu == null || !menu.available()) {
+            return;
+        }
+        Screen screen = minecraft.gui.screen();
+        if (screen instanceof TitleScreen) {
+            screen = new UnstableMenuScreen();
+            minecraft.gui.setScreen(screen);
+        }
+        boolean atMenu = screen instanceof UnstableMenuScreen && minecraft.gui.overlay() == null;
+        menu.setVisible(atMenu);
+        boolean playing = minecraft.level != null && minecraft.player != null;
+        if (playing != inWorld) {
+            inWorld = playing;
+            // The browser checks (app-web ci-steps.txt) wait for these.
+            LOGGER.info(playing ? "[Unstable] In a world" : "[Unstable] Left the world");
+        }
+
+        boolean mute = menu.muted();
+        if (mute != muted) {
+            muted = mute;
+            minecraft.getSoundManager().refreshCategoryVolume(SoundSource.MASTER);
+        }
+        int version = menu.skinVersion();
+        if (version != skinVersion) {
+            skinVersion = version;
+            LocalSkin.update(menu.skinData(), menu.skinSlim());
+        }
+
+        String action = menu.takeAction();
+        if (!atMenu || action.isEmpty()) {
+            return;
+        }
+        switch (action) {
+            case "start" -> StoryWorld.start(minecraft);
+            case "options" -> minecraft.gui.setScreen(new OptionsScreen(screen, minecraft.options));
+            default -> LOGGER.warn("The menu asked for '{}', which the game doesn't know", action);
+        }
+    }
+}

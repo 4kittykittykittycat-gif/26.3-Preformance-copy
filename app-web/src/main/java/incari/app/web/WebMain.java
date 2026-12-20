@@ -315,6 +315,8 @@ public final class WebMain {
         } else if (!world.isEmpty()) {
             arguments.addAll(List.of("--quickPlaySingleplayer", world));
         }
+        // The Unstable SMP menu the page draws over the game, in place of the title screen.
+        incari.client.unstable.Unstable.install(new WebMenuBridge());
         LoaderPage.status("Starting the game");
         net.minecraft.client.main.Main.main(arguments.toArray(String[]::new));
     }

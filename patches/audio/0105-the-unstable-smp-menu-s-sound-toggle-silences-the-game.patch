@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 4kittykittykittycat-gif
+ <4kittykittykittycat-gif@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:10:11 -0500
+Subject: [PATCH] audio: The Unstable SMP menu's sound toggle silences the game
+
+
+diff --git a/src/main/java/net/minecraft/client/sounds/SoundEngine.java b/src/main/java/net/minecraft/client/sounds/SoundEngine.java
+index 2111e79e45da2c0fa486ff18a5b899f2b5369a2e..0e24c5d5dbb4a4c1c4d76be643c3216240fdb0e9 100644
+--- a/src/main/java/net/minecraft/client/sounds/SoundEngine.java
++++ b/src/main/java/net/minecraft/client/sounds/SoundEngine.java
+@@ -484,3 +484,5 @@
+     private float calculateVolume(final float volume, final SoundSource source) {
+-        return Mth.clamp(volume, 0.0F, 1.0F) * Mth.clamp(this.options.getFinalSoundSourceVolume(source), 0.0F, 1.0F) * this.gainBySource.getFloat(source);
++        return Mth.clamp(volume, 0.0F, 1.0F) * Mth.clamp(this.options.getFinalSoundSourceVolume(source), 0.0F, 1.0F) * this.gainBySource.getFloat(source)
++            // Incari: the Unstable SMP menu's sound toggle silences everything
++            * incari.client.unstable.Unstable.soundGain();
+     }
