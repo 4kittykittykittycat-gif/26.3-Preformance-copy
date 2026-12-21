@@ -54,9 +54,10 @@ sleep:2500
 until:/^(Reach the Law outpost|Defeat the guards)/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 until:JSON.parse(window.__unstable.lastHud).diff === 2
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
-key:KeyJ
+down:KeyJ
 sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3
+up:KeyJ
 shot:build/ci-shots/92-restart-jump.png
 # The reward with a full inventory (a fresh run, developer restart): what doesn't fit waits in the tray.
 eval:window.__unstable.dev('unstable dev book')

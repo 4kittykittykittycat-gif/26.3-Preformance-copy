@@ -303,9 +303,10 @@ until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach th
 until:JSON.parse(window.__unstable.lastHud).diff === 0
 shot:build/ci-shots/64-after-briefing.png
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
-key:KeyJ
+down:KeyJ
 sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3 || window.__jumped
+up:KeyJ
 eval:window.__jumped = true; window.__kit = JSON.parse(window.__unstable.lastHud).inv; window.__kit
 until:/^0=diamond_sword/.test(JSON.parse(window.__unstable.lastHud).inv) && /36=diamond_boots|39=diamond_helmet/.test(JSON.parse(window.__unstable.lastHud).inv)
 eval:JSON.parse(window.__unstable.lastHud).music.mode
