@@ -155,6 +155,8 @@ public final class MissionClient {
         music.addProperty("paused", minecraft.isPaused());
         music.addProperty("duck", stage == Mission.Stage.FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
         hud.add("music", music);
+        // For the browser check: the player's height, so a rebound jump key can be seen to work in play.
+        hud.addProperty("py", Math.round(player.getY() * 100) / 100.0);
         bridge.hud(hud.toString());
     }
 

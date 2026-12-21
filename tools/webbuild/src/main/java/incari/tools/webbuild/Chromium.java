@@ -94,7 +94,12 @@ final class Chromium implements AutoCloseable {
             List<String> extraFlags)
             throws IOException {
         Path browser = chrome != null ? Path.of(chrome) : find();
-        Path profile = Files.createTempDirectory("incari-browser-check");
+        // INCARI_BROWSER_PROFILE: a profile kept between runs, so a second run is the same browser
+        // reopened (what a player's restart keeps: storage, settings). Otherwise a fresh one.
+        String kept = System.getenv("INCARI_BROWSER_PROFILE");
+        Path profile = kept != null && !kept.isBlank()
+                ? Files.createDirectories(Path.of(kept))
+                : Files.createTempDirectory("incari-browser-check");
         System.out.println("==> Opening " + url + " in " + browser);
         List<String> command = new ArrayList<>(List.of(browser.toString()));
         if (headless) {
@@ -145,7 +150,10 @@ final class Chromium implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        deleteRecursively(profile);
+        String kept = System.getenv("INCARI_BROWSER_PROFILE");
+        if (kept == null || kept.isBlank()) {
+            deleteRecursively(profile);
+        }
     }
 
     private static Path find() throws IOException {

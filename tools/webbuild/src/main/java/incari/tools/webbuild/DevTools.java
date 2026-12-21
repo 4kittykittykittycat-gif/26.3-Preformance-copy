@@ -510,6 +510,30 @@ final class DevTools implements AutoCloseable {
         mouse("mouseReleased", x2, y2, 1);
     }
 
+    /** Clicks {@code button} ("left", "middle", "right", "back" or "forward") at ({@code x}, {@code y}). */
+    void clickButton(double x, double y, String button) throws IOException, InterruptedException {
+        int mask = switch (button) {
+            case "left" -> 1;
+            case "right" -> 2;
+            case "middle" -> 4;
+            case "back" -> 8;
+            case "forward" -> 16;
+            default -> throw new IllegalArgumentException("No mouse button '" + button + "'");
+        };
+        mouse("mouseMoved", x, y, 0);
+        for (String type : new String[] {"mousePressed", "mouseReleased"}) {
+            JsonObject params = new JsonObject();
+            params.addProperty("type", type);
+            params.addProperty("x", x);
+            params.addProperty("y", y);
+            params.addProperty("button", button);
+            params.addProperty("buttons", type.equals("mousePressed") ? mask : 0);
+            params.addProperty("clickCount", 1);
+            call("Input.dispatchMouseEvent", params);
+            Thread.sleep(60);
+        }
+    }
+
     /** Moves the mouse to ({@code x}, {@code y}) in CSS pixels and clicks the right button there (using an item or block). */
     void rightClick(double x, double y) throws IOException, InterruptedException {
         mouse("mouseMoved", x, y, 0);

@@ -91,6 +91,8 @@ public final class Mission {
     /** The player entity last seen: a respawn makes a new one (with the same ID, so the ID can't tell). */
     private @Nullable ServerPlayer lastPlayer;
     private boolean diedInFight;
+    /** Loaded as passed: the next arrival starts a fresh attempt. */
+    private boolean replay;
     private Vec3 briefAnchor = START;
     /** Died outside the fight: the next player entity goes back to the stage's checkpoint. */
     private boolean diedElsewhere;
@@ -490,6 +492,12 @@ public final class Mission {
 
     private void joined(ServerLevel level, ServerPlayer player) {
         player.setGameMode(GameType.ADVENTURE);
+        if (this.replay) {
+            this.replay = false;
+            this.attempt++;
+            this.restart();
+            return;
+        }
         if (this.diedInFight || this.stage == Stage.FIGHT && player.getHealth() <= 0) {
             this.diedInFight = false;
             this.event("death", -1);
@@ -859,6 +867,9 @@ public final class Mission {
             this.setUp = json.get("setUp").getAsBoolean();
             this.kitGiven = json.get("kitGiven").getAsBoolean();
             this.attempt = json.has("attempt") ? json.get("attempt").getAsInt() : 0;
+            // Opened again after it was passed: a fresh attempt when the player arrives (the
+            // journal keeps the completion, once).
+            this.replay = this.stage == Stage.PASSED;
         } catch (Exception e) {
             LOGGER.warn("Couldn't read the mission's save; starting it over", e);
         }
@@ -866,6 +877,9 @@ public final class Mission {
 
     /** The story journal: the prison coordinates, once, for the next mission. */
     private void saveJournal() {
+        if (Files.isRegularFile(this.server.getWorldPath(LevelResource.ROOT).resolve("unstable-journal.json"))) {
+            return; // completion is recorded once
+        }
         JsonObject journal = new JsonObject();
         journal.addProperty("mission", "The Prison Book");
         journal.addProperty("completed", true);
