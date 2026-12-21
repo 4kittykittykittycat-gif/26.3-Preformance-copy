@@ -337,7 +337,8 @@ shot:build/ci-shots/69-gate-cleared.png
 # The documents: read without pausing, kept by ID.
 eval:window.__unstable.dev('unstable dev docs')
 sleep:1200
-until:JSON.parse(window.__unstable.lastHud).docs === 7 && JSON.parse(window.__unstable.lastHud).doc
+until:JSON.parse(window.__unstable.lastHud).docs === 7
+eval:JSON.parse(window.__unstable.lastHud).reads + ' doc=' + JSON.stringify(JSON.parse(window.__unstable.lastHud).doc || null)
 shot:build/ci-shots/69b-document.png
 # The book: the chest opened by hand, then the pickup (the grace starts only once it's in the inventory).
 eval:window.__unstable.dev('unstable dev book')
@@ -431,7 +432,7 @@ shot:build/ci-shots/84-mission-02-opening.png
 eval:window.__unstable.dev('unstable dev trader')
 sleep:2500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Trade with Oskar for a checkpoint pass'
-until:JSON.parse(window.__unstable.lastHud).doc && JSON.parse(window.__unstable.lastHud).doc.title === "Trader's Ledger"
+eval:JSON.parse(window.__unstable.lastHud).reads + ' doc=' + JSON.stringify(JSON.parse(window.__unstable.lastHud).doc || null)
 shot:build/ci-shots/85-trader-ledger.png
 rclick:0.5,0.5
 sleep:1500

@@ -326,6 +326,7 @@ public final class MissionClient {
             hud.add("doc", doc);
         }
         hud.addProperty("docs", Math.max(0, score(level, objective, "docs")));
+        hud.addProperty("reads", reads + "/" + docShown + "/" + (docAt == 0 ? -1 : now - docAt));
         int lost = score(level, objective, "#lost");
         if (lastLost >= 0 && lost > lastLost) {
             lostAt = now;
