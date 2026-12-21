@@ -1755,13 +1755,33 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   }
   const controlAt = (target: EventTarget | null): HTMLElement | null =>
     target instanceof Element ? target.closest<HTMLElement>("[data-act]") : null;
-  scene.addEventListener("pointerdown", (e) => {
-    const b = controlAt(e.target);
-    if (capture) {
-      // Binding a key: a mouse button is the key (DOM 0 left, 1 middle, 2 right; the game's 0, 2, 1).
+  // Binding a key: any mouse button pressed anywhere on the page is the key (DOM 0 left, 1 middle,
+  // 2 right, 3 back, 4 forward; the game's 0, 2, 1, 3, 4). Caught before anything else sees it, and
+  // the back and forward buttons kept from navigating.
+  page.addEventListener(
+    "mousedown",
+    (e) => {
+      if (!visible || !capture) return;
       e.preventDefault();
       e.stopPropagation();
       send({ t: "mouse", button: [0, 2, 1][e.button] ?? e.button });
+      capture = "";
+    },
+    true,
+  );
+  for (const kind of ["mouseup", "auxclick", "contextmenu"] as const)
+    page.addEventListener(
+      kind,
+      (e) => {
+        if (visible && (capture || e.button > 2)) e.preventDefault();
+      },
+      true,
+    );
+  scene.addEventListener("pointerdown", (e) => {
+    const b = controlAt(e.target);
+    if (capture) {
+      e.preventDefault();
+      e.stopPropagation();
       return;
     }
     if (!b?.hasAttribute("data-slide")) return;
