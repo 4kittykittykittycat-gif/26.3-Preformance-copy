@@ -251,7 +251,7 @@ public final class MissionClient {
                 hud.addProperty("caption", "Show him what we found. If anyone can get us through the prison checkpoint, it\u2019s him.");
             }
             if (t < 3.0) {
-                hud.addProperty("title", "Mission 02 \u00B7 The Trading Post");
+                hud.addProperty("title", "Mission 02: The Trading Post");
             }
         }
         if (stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 6000) {

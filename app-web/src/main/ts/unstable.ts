@@ -2755,7 +2755,7 @@ function installMission(
       if (p.tray > 0)
         s += label(p.tray + " more in your supplies tray", W / 2, H * 0.51, 14 * k, W * 0.6, "#ffd479", "middle");
       s += label(p.saved ? "Saved" : "Saving\u2026", W / 2, H * 0.55, 13 * k, W * 0.4, "#d3dbe4", "middle");
-      if (p.next) s += text("Mission 02 \u00B7 The Trading Post", W / 2, H * 0.61, 24 * k, "#fff", "middle", 1);
+      if (p.next) s += text("Mission 02: The Trading Post", W / 2, H * 0.61, 24 * k, "#fff", "middle", 1);
     }
     next.hidden = !p?.next;
     hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
