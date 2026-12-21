@@ -55,6 +55,29 @@ key:KeyJ
 sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3
 shot:build/ci-shots/92-restart-jump.png
+# The reward with a full inventory (a fresh run, developer restart): what doesn't fit waits in the tray.
+eval:window.__unstable.dev('unstable dev book')
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+eval:window.__unstable.dev('unstable dev take')
+sleep:4500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
+eval:window.__unstable.dev('unstable dev kill 0')
+eval:window.__unstable.dev('unstable dev kill 1')
+eval:window.__unstable.dev('unstable dev kill 2')
+eval:window.__unstable.dev('unstable dev kill 3')
+eval:window.__unstable.dev('unstable dev kill 4')
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Leave the book in the marked barrel'
+eval:window.__unstable.dev('unstable dev fill')
+eval:window.__unstable.dev('unstable dev stash')
+sleep:2500
+eval:window.__unstable.dev('unstable dev deliver')
+sleep:2000
+until:JSON.parse(window.__unstable.lastHud).passed && JSON.parse(window.__unstable.lastHud).passed.tray > 0
+eval:JSON.stringify(JSON.parse(window.__unstable.lastHud).passed)
+sleep:1500
+shot:build/ci-shots/93-reward-overflow.png
 # The difficulty benchmark: delivered damage over equal time against the still, armoured player,
 # five runs per difficulty for each group (section 2); the log has every run and the medians.
 eval:window.__unstable.dev('unstable dev bench')
