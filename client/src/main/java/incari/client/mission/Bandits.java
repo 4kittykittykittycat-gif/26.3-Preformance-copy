@@ -471,12 +471,15 @@ final class Bandits {
             return;
         }
         int recent = 0;
+        boolean fresh = false;
         for (int time : this.swingTimes) {
             if (this.tick - time < this.profile.window()) {
                 recent++;
             }
+            // The player can't be hurt again for half a second: a swing then is wasted, so the group spaces them.
+            fresh |= this.tick - time < 10;
         }
-        if (recent >= this.profile.swings() || brain.reaction-- > 0) {
+        if (recent >= this.profile.swings() || fresh || brain.reaction-- > 0) {
             return;
         }
         if (brain.windup < this.profile.windup()) {
