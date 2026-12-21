@@ -48,4 +48,9 @@ public interface MenuBridge {
 
     /** A developer command the page queued (the browser check's mission run), or "". Never from a menu. */
     String takeDev();
+
+    /** Whether this tab keeps what's written (false in a second tab, which only reads). */
+    default boolean canSave() {
+        return true;
+    }
 }

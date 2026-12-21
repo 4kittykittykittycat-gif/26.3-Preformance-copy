@@ -41,6 +41,7 @@ public final class MissionClient {
         {"Night Watch", "The east road washed out. Send every prison cart over the south bridge. Two guards stay at the gate."},
         {"Seizure Receipt", "Six pearls. Thirty-two wind charges. Sixteen golden apples. Taken from a trader at the bridge. No payment recorded."},
         {"A folded note", "If you found my shipment, keep it. Bring me the receipt when the market opens. I want to know who signed it."},
+        {"Trader's Ledger", "Crate seven: six pearls, thirty-two wind charges, sixteen golden apples. Lost at the south bridge, seized by the Law. Never paid for."},
     };
     private static final Vec3 GATE = new Vec3(0.5, 67.0, 74.5);
     private static final Vec3 VAULT_ARCH = new Vec3(0.5, 66.0, 13.5);
@@ -48,6 +49,7 @@ public final class MissionClient {
     private static final Vec3 WEST_WAY = new Vec3(-25.5, 66.0, -5.5);
     private static final Vec3 BACK_DOOR = new Vec3(-51.5, 66.0, -33.5);
     private static final Vec3 BARREL = new Vec3(-51.5, 67.2, -46.5);
+    private static final Vec3 TRADER = new Vec3(7.5, 67.4, 186.5);
 
     private static boolean shown;
     private static boolean briefingDone;
@@ -67,6 +69,9 @@ public final class MissionClient {
     private static long bookAt;
     private static long clearedAt;
     private static long graceAt;
+    private static long m2At;
+    private static long m2DoneAt;
+    private static boolean continueNow;
     private static int lastReads = -1;
     private static long docAt;
     private static int docShown = -1;
@@ -109,8 +114,14 @@ public final class MissionClient {
             minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         }
         minecraft.gui.toastManager().clear();
+        if (continueNow) {
+            continueNow = false;
+            player.connection.sendCommand("unstable continue");
+        }
         String dev = bridge.takeDev();
-        if (!dev.isEmpty()) {
+        if (dev.equals("client leave")) {
+            leaveNow = true; // the browser check's way back to the menu outside a mission card
+        } else if (!dev.isEmpty()) {
             // "unstable dev lock" goes out as "unstable dev <key> lock", the key from the server.
             String sent = dev.startsWith("unstable dev ") ? "unstable dev " + score(level, objective, "#key") + dev.substring("unstable dev".length()) : dev;
             player.connection.sendCommand(sent);
@@ -149,6 +160,15 @@ public final class MissionClient {
             }
             if (stage == Mission.Stage.PASSED.ordinal() && passedAt == 0) {
                 passedAt = Util.getMillis();
+            }
+            if (stage == Mission.Stage.M2_BRIEF.ordinal()) {
+                m2At = Util.getMillis();
+                if (minecraft.gui.screen() instanceof MissionCardScreen) {
+                    minecraft.gui.setScreen(null);
+                }
+            }
+            if (stage == Mission.Stage.M2_DONE.ordinal() && lastStage == Mission.Stage.M2_TRADE.ordinal()) {
+                m2DoneAt = Util.getMillis();
             }
             lastStage = stage;
         }
@@ -217,6 +237,22 @@ public final class MissionClient {
                 }
             }
         }
+        if (stage == Mission.Stage.M2_BRIEF.ordinal()) {
+            double t = (now - m2At) / 1000.0;
+            if (t < 4.5) {
+                hud.addProperty("speaker", "maz_35");
+                hud.addProperty("caption", "The trader keeps a stall past the bridge. That stamp was his.");
+            } else if (t < 9.0) {
+                hud.addProperty("speaker", "maz_35");
+                hud.addProperty("caption", "Show him what we found. If anyone can get us through the prison checkpoint, it\u2019s him.");
+            }
+            if (t < 3.0) {
+                hud.addProperty("title", "Mission 02 \u2014 The Trading Post");
+            }
+        }
+        if (stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 6000) {
+            hud.addProperty("title", "Mission passed \u2014 Trading Outpost unlocked");
+        }
         // Music (Last Crossing): one mix per moment; the page keeps all four stems on one clock.
         int attemptNow = score(level, objective, "attempt");
         if (attemptNow != lastAttempt) {
@@ -255,6 +291,7 @@ public final class MissionClient {
             case VAULT_FIGHT -> danger ? "danger" : "fight";
             case STASH -> "escape";
             case PASSED -> "delivered";
+            case M2_BRIEF, M2_MEET, M2_TRADE, M2_DONE -> "road";
         };
         JsonObject music = new JsonObject();
         music.addProperty("mode", hud.has("cine") ? "" : mode);
@@ -273,11 +310,12 @@ public final class MissionClient {
         // Documents: a card while reading, never a pause.
         int reads = score(level, objective, "#reads");
         if (lastReads >= 0 && reads > lastReads) {
-            docShown = score(level, objective, "#readDoc");
             docAt = now;
         }
         lastReads = reads;
-        if (docShown >= 0 && docShown < DOC_TEXT.length && now - docAt < 9000) {
+        // Read each frame: the document's number may arrive a frame after the count.
+        docShown = score(level, objective, "#readDoc");
+        if (docShown >= 0 && docShown < DOC_TEXT.length && docAt > 0 && now - docAt < 9000) {
             JsonObject doc = new JsonObject();
             doc.addProperty("title", DOC_TEXT[docShown][0]);
             doc.addProperty("text", DOC_TEXT[docShown][1]);
@@ -379,6 +417,11 @@ public final class MissionClient {
                 minecraft.disconnectFromWorld(Component.literal("Mission passed"));
             }
         }
+    }
+
+    /** The mission card's Continue: Mission 02's briefing, with the exact saved loadout. */
+    public static void requestContinue() {
+        continueNow = true;
     }
 
     /** The mission card's Main Menu: leaves at the next client tick. */
@@ -506,13 +549,38 @@ public final class MissionClient {
                 icon = "stash";
                 color = "green";
             }
+            case M2_BRIEF -> {
+                text = "Mission 02 \u00B7 The Trading Post";
+                icon = "diamond";
+                color = "gold";
+            }
+            case M2_MEET -> {
+                text = "Meet the trader at the bridge market";
+                icon = "diamond";
+                color = "gold";
+                target = TRADER;
+            }
+            case M2_TRADE -> {
+                text = "Trade with Oskar for a checkpoint pass";
+                icon = "stash";
+                color = "gold";
+                target = TRADER;
+                if (at.distanceTo(TRADER) < 4.5) {
+                    prompt = key(minecraft.options.keyUse) + " \u2022 Trade";
+                }
+            }
+            case M2_DONE -> {
+                text = "Trading Outpost open \u00B7 Oskar trades with you";
+                icon = "stash";
+                color = "green";
+            }
             default -> {
                 text = "";
                 icon = "diamond";
                 color = "gold";
             }
         }
-        if (missing > 0 && current.ordinal() >= Mission.Stage.GRACE.ordinal() && current != Mission.Stage.PASSED) {
+        if (missing > 0 && current.ordinal() >= Mission.Stage.GRACE.ordinal() && current.ordinal() < Mission.Stage.PASSED.ordinal()) {
             // mission.mjs "markBook, warnLoss": the book is the goal until it's back.
             text = "Get the book back \u00B7 " + Math.max(0, (Mission.MISSING_LIMIT - missing) / 20 + 1) + "s";
             icon = "book";

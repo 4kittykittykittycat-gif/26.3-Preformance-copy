@@ -263,6 +263,7 @@ const ICONS: Record<string, string> = {
   shrink: "M0 4h4V0h2v6H0ZM10 0h2v4h4v2h-6ZM0 10h6v6H4v-4H0ZM10 10h6v2h-4v4h-2Z",
   back: "M0 7h2V5h2V3h2V1h2v6h8v2H8v6H6v-2H4v-2H2V9H0Z",
   check: "M0 8h2v2h2v2h2v-2h2V8h2V6h2V4h2V2h2v4h-2v2h-2v2h-2v2H8v2H6v2H4v-2H2v-2H0Z",
+  chest: "M1 3h14v11H1ZM3 5v3h10V5ZM3 10v2h10v-2ZM7 7h2v4H7Z",
   motion:
     "M1 1h2v2h2v2H3v6h2v2H3v2H1v-2h1v-2H0V5h2V3H1ZM6 3h4v10H6ZM13 1h2v2h-1v2h2v6h-2v2h1v2h-2v-2h-2v-2h2V5h-2V3h2Z",
   video: "M0 1H16V12H9V14H13V16H3V14H7V12H0ZM2 3V10H14V3Z",
@@ -593,7 +594,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     picture,
     () => muted,
     () => startJourney(),
-    () => ask("leave"),
+    (action: string) => ask(action),
   );
   picture("unstable/mission/maz_35.png")
     .then(async (url) => {
@@ -1456,10 +1457,12 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (home) {
       const center = mobile ? cy - 282 * v : cy - 165 * size;
       menu += title(nameW, fx, center) + caption("STORY MODE", fx, center + nameW * 0.219, nameW * 0.8);
-      const start = mobile ? cy + 218 * v : cy + 64 * size;
+      const start = mobile ? cy + 170 * v : cy + 16 * size;
       menu += button("start", "Start your journey", start, "play", startJourney, true);
-      menu += levelButton(fx, start + (mobile ? 74 : 103) * size, row, (mobile ? 56 : 77) * size);
-      menu += button("settings", "Settings", start + (mobile ? 143 : 199) * size, "settings", () => go("settings"));
+      // The campaign's inventory and documents, right under the journey (the game's own screen).
+      menu += button("inventory", "Inventory", start + (mobile ? 74 : 103) * size, "chest", () => ask("inventory"));
+      menu += levelButton(fx, start + (mobile ? 143 : 199) * size, row, (mobile ? 56 : 77) * size);
+      menu += button("settings", "Settings", start + (mobile ? 212 : 295) * size, "settings", () => go("settings"));
     } else {
       const rows: [string, string, string, Action][] = [
         ["audio", "Sound: " + (muted ? "Off" : "On"), muted ? "mute" : "sound", toggleAudio],
@@ -1757,7 +1760,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   const controlAt = (target: EventTarget | null): HTMLElement | null =>
     target instanceof Element ? target.closest<HTMLElement>("[data-act]") : null;
   // Binding a key: any mouse button pressed anywhere on the page is the key (DOM 0 left, 1 middle,
-  // 2 right, 3 back, 4 forward; the game's 0, 2, 1, 3, 4). Caught before anything else sees it, and
+  // 2 right, 3 back, 4 forward; the game's 1 left, 2 middle, 3 right, 4, 5: one more). Caught before anything else sees it, and
   // the back and forward buttons kept from navigating.
   page.addEventListener(
     "pointerdown",
@@ -1770,7 +1773,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       if (!visible || !capture || e.pointerType !== "mouse") return;
       e.preventDefault();
       e.stopPropagation();
-      send({ t: "mouse", button: [0, 2, 1][e.button] ?? e.button });
+      send({ t: "mouse", button: e.button + 1 });
       capture = "";
     },
     true,
@@ -2437,7 +2440,7 @@ function installMission(
   picture: (name: string) => Promise<string>,
   muted: () => boolean,
   retry: () => void,
-  leave: () => void,
+  act: (action: string) => void,
 ) {
   const document = page.document;
   const style = document.createElement("style");
@@ -2892,15 +2895,16 @@ function installMission(
   next.id = "u-next";
   next.hidden = true;
   next.innerHTML =
-    '<button type="button" data-next="continue" disabled title="Mission 02 is still being built">Continue</button>' +
-    '<button type="button" data-next="inventory" disabled title="Inventory is still being built">Inventory</button>' +
+    '<button type="button" data-next="continue">Continue</button>' +
+    '<button type="button" data-next="inventory">Inventory</button>' +
     '<button type="button" data-next="menu">Main Menu</button>';
   document.body.append(next);
   next.addEventListener("click", (e) => {
-    if ((e.target as HTMLElement).dataset.next === "menu") {
-      next.hidden = true;
-      leave();
-    }
+    const which = (e.target as HTMLElement).dataset.next;
+    if (which === "menu" || which === "continue") next.hidden = true;
+    if (which === "menu") act("leave");
+    else if (which === "continue") act("continue");
+    else if (which === "inventory") act("inventory");
   });
 
   return {

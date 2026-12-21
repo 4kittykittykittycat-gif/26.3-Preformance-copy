@@ -70,11 +70,13 @@ public final class Mission {
     private static final int LAYOUT = 3;
 
     public enum Stage {
-        BRIEF, APPROACH, GATE_FIGHT, BOOK, GRACE, VAULT_FIGHT, STASH, PASSED
+        BRIEF, APPROACH, GATE_FIGHT, BOOK, GRACE, VAULT_FIGHT, STASH, PASSED,
+        /** Mission 02, The Trading Post: maz_35's word at the bridge, the trader, the first exchange, done. */
+        M2_BRIEF, M2_MEET, M2_TRADE, M2_DONE
     }
 
     /** The optional documents, by stable ID (bit order on the scoreboard's {@code docs}). */
-    static final String[] DOCS = {"night_watch", "seizure_receipt", "folded_note"};
+    static final String[] DOCS = {"night_watch", "seizure_receipt", "folded_note", "trader_ledger"};
 
     // Local positions (MissionMap: world y = local y + 64; paths and floors at world 65).
     static final Vec3 START = new Vec3(2.5, 65, 172.5);
@@ -132,6 +134,11 @@ public final class Mission {
         {-9, 69, -43},
         {13, 69, -43},
     };
+
+    /** Mission 02: the trader's stall past the bridge, east of the road. */
+    private static final Vec3 M2_START = new Vec3(1.5, 65, 176.5);
+    private static final Vec3 TRADER = new Vec3(7.5, 65, 186.5);
+    private static final int M2_BRIEF_TICKS = 180;
 
     private static @Nullable Mission instance;
 
@@ -192,6 +199,16 @@ public final class Mission {
     private int syncedLost = -1;
     private int syncedReward = -1;
     private @Nullable Bench bench;
+    /** The campaign's inventory as last read or written (CampaignInventory), and its revision. */
+    private @Nullable JsonObject campaignInventory;
+    private int invRevision;
+    /** The file's inventory is on the player (after the join): from then on the player's is written back. */
+    private boolean inventoryLive;
+    private int invHash;
+    /** Ticks into Mission 02's briefing. */
+    private int m2Age;
+    /** Permanent trading is open (after Mission 02 succeeds). */
+    private boolean tradingUnlocked;
 
     private Mission(MinecraftServer server) {
         this.server = server;
@@ -253,6 +270,7 @@ public final class Mission {
                 .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1)))
                         .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, Cinema.SHOT_COUNT - 1))
                                 .executes(c -> run(c.getSource(), m -> m.briefingShot(IntegerArgumentType.getInteger(c, "shot")))))))
+                .then(Commands.literal("continue").executes(c -> run(c.getSource(), Mission::continueCampaign)))
                 .then(Commands.literal("difficulty").then(Commands.argument("level", IntegerArgumentType.integer(0, 2))
                         .executes(c -> run(c.getSource(), m -> m.setDifficulty(IntegerArgumentType.getInteger(c, "level"))))))
                 .then(Commands.literal("dev").then(Commands.argument("key", IntegerArgumentType.integer())
@@ -264,6 +282,8 @@ public final class Mission {
                         .then(Commands.literal("stash").executes(c -> dev(c, Mission::jumpToStash)))
                         .then(Commands.literal("deliver").executes(c -> dev(c, Mission::devDeliver)))
                         .then(Commands.literal("docs").executes(c -> dev(c, Mission::devDocs)))
+                        .then(Commands.literal("trader").executes(c -> dev(c, Mission::devTrader)))
+                        .then(Commands.literal("trade").executes(c -> dev(c, Mission::devTrade)))
                         .then(Commands.literal("die").executes(c -> dev(c, Mission::devDie)))
                         .then(Commands.literal("bench").executes(c -> dev(c, Mission::startBench)))
                         .then(Commands.literal("pearls").then(Commands.argument("count", IntegerArgumentType.integer(0, 64))
@@ -338,10 +358,7 @@ public final class Mission {
                     this.briefAnchor = START;
                     if (player != null) {
                         this.teleport(player, START, 180.0F, 0.0F);
-                        if (!this.kitGiven) {
-                            // The kit, once per campaign; never on a retry or a skip.
-                            MissionKit.give(player);
-                            this.kitGiven = true;
+                        if (this.startKit == null) {
                             this.startKit = Snapshot.of(player);
                         }
                     }
@@ -422,6 +439,10 @@ public final class Mission {
         this.doors.tick(level);
         if (this.server.getTickCount() % 20 == 0) {
             this.dressBanners(level);
+        }
+        if (this.inventoryLive && this.server.getTickCount() % 5 == 0 && this.inventoryHash() != this.invHash) {
+            // Every committed change, written at once (a single writer: this world's server).
+            this.save();
         }
         this.syncScore();
         if (player == null) {
@@ -516,7 +537,128 @@ public final class Mission {
                 this.countMissing(level, player);
             }
             case PASSED -> {}
+            case M2_BRIEF -> {
+                if (++this.m2Age >= M2_BRIEF_TICKS) {
+                    this.stage = Stage.M2_MEET;
+                    this.save();
+                }
+            }
+            case M2_MEET -> {
+                if (at.distanceTo(TRADER) < 4.5) {
+                    // The trader and his ledger: the missing crate.
+                    this.stage = Stage.M2_TRADE;
+                    this.docs.add("trader_ledger");
+                    this.readDoc = 3;
+                    this.reads++;
+                    this.shoutAs("Oskar", "That's my shipment! Crate seven, it's in my ledger. Seized at the bridge, never paid for.");
+                    if (this.receiptFoundByPlayer()) {
+                        this.shoutAs("Oskar", "And that's the Law's receipt? Warden Hale's signature. I knew it.");
+                    }
+                    this.shoutAs("Oskar", "Keep the supplies. I'll get you a checkpoint pass: four golden apples, or two pearls.");
+                    this.setUpTrader(level, false);
+                    this.save();
+                }
+            }
+            case M2_TRADE -> {
+                if (MissionKit.hasPass(player)) {
+                    // The first exchange went through (the game's own trade: payment and goods together).
+                    this.stage = Stage.M2_DONE;
+                    this.tradingUnlocked = true;
+                    this.setUpTrader(level, true);
+                    this.shoutAs("Oskar", "Show that at the prison checkpoint. And come back any time: my stall's open to you now.");
+                    LOGGER.info("[Unstable] Mission 02 complete: trading unlocked");
+                    this.save();
+                }
+            }
+            case M2_DONE -> {}
         }
+    }
+
+    private boolean receiptFoundByPlayer() {
+        JsonObject result = this.receipt;
+        return result != null && result.has("receiptFound") && result.get("receiptFound").getAsBoolean();
+    }
+
+    /** Continue from the Mission 02 card: the next briefing with the exact saved loadout (nothing given or taken). */
+    private void continueCampaign() {
+        if (this.stage != Stage.PASSED) {
+            return;
+        }
+        ServerPlayer player = this.player();
+        this.stage = Stage.M2_BRIEF;
+        this.m2Age = 0;
+        this.setUpTrader(this.server.overworld(), false);
+        if (player != null) {
+            this.teleport(player, M2_START, 0.0F, 0.0F);
+        }
+        LOGGER.info("[Unstable] Mission 02 briefing");
+        this.save();
+    }
+
+    /** Oskar's stall past the bridge, and his trades: the pass first; everything once trading is open. */
+    private void setUpTrader(ServerLevel level, boolean open) {
+        if (findTagged(level, "unstable_stall") == null) {
+            this.command("fill 6 65 185 6 65 188 minecraft:spruce_slab[type=top]");
+            this.command("fill 6 68 184 9 68 189 minecraft:red_wool");
+            this.command("setblock 9 65 184 minecraft:barrel[facing=up]");
+            this.command("setblock 9 65 189 minecraft:barrel[facing=up]");
+            this.command("setblock 6 66 185 minecraft:lantern");
+            this.command("fill 6 66 184 6 67 184 minecraft:spruce_fence");
+            this.command("fill 6 66 189 6 67 189 minecraft:spruce_fence");
+            this.command("fill 9 66 184 9 67 184 minecraft:spruce_fence");
+            this.command("fill 9 66 189 9 67 189 minecraft:spruce_fence");
+            this.command("summon minecraft:marker 7.5 65 186.5 {Tags:[\"unstable_stall\",\"unstable_cast\"]}");
+        }
+        net.minecraft.world.entity.npc.villager.Villager trader;
+        if (findTagged(level, "unstable_trader") instanceof net.minecraft.world.entity.npc.villager.Villager existing) {
+            trader = existing;
+        } else {
+            net.minecraft.world.entity.npc.villager.Villager made =
+                    net.minecraft.world.entity.EntityTypes.VILLAGER.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            if (made == null) {
+                return;
+            }
+            trader = made;
+            trader.setPos(TRADER.x, TRADER.y, TRADER.z);
+            trader.setYRot(90.0F);
+            trader.setYHeadRot(90.0F);
+            trader.setNoAi(true);
+            trader.setPermanentlyInvulnerable(true);
+            trader.setPersistenceRequired();
+            trader.setCustomName(Component.literal("Oskar the Trader"));
+            trader.setCustomNameVisible(true);
+            trader.addTag("unstable_trader");
+            trader.addTag("unstable_cast");
+            trader.setVillagerData(trader.getVillagerData()
+                    .withProfession(level.registryAccess(), net.minecraft.world.entity.npc.villager.VillagerProfession.WEAPONSMITH)
+                    .withLevel(5));
+            trader.setVillagerDataFinalized(true);
+            level.addFreshEntity(trader);
+        }
+        net.minecraft.world.item.trading.MerchantOffers offers = new net.minecraft.world.item.trading.MerchantOffers();
+        if (!open) {
+            // The first exchange: one checkpoint pass, paid in apples or pearls.
+            offers.add(new net.minecraft.world.item.trading.MerchantOffer(
+                    new net.minecraft.world.item.trading.ItemCost(Items.GOLDEN_APPLE, 4), MissionKit.pass(), 1, 0, 0.0F));
+            offers.add(new net.minecraft.world.item.trading.MerchantOffer(
+                    new net.minecraft.world.item.trading.ItemCost(Items.ENDER_PEARL, 2), MissionKit.pass(), 1, 0, 0.0F));
+        } else {
+            // The Trading Outpost, permanent.
+            Object[][] trades = {
+                {Items.GOLDEN_APPLE, 1, Items.WIND_CHARGE, 8},
+                {Items.GOLDEN_APPLE, 3, Items.ENDER_PEARL, 2},
+                {Items.WIND_CHARGE, 12, Items.GOLDEN_APPLE, 1},
+                {Items.COOKED_BEEF, 16, Items.GOLDEN_APPLE, 1},
+                {Items.GOLDEN_APPLE, 1, Items.COOKED_BEEF, 16},
+                {Items.ENDER_PEARL, 1, Items.ARROW, 16},
+            };
+            for (Object[] trade : trades) {
+                offers.add(new net.minecraft.world.item.trading.MerchantOffer(
+                        new net.minecraft.world.item.trading.ItemCost((Item) trade[0], (Integer) trade[1]),
+                        new ItemStack((Item) trade[2], (Integer) trade[3]), 100000, 0, 0.0F));
+            }
+        }
+        trader.setOffers(offers);
     }
 
     /** mission.mjs: consecutive ticks without the book after the grace; past the limit, the run fails. */
@@ -816,6 +958,24 @@ public final class Mission {
 
     private void joined(ServerLevel level, ServerPlayer player) {
         player.setGameMode(GameType.ADVENTURE);
+        if (!this.inventoryLive) {
+            // The campaign's one inventory: the file's, exactly (edited in the menu, maybe); the kit
+            // once, when the campaign is made, never on Play, Retry, a skip or a transition.
+            JsonObject stored = this.campaignInventory;
+            if (!this.kitGiven) {
+                MissionKit.give(player);
+                this.kitGiven = true;
+                LOGGER.info("[Unstable] Campaign made: the starting kit, once");
+            } else if (stored != null) {
+                List<ItemStack> tray = CampaignInventory.apply(this.server, player, stored);
+                this.tray.clear();
+                this.tray.addAll(tray);
+                LOGGER.info("[Unstable] Campaign inventory {} put on the player", this.invRevision);
+            }
+            this.inventoryLive = true;
+            this.invHash = Integer.MIN_VALUE;
+            this.save();
+        }
         if (this.died) {
             this.died = false;
             this.respawnAtCheckpoint(level, player);
@@ -830,6 +990,15 @@ public final class Mission {
                 this.failToCheckpoint(level, player);
             }
             case STASH -> this.sealVault(false);
+            case M2_BRIEF, M2_MEET -> {
+                this.setUpTrader(level, false);
+                if (this.stage == Stage.M2_BRIEF) {
+                    this.m2Age = 0;
+                    this.teleport(player, M2_START, 0.0F, 0.0F);
+                }
+            }
+            case M2_TRADE -> this.setUpTrader(level, false);
+            case M2_DONE -> this.setUpTrader(level, true);
             default -> {}
         }
     }
@@ -961,6 +1130,7 @@ public final class Mission {
                 this.failToCheckpoint(level, player);
                 return;
             }
+            case M2_BRIEF, M2_MEET, M2_TRADE, M2_DONE -> this.teleport(player, M2_START, 0.0F, 0.0F);
             default -> {
                 return;
             }
@@ -1199,7 +1369,8 @@ public final class Mission {
         this.putBook(level);
         this.guards.spawn(level, this.guardsDown);
         if (player != null) {
-            player.getInventory().clearContent();
+            MissionKit.give(player);
+            this.kitGiven = true;
             this.teleport(player, START, 180.0F, 0.0F);
         }
         this.save();
@@ -1302,8 +1473,51 @@ public final class Mission {
         }
     }
 
+    /** Continue, the briefing skipped, and to the trader. */
+    private void devTrader() {
+        this.continueCampaign();
+        if (this.stage == Stage.M2_BRIEF) {
+            this.m2Age = M2_BRIEF_TICKS;
+        }
+        ServerPlayer player = this.player();
+        if (player != null) {
+            this.teleport(player, new Vec3(4.5, 65, 186.5), -90.0F, 10.0F);
+        }
+    }
+
+    /** The first exchange, made as the trade screen would: four apples for the pass, in one step. */
+    private void devTrade() {
+        ServerPlayer player = this.player();
+        if (player == null || this.stage != Stage.M2_TRADE) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        int apples = 0;
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(Items.GOLDEN_APPLE)) {
+                apples += inventory.getItem(i).getCount();
+            }
+        }
+        if (apples < 4) {
+            return;
+        }
+        int left = 4;
+        for (int i = 0; i < inventory.getContainerSize() && left > 0; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.GOLDEN_APPLE)) {
+                int take = Math.min(left, stack.getCount());
+                stack.shrink(take);
+                left -= take;
+            }
+        }
+        if (addTo(inventory, MissionKit.pass()) > 0) {
+            this.tray.add(MissionKit.pass());
+        }
+        player.inventoryMenu.broadcastChanges();
+    }
+
     private void devDocs() {
-        for (int i = 0; i < DOCS.length; i++) {
+        for (int i = 0; i < 3; i++) {
             this.read(i);
         }
     }
@@ -1509,7 +1723,33 @@ public final class Mission {
         return this.server.getWorldPath(LevelResource.ROOT).resolve(FILE);
     }
 
+    private int inventoryHash() {
+        ServerPlayer player = this.player();
+        if (player == null) {
+            return this.invHash;
+        }
+        Inventory inventory = player.getInventory();
+        int hash = inventory.getSelectedSlot();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            hash = hash * 31 + ItemStack.hashItemAndComponents(stack) * 7 + stack.getCount();
+        }
+        for (ItemStack stack : this.tray) {
+            hash = hash * 31 + ItemStack.hashItemAndComponents(stack) * 7 + stack.getCount();
+        }
+        return hash;
+    }
+
     private void save() {
+        ServerPlayer holder = this.player();
+        if (this.inventoryLive && holder != null && !holder.isDeadOrDying()) {
+            int hash = this.inventoryHash();
+            if (hash != this.invHash || this.campaignInventory == null) {
+                this.invHash = hash;
+                this.invRevision++;
+                this.campaignInventory = CampaignInventory.encode(this.server, holder, this.tray, this.invRevision);
+            }
+        }
         RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, this.server.registryAccess());
         JsonObject json = new JsonObject();
         json.addProperty("version", 3);
@@ -1529,6 +1769,9 @@ public final class Mission {
         json.addProperty("attempt", this.attempt);
         json.addProperty("difficulty", this.difficulty);
         json.addProperty("tipShown", this.tipShown);
+        json.addProperty("tradingUnlocked", this.tradingUnlocked);
+        json.addProperty("mission01", this.paid ? "complete" : "open");
+        json.addProperty("mission02", this.tradingUnlocked ? "complete" : this.paid ? "unlocked" : "locked");
         JsonObject result = this.receipt;
         if (result != null) {
             json.add("receipt", result);
@@ -1538,6 +1781,10 @@ public final class Mission {
             trayJson.add(ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(new JsonObject()));
         }
         json.add("tray", trayJson);
+        JsonObject inventoryJson = this.campaignInventory;
+        if (inventoryJson != null) {
+            json.add("inventory", inventoryJson);
+        }
         Snapshot start = this.startKit;
         Snapshot gate = this.gateCleared;
         Snapshot pre = this.preBook;
@@ -1595,6 +1842,7 @@ public final class Mission {
             this.attempt = json.has("attempt") ? json.get("attempt").getAsInt() : 0;
             this.difficulty = json.has("difficulty") ? json.get("difficulty").getAsInt() : 0;
             this.tipShown = json.has("tipShown") && json.get("tipShown").getAsBoolean();
+            this.tradingUnlocked = json.has("tradingUnlocked") && json.get("tradingUnlocked").getAsBoolean();
             if (json.has("receipt") && json.get("receipt").isJsonObject()) {
                 this.receipt = json.getAsJsonObject("receipt");
             }
@@ -1605,6 +1853,11 @@ public final class Mission {
                         this.tray.add(stack);
                     }
                 }
+            }
+            if (json.has("inventory") && json.get("inventory").isJsonObject()) {
+                JsonObject stored = json.getAsJsonObject("inventory");
+                this.campaignInventory = stored;
+                this.invRevision = stored.get("revision").getAsInt();
             }
             this.startKit = Snapshot.fromJson(this.server, json.get("startKit"));
             this.gateCleared = Snapshot.fromJson(this.server, json.get("gateCleared"));

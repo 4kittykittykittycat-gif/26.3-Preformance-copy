@@ -115,19 +115,42 @@ public final class Unstable {
             LocalSkin.update(menu.skinData(), menu.skinSlim());
         }
 
+        if (screen instanceof incari.client.mission.CampaignInventoryScreen inventory) {
+            // The browser check's inventory moves (the page's developer hook).
+            String dev = menu.takeDev();
+            if (dev.startsWith("inv ")) {
+                inventory.dev(dev);
+            }
+        }
         String action = menu.takeAction();
         if (action.isEmpty()) {
             return;
         }
         if (!atMenu) {
             // In a world, the page's mission card: back to the main menu (saved already, never mid-frame).
-            if (action.equals("leave")) {
-                incari.client.mission.MissionClient.requestLeave();
+            switch (action) {
+                case "leave" -> incari.client.mission.MissionClient.requestLeave();
+                case "continue" -> incari.client.mission.MissionClient.requestContinue();
+                case "inventory" -> {
+                    // A live world owns the inventory: the menu's view only reads.
+                    incari.client.mission.CampaignInventoryScreen inventory = new incari.client.mission.CampaignInventoryScreen(
+                            screen == null ? new incari.client.unstable.UnstableMenuScreen() : screen, StoryWorld.FOLDER, false);
+                    minecraft.gui.setScreen(inventory);
+                    LOGGER.info("[Unstable] Inventory opened in play: {}", inventory.describe());
+                }
+                default -> {}
             }
             return;
         }
         switch (action) {
             case "start" -> StoryWorld.start(minecraft);
+            case "inventory" -> {
+                incari.client.mission.CampaignInventoryScreen inventory =
+                        new incari.client.mission.CampaignInventoryScreen(
+                                screen == null ? new UnstableMenuScreen() : screen, StoryWorld.FOLDER, menu.canSave());
+                minecraft.gui.setScreen(inventory);
+                LOGGER.info("[Unstable] Inventory opened: {}", inventory.describe());
+            }
             default -> LOGGER.warn("The menu asked for '{}', which the game doesn't know", action);
         }
     }

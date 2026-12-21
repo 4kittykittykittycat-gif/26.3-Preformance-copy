@@ -60,6 +60,11 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public boolean canSave() {
+        return storageSaves();
+    }
+
+    @Override
     public boolean muted() {
         return isMuted();
     }
@@ -102,6 +107,9 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(script = "var d = window.__unstable.difficulty; return typeof d === 'number' ? d : -1;")
     private static native int difficultyLevel();
+
+    @JSBody(script = "var s = window.incariStorage; if (!s || !s.status) return true; var t = s.status(); return !!t.saving;")
+    private static native boolean storageSaves();
 
     @JSBody(script = "return window.__unstable.takeDev() || '';")
     private static native String dev();

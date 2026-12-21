@@ -208,8 +208,7 @@ eval:[...document.querySelectorAll('[data-act]')].find(e => e.getAttribute('aria
 sleep:400
 mclick:0.5,0.5,back
 sleep:1500
-# Reported, not required, while the back button's path is traced (the log has each pointer event).
-eval:(window.__optText.match(/^key_key\.pickItem:.*$/m) || [''])[0]
+until:/^key_key\.pickItem:key\.mouse\.4$/m.test((window.__optText || ''))
 # Hotbar slot 1 (Inventory) to Z.
 eval:document.querySelector('[data-act=tab4]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:700
@@ -264,6 +263,14 @@ until:window.__unstable.difficulty === 0 && localStorage.getItem('unstable.diffi
 # loading screen, the live 4-shot briefing (a 750 ms hold skips it), the two guards at the south
 # gate, the book in the vault chest (slot 13), the three-second grace, the five bandits, the lost-
 # book rule, the marked barrel, the reward. `inv` lists every slot for the before/after checks.
+# The Inventory, under Start your journey: before the campaign exists, the starting kit, read only.
+eval:document.querySelector('[data-act=inventory]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Inventory opened: 0=diamond_swordx1 .*36=diamond_bootsx1.*40=shieldx1 tray=0 rev=-1.*
+sleep:1200
+shot:build/ci-shots/58-inventory-preview.png
+key:Escape
+sleep:1500
+until:!document.getElementById('unstable').hidden
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Menu hidden.*
 shot:build/ci-shots/60-loading.png
@@ -408,11 +415,70 @@ shot:build/ci-shots/81-passed.png
 sleep:9500
 until:JSON.parse(window.__unstable.lastHud).passed.next === true && !document.getElementById('u-next').hidden
 shot:build/ci-shots/82-mission-02-card.png
-eval:document.querySelector('[data-next=menu]').click()
+eval:document.querySelector('[data-next=inventory]').click()
+wait:.*\[Unstable\] Inventory opened in play: .*ender_pearlx8.*
+sleep:1200
+shot:build/ci-shots/82b-inventory-in-play.png
+key:Escape
+sleep:1200
+until:!document.getElementById('u-next').hidden
+# Mission 02: Continue, the same loadout (eight pearls), the trader, his ledger, the first exchange.
+eval:window.__m01inv = JSON.parse(window.__unstable.lastHud).inv; document.querySelector('[data-next=continue]').click()
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Mission 02 \u00B7 The Trading Post'
+until:JSON.parse(window.__unstable.lastHud).inv === window.__m01inv && /ender_pearlx8/.test(JSON.parse(window.__unstable.lastHud).inv)
+shot:build/ci-shots/84-mission-02-opening.png
+eval:window.__unstable.dev('unstable dev trader')
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Trade with Oskar for a checkpoint pass'
+until:JSON.parse(window.__unstable.lastHud).doc && JSON.parse(window.__unstable.lastHud).doc.title === "Trader's Ledger"
+shot:build/ci-shots/85-trader-ledger.png
+rclick:0.5,0.5
+sleep:1500
+shot:build/ci-shots/86-trade-screen.png
+key:Escape
+sleep:600
+eval:window.__unstable.dev('unstable dev trade')
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Trading Outpost open \u00B7 Oskar trades with you'
+until:/paperx1/.test(JSON.parse(window.__unstable.lastHud).inv)
+shot:build/ci-shots/87-mission-02-done.png
+eval:window.__unstable.dev('client leave')
 sleep:3000
 until:!document.getElementById('unstable').hidden
 sleep:1500
-shot:build/ci-shots/83-menu-after.png
+shot:build/ci-shots/88-menu-after.png
+# The campaign's inventory in the menu: moves checked and saved at once (a split, a drag, a swap, shift to the grid).
+eval:document.querySelector('[data-act=inventory]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Inventory opened: .*ender_pearlx8.*
+sleep:1200
+shot:build/ci-shots/89-inventory.png
+eval:window.__unstable.dev('inv right 3')
+sleep:300
+eval:window.__unstable.dev('inv click 20')
+wait:.*\[Unstable\] Inventory saved, revision .*3=ender_pearlx4 .*20=ender_pearlx4.*
+eval:window.__unstable.dev('inv drag 20 21')
+wait:.*\[Unstable\] Inventory saved, revision .*21=ender_pearlx4.*
+eval:window.__unstable.dev('inv key 21 9')
+wait:.*\[Unstable\] Inventory after 'inv key 21 9': .*8=ender_pearlx4.*
+eval:window.__unstable.dev('inv shift 0')
+wait:.*\[Unstable\] Inventory after 'inv shift 0': .*diamond_sword.*
+eval:window.__unstable.dev('inv shift 39')
+wait:.*\[Unstable\] Inventory after 'inv shift 39': .*
+eval:window.__unstable.dev('inv shift 9')
+sleep:300
+eval:window.__unstable.dev('inv click 39')
+sleep:300
+eval:window.__unstable.dev('inv escape')
+eval:window.__unstable.dev('inv docs')
+sleep:800
+shot:build/ci-shots/89b-documents.png
+eval:window.__unstable.dev('inv items')
+sleep:500
+shot:build/ci-shots/89c-inventory-after-moves.png
+key:Escape
+sleep:1500
+until:!document.getElementById('unstable').hidden
 # Hard, for the next boot (ci-restart-steps.txt reads it back).
 eval:document.querySelector('[data-act=difficulty]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:300

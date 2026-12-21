@@ -116,6 +116,29 @@ final class MissionKit {
         return book;
     }
 
+    /** The checkpoint pass from Oskar (Mission 02's first exchange). */
+    static ItemStack pass() {
+        ItemStack pass = new ItemStack(Items.PAPER);
+        pass.set(DataComponents.CUSTOM_NAME, Component.literal("Checkpoint Pass").withStyle(Style.EMPTY.withItalic(false).withColor(TextColor.fromRgb(0xFFD479))));
+        pass.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                Component.literal("Signed by Oskar, trader at the south bridge").withStyle(Style.EMPTY.withItalic(true).withColor(TextColor.fromRgb(0xA0A0A0))))));
+        CompoundTag tag = new CompoundTag();
+        tag.putString("unstable_item", "checkpoint_pass");
+        pass.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return pass;
+    }
+
+    static boolean hasPass(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            CustomData data = inventory.getItem(i).get(DataComponents.CUSTOM_DATA);
+            if (data != null && "checkpoint_pass".equals(data.copyTag().getStringOr("unstable_item", ""))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** This run's genuine book. */
     static boolean isBook(ItemStack stack, int run) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);

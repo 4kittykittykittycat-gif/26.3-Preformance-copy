@@ -6,7 +6,7 @@ until:!document.getElementById('unstable').hidden
 eval:window.__optText = ''; setInterval(() => window.incariStorage.read('/incari/game/options.txt').then(t => { window.__optText = t || ''; }), 250); 'polling'
 sleep:1000
 eval:(window.__optText || '').match(/^(key_key\.jump|key_key\.hotbar\.1|key_key\.pickItem|fov|soundCategory_master):.*$/gm)
-until:/^key_key\.jump:key\.keyboard\.j$/m.test(window.__optText || '') && /^key_key\.hotbar\.1:key\.keyboard\.z$/m.test(window.__optText || '') && /^fov:0\.075/m.test(window.__optText || '') && /^soundCategory_master:0\.9[0-9]*$/m.test(window.__optText || '')
+until:/^key_key\.jump:key\.keyboard\.j$/m.test(window.__optText || '') && /^key_key\.pickItem:key\.mouse\.4$/m.test(window.__optText || '') && /^key_key\.hotbar\.1:key\.keyboard\.z$/m.test(window.__optText || '') && /^fov:0\.075/m.test(window.__optText || '') && /^soundCategory_master:0\.9[0-9]*$/m.test(window.__optText || '')
 until:window.__unstable.difficulty === 2 && [...document.querySelectorAll('[data-act]')].some(e => e.getAttribute('aria-label') === 'Difficulty Hard. Change difficulty')
 shot:build/ci-shots/90-restart-menu.png
 eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
@@ -25,12 +25,18 @@ eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('cli
 sleep:600
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:900
-# In play: the passed world reopens cleared (the receipt kept, the card again, no second reward).
+# In play: the campaign reopens where it was (Mission 02 done), the stash still cleared.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:20000
-until:JSON.parse(window.__unstable.lastHud || '{}').passed && JSON.parse(window.__unstable.lastHud).passed.pearls === 6
-until:/ender_pearlx8/.test(JSON.parse(window.__unstable.lastHud).inv)
-shot:build/ci-shots/91-cleared-after-reload.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Trading Outpost open \u00B7 Oskar trades with you'
+# The menu's edits came with it (the campaign's inventory is the one the player holds), nothing given twice.
+until:/(^| )8=ender_pearlx4 /.test(JSON.parse(window.__unstable.lastHud).inv) && /paperx1/.test(JSON.parse(window.__unstable.lastHud).inv)
+eval:JSON.parse(window.__unstable.lastHud).inv
+shot:build/ci-shots/91-mission-02-after-reload.png
+# The stash, changed for good: the sealed record on the barrel (no second book).
+eval:window.__unstable.dev('unstable dev stash')
+sleep:3000
+shot:build/ci-shots/91b-stash-after-reload.png
 # Then a fresh run (developer restart) on Hard; J jumps.
 eval:window.__unstable.dev('unstable dev restart')
 sleep:4000

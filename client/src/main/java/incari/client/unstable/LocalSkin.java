@@ -37,6 +37,12 @@ public final class LocalSkin {
         };
     }
 
+    /** The skin the player shows: the uploaded one, else the game's default for this profile. */
+    public static PlayerSkin current() {
+        PlayerSkin own = skin;
+        return own != null ? own : net.minecraft.client.resources.DefaultPlayerSkin.get(Minecraft.getInstance().getUser().getProfileId());
+    }
+
     /** Takes the uploaded PNG (base64), or "" to go back to the game's own skin. */
     static void update(String base64, boolean slim) {
         if (base64.isEmpty()) {
