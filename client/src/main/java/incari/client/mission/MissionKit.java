@@ -36,8 +36,7 @@ final class MissionKit {
     /** The quest book's tag in its custom data. */
     static final String BOOK_TAG = "unstable_quest";
     static final String BOOK_ID = "prison_book";
-    /** Hotbar slot 9, kept for the book. */
-    static final int BOOK_SLOT = 8;
+    static final String RUN_TAG = "unstable_run";
 
     private MissionKit() {}
 
@@ -97,26 +96,38 @@ final class MissionKit {
         return new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(flower, DyeColor.YELLOW)));
     }
 
-    /** The red book: the prison transfer record, with the reserved prison entrance (Campaign). */
-    static ItemStack book() {
+    /** The red book: the prison transfer record, stamped with the run it belongs to (never a display name). */
+    static ItemStack book(int run) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         Campaign.Site prison = Campaign.PRISON;
         Component page = Component.empty()
                 .append(Component.literal("THE LAW\n").withStyle(Style.EMPTY.withBold(true).withColor(TextColor.fromRgb(0x1B5E20))))
                 .append(Component.literal("Prison transfer record\n\n"))
-                .append(Component.literal("Prison entrance\n").withStyle(Style.EMPTY.withBold(true)))
-                .append(Component.literal("X " + prison.x() + "   Y " + prison.y() + "   Z " + prison.z() + "\n\n"))
+                .append(Component.literal("Prison coordinates\n").withStyle(Style.EMPTY.withBold(true)))
+                .append(Component.literal(prison.x() + " " + prison.y() + " " + prison.z() + "\n\n"))
                 .append(Component.literal("Prisoner arrived last night."));
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
                 Filterable.passThrough("The Law"), "The Law", 0, List.of(Filterable.passThrough(page)), true));
         book.set(DataComponents.CUSTOM_NAME, Component.literal("Red Book").withStyle(Style.EMPTY.withItalic(false).withColor(TextColor.fromRgb(0xE0453A))));
         CompoundTag tag = new CompoundTag();
         tag.putString(BOOK_TAG, BOOK_ID);
+        tag.putInt(RUN_TAG, run);
         book.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return book;
     }
 
-    static boolean isBook(ItemStack stack) {
+    /** This run's genuine book. */
+    static boolean isBook(ItemStack stack, int run) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return false;
+        }
+        CompoundTag tag = data.copyTag();
+        return BOOK_ID.equals(tag.getStringOr(BOOK_TAG, "")) && tag.getIntOr(RUN_TAG, -1) == run;
+    }
+
+    /** Any run's quest book (temporary: never traded, kept or carried into Mission 02). */
+    static boolean isQuestBook(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data != null && BOOK_ID.equals(data.copyTag().getStringOr(BOOK_TAG, ""));
     }

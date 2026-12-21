@@ -28,18 +28,26 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MissionClient {
 
-    /** Story.md's briefing lines, by when they show. */
-    private static final double[][] LINE_TIMES = {{0.4, 5.0}, {5.3, 9.4}, {9.7, 13.9}, {14.2, 16.6}};
+    /** The storyboard's four lines (START-HERE.txt), by when they show. */
+    private static final double[][] LINE_TIMES = {{0.3, 4.3}, {4.7, 8.7}, {9.1, 13.1}, {13.5, 16.7}};
     private static final String[] LINES = {
-        "They took our friend last night. I followed the guards as far as the bridge. Then I lost \u2019em.",
-        "The Law keeps a red book in that vault. It\u2019s got the prison coords written inside.",
-        "Two guards out front. Get past them, grab the red book, then take it to the stash under the oak.",
-        "Tomorrow, we\u2019re getting our friend back.",
+        "The Law took our friend last night. I lost them at the bridge.",
+        "Two guards at the gate. Take them out.",
+        "Grab the book from the vault chest. It\u2019s got the prison coords.",
+        "Back left, under the red awning. Leave it in the marked barrel.",
     };
-    private static final Vec3 GATE = new Vec3(0.5, 66.5, 42.5);
-    private static final Vec3 VAULT_DOOR = new Vec3(0.5, 66.0, 19.5);
-    private static final Vec3 BOOK = new Vec3(0.5, 67.2, -3.5);
-    private static final Vec3 STASH = new Vec3(116.5, 66.0, 13.6);
+    /** The three documents' titles and text (Trading-Road.md), in Mission.DOCS's order. */
+    static final String[][] DOC_TEXT = {
+        {"Night Watch", "The east road washed out. Send every prison cart over the south bridge. Two guards stay at the gate."},
+        {"Seizure Receipt", "Six pearls. Thirty-two wind charges. Sixteen golden apples. Taken from a trader at the bridge. No payment recorded."},
+        {"A folded note", "If you found my shipment, keep it. Bring me the receipt when the market opens. I want to know who signed it."},
+    };
+    private static final Vec3 GATE = new Vec3(0.5, 67.0, 74.5);
+    private static final Vec3 VAULT_ARCH = new Vec3(0.5, 66.0, 13.5);
+    private static final Vec3 CHEST = new Vec3(0.5, 67.0, -8.5);
+    private static final Vec3 WEST_WAY = new Vec3(-25.5, 66.0, -5.5);
+    private static final Vec3 BACK_DOOR = new Vec3(-51.5, 66.0, -33.5);
+    private static final Vec3 BARREL = new Vec3(-51.5, 67.2, -46.5);
 
     private static boolean shown;
     private static boolean briefingDone;
@@ -51,7 +59,6 @@ public final class MissionClient {
     private static boolean hudWasHidden;
     private static long titleUntil;
     private static long passedAt;
-    private static boolean left;
     private static int framesInWorld;
     private static long fightStarted;
     private static int lastStage = -1;
@@ -59,6 +66,22 @@ public final class MissionClient {
     private static long downedAt;
     private static long bookAt;
     private static long clearedAt;
+    private static long graceAt;
+    private static int lastReads = -1;
+    private static long docAt;
+    private static int docShown = -1;
+    private static int lastParries = -1;
+    private static long parryAt;
+    private static int parryEvents;
+    private static long lowSince;
+    private static long highSince;
+    private static boolean danger;
+    private static int lastAttempt = -1;
+    private static int musicEpoch;
+    private static boolean tipShown;
+    private static long tipAt;
+    private static int lastLost = -1;
+    private static long lostAt;
 
     private MissionClient() {}
 
@@ -98,7 +121,7 @@ public final class MissionClient {
         int stage = score(level, objective, "stage");
         int down = score(level, objective, "down");
         int guardsDown = score(level, objective, "guards");
-        boolean questBook = score(level, objective, "book") == 1;
+        int missing = Math.max(0, score(level, objective, "missing"));
         // The page's difficulty, to the server once it differs (and again a second later if not taken).
         int wanted = bridge.difficulty();
         if (wanted >= 0 && wanted != score(level, objective, "#difficulty") && Util.getMillis() - difficultySent > 1000) {
@@ -113,9 +136,16 @@ public final class MissionClient {
             if (stage == Mission.Stage.BOOK.ordinal() && lastStage == Mission.Stage.GATE_FIGHT.ordinal()) {
                 clearedAt = Util.getMillis();
             }
-            if (stage == Mission.Stage.VAULT_FIGHT.ordinal()) {
+            if (stage == Mission.Stage.GRACE.ordinal()) {
                 bookAt = Util.getMillis();
+                graceAt = Util.getMillis();
+            }
+            if (stage == Mission.Stage.VAULT_FIGHT.ordinal()) {
                 fightStarted = Util.getMillis();
+            }
+            if (stage == Mission.Stage.GATE_FIGHT.ordinal() && !tipShown) {
+                tipShown = true;
+                tipAt = Util.getMillis();
             }
             if (stage == Mission.Stage.PASSED.ordinal() && passedAt == 0) {
                 passedAt = Util.getMillis();
@@ -154,35 +184,125 @@ public final class MissionClient {
             finishBriefing(minecraft);
         }
         if (!hud.has("cine")) {
-            objective(minecraft, player, stage, down, guardsDown, hud);
+            objective(minecraft, player, stage, down, guardsDown, missing, hud);
         }
         if (Util.getMillis() < titleUntil) {
             hud.addProperty("title", "THE PRISON BOOK");
         }
+        long now = Util.getMillis();
         if (stage == Mission.Stage.PASSED.ordinal()) {
-            hud.addProperty("passed", true);
-            if (!left && Util.getMillis() - passedAt > 9000) {
-                // Saved on the server already; back to the main menu.
-                // Never mid-frame: the rest of this frame still draws the player. The client tick leaves.
-                left = true;
-                leaveNow = true;
+            // The receipt's actual quantities, and what's next.
+            JsonObject passed = new JsonObject();
+            passed.addProperty("apples", Math.max(0, score(level, objective, "rApples")));
+            passed.addProperty("charges", Math.max(0, score(level, objective, "rCharges")));
+            passed.addProperty("pearls", Math.max(0, score(level, objective, "rPearls")));
+            passed.addProperty("tray", Math.max(0, score(level, objective, "rTray")));
+            passed.addProperty("saved", true);
+            boolean next = now - passedAt > 9000;
+            passed.addProperty("next", next);
+            hud.add("passed", passed);
+            if (next && minecraft.gui.screen() == null) {
+                minecraft.gui.setScreen(new MissionCardScreen());
+            }
+            if (now - passedAt < 9000) {
+                boolean found = score(level, objective, "rFound") == 1;
+                double t = (now - passedAt) / 1000.0;
+                if (t > 2.5 && t < 6.0) {
+                    hud.addProperty("speaker", "maz_35");
+                    hud.addProperty("caption", "See that stamp on the crate? I know the trader. He can get us through the prison checkpoint.");
+                } else if (t >= 6.0 && t < 9.0) {
+                    hud.addProperty("speaker", "maz_35");
+                    hud.addProperty("caption", found ? "And you found the seizure receipt yourself. That\u2019s his shipment, all right."
+                            : "I copied the seizure receipt off their board. It\u2019s in your documents.");
+                }
             }
         }
-        // Music: the combat cue over the fight, faded when it's won; nothing paused.
+        // Music (Last Crossing): one mix per moment; the page keeps all four stems on one clock.
+        int attemptNow = score(level, objective, "attempt");
+        if (attemptNow != lastAttempt) {
+            if (lastAttempt >= 0) {
+                musicEpoch++; // a retry: the old sources stop, the score starts again
+            }
+            lastAttempt = attemptNow;
+        }
+        int parries = Math.max(0, score(level, objective, "parry"));
+        if (lastParries >= 0 && parries > lastParries) {
+            parryEvents++;
+            parryAt = now;
+        }
+        lastParries = parries;
+        boolean combat = stage == Mission.Stage.GATE_FIGHT.ordinal() || stage == Mission.Stage.VAULT_FIGHT.ordinal();
+        float health = player.getHealth() / Math.max(1.0F, player.getMaxHealth());
+        if (!combat) {
+            danger = false;
+        } else if (health < 0.30F) {
+            danger = true;
+            highSince = 0;
+        } else if (danger && health > 0.45F) {
+            if (highSince == 0) {
+                highSince = now;
+            } else if (now - highSince >= 2000) {
+                danger = false;
+            }
+        } else {
+            highSince = 0;
+        }
+        String mode = switch (Mission.Stage.values()[Math.max(0, Math.min(stage, Mission.Stage.values().length - 1))]) {
+            case BRIEF -> "";
+            case APPROACH, BOOK -> "road";
+            case GATE_FIGHT -> danger ? "danger" : "gate";
+            case GRACE -> "warning";
+            case VAULT_FIGHT -> danger ? "danger" : "fight";
+            case STASH -> "escape";
+            case PASSED -> "delivered";
+        };
         JsonObject music = new JsonObject();
-        music.addProperty("track", stage == Mission.Stage.VAULT_FIGHT.ordinal() ? "combat" : "");
+        music.addProperty("mode", hud.has("cine") ? "" : mode);
+        music.addProperty("epoch", musicEpoch);
+        music.addProperty("parry", parryEvents);
         music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
                 * minecraft.options.getSoundSourceOptionInstance(SoundSource.MUSIC).get());
-        music.addProperty("paused", minecraft.isPaused());
-        music.addProperty("duck", stage == Mission.Stage.VAULT_FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
-        // The quest book, kept outside the hotbar, and its toast; the result card after a death.
-        if (questBook) {
-            hud.addProperty("quest", "book");
+        music.addProperty("sfx", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
+                * minecraft.options.getSoundSourceOptionInstance(SoundSource.PLAYERS).get());
+        music.addProperty("paused", minecraft.isPaused() || !minecraft.isWindowActive());
+        // Ducked under dialogue.
+        music.addProperty("duck", hud.has("caption"));
+        if (now - parryAt < 900) {
+            hud.addProperty("parry", true);
         }
-        if (Util.getMillis() - bookAt < 2600) {
-            hud.addProperty("toast", "Prison coordinates found");
-        } else if (Util.getMillis() - clearedAt < 2600) {
+        // Documents: a card while reading, never a pause.
+        int reads = score(level, objective, "#reads");
+        if (lastReads >= 0 && reads > lastReads) {
+            docShown = score(level, objective, "#readDoc");
+            docAt = now;
+        }
+        lastReads = reads;
+        if (docShown >= 0 && docShown < DOC_TEXT.length && now - docAt < 9000) {
+            JsonObject doc = new JsonObject();
+            doc.addProperty("title", DOC_TEXT[docShown][0]);
+            doc.addProperty("text", DOC_TEXT[docShown][1]);
+            hud.add("doc", doc);
+        }
+        hud.addProperty("docs", Math.max(0, score(level, objective, "docs")));
+        int lost = score(level, objective, "#lost");
+        if (lastLost >= 0 && lost > lastLost) {
+            lostAt = now;
+        }
+        lastLost = lost;
+        if (now - bookAt < 2600) {
+            hud.addProperty("toast", "Prison coordinates found \u00B7 they\u2019re coming");
+        } else if (now - clearedAt < 2600) {
             hud.addProperty("toast", "Gate cleared \u00B7 checkpoint saved");
+        } else if (now - lostAt < 3200) {
+            hud.addProperty("toast", "The book was lost \u00B7 back to the vault");
+        } else if (now - tipAt < 6000) {
+            hud.addProperty("toast", "Tip: raise your shield just as a blow lands to Perfect Parry");
+        }
+        if (stage == Mission.Stage.GRACE.ordinal()) {
+            hud.addProperty("grace", Math.max(0, 3 - (int) ((now - graceAt) / 1000)));
+        }
+        if (missing > 0) {
+            hud.addProperty("missing", Math.max(0, (Mission.MISSING_LIMIT - missing) / 20 + 1));
         }
         if (Util.getMillis() - downedAt < 2400) {
             hud.addProperty("downed", true);
@@ -261,6 +381,11 @@ public final class MissionClient {
         }
     }
 
+    /** The mission card's Main Menu: leaves at the next client tick. */
+    public static void requestLeave() {
+        leaveNow = true;
+    }
+
     static void skipBriefing() {
         Minecraft minecraft = Minecraft.getInstance();
         if (briefingStarted && !briefingDone) {
@@ -307,7 +432,6 @@ public final class MissionClient {
         briefingStarted = false;
         sentShot = 0;
         heldShot = 0;
-        left = false;
         passedAt = 0;
         framesInWorld = 0;
         lastStage = -1;
@@ -315,7 +439,7 @@ public final class MissionClient {
     }
 
     /** The one objective line, its marker and the key prompt. */
-    private static void objective(Minecraft minecraft, LocalPlayer player, int stage, int down, int guardsDown, JsonObject hud) {
+    private static void objective(Minecraft minecraft, LocalPlayer player, int stage, int down, int guardsDown, int missing, JsonObject hud) {
         Vec3 at = player.position();
         String text;
         String icon;
@@ -326,51 +450,55 @@ public final class MissionClient {
         Mission.Stage current = stage >= 0 && stage < stages.length ? stages[stage] : Mission.Stage.BRIEF;
         switch (current) {
             case APPROACH -> {
-                text = "Reach the Law Vault";
+                text = "Reach the Law outpost";
                 icon = "diamond";
                 color = "gold";
-                target = at.z > 44 ? GATE : VAULT_DOOR;
+                target = at.z > 78 ? GATE : VAULT_ARCH;
             }
             case GATE_FIGHT -> {
                 text = "Defeat the guards \u00B7 " + Math.max(0, guardsDown) + "/2";
                 icon = "swords";
                 color = "red";
-                // A soldier left behind (the player slipped past): marked, to be chased down.
+                // A guard left behind (the player slipped past): marked, to be chased down.
                 Vec3 soldier = nearestLawSoldier(minecraft, player);
                 if (soldier != null && soldier.distanceTo(at) > 6) {
                     target = soldier.add(0, 2.2, 0);
                 }
             }
             case BOOK -> {
-                text = "Take the red book";
+                text = "Take the book from the vault chest";
                 icon = "book";
                 color = "gold";
-                target = at.z > 21 ? VAULT_DOOR : BOOK;
-                if (at.distanceTo(BOOK) < 4.2) {
-                    prompt = key(minecraft.options.keyUse) + " \u2022 Take book";
+                target = at.z > 12 ? VAULT_ARCH : CHEST;
+                if (at.distanceTo(CHEST) < 4.5) {
+                    prompt = key(minecraft.options.keyUse) + " \u2022 Open the chest";
                 }
+            }
+            case GRACE -> {
+                text = "Get ready";
+                icon = "swords";
+                color = "red";
             }
             case VAULT_FIGHT -> {
                 text = "Defeat the bandits \u00B7 " + Math.max(0, down) + "/5";
                 icon = "swords";
                 color = "red";
             }
-            case TREE, STASH -> {
-                boolean near = current == Mission.Stage.STASH || at.distanceTo(STASH) < 14;
-                text = near ? "Hide the book" : "Find the oak with the red cloth";
+            case STASH -> {
+                text = "Leave the book in the marked barrel";
                 icon = "stash";
                 color = "green";
-                if (at.x < 20) {
-                    target = new Vec3(21.5, 66, 0.5);
-                } else if (at.x < 41) {
-                    target = new Vec3(42.5, 66, 0.5);
-                } else if (at.x < 100 && Math.abs(at.z) < 20) {
-                    target = new Vec3(116.5, 66, 0.5);
+                boolean inVault = Math.abs(at.x) < 23.5 && at.z > -23.5 && at.z < 11.5;
+                boolean inBack = at.x < -36 && at.z < -34;
+                if (inVault) {
+                    target = WEST_WAY;
+                } else if (!inBack) {
+                    target = BACK_DOOR;
                 } else {
-                    target = STASH;
+                    target = BARREL;
                 }
-                if (at.distanceTo(STASH) < 4.2) {
-                    prompt = key(minecraft.options.keyUse) + " \u2022 Hide the book";
+                if (at.distanceTo(BARREL) < 4.5) {
+                    prompt = key(minecraft.options.keyUse) + " \u2022 Open the barrel";
                 }
             }
             case PASSED -> {
@@ -384,6 +512,14 @@ public final class MissionClient {
                 color = "gold";
             }
         }
+        if (missing > 0 && current.ordinal() >= Mission.Stage.GRACE.ordinal() && current != Mission.Stage.PASSED) {
+            // mission.mjs "markBook, warnLoss": the book is the goal until it's back.
+            text = "Get the book back \u00B7 " + Math.max(0, (Mission.MISSING_LIMIT - missing) / 20 + 1) + "s";
+            icon = "book";
+            color = "red";
+            target = droppedBook(minecraft);
+            prompt = null;
+        }
         JsonObject line = new JsonObject();
         line.addProperty("text", text);
         line.addProperty("icon", icon);
@@ -395,6 +531,20 @@ public final class MissionClient {
         if (target != null) {
             hud.add("marker", project(minecraft, target, icon, color));
         }
+    }
+
+    /** Where the dropped quest book lies, if the client can see it. */
+    private static @Nullable Vec3 droppedBook(Minecraft minecraft) {
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            return null;
+        }
+        for (net.minecraft.world.entity.Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof net.minecraft.world.entity.item.ItemEntity item && MissionKit.isQuestBook(item.getItem())) {
+                return entity.position().add(0, 0.6, 0);
+            }
+        }
+        return null;
     }
 
     /** The nearest standing Law soldier the client can see (only the gate's two are out before the book). */

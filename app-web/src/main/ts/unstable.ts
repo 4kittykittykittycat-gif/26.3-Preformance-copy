@@ -593,6 +593,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     picture,
     () => muted,
     () => startJourney(),
+    () => ask("leave"),
   );
   picture("unstable/mission/maz_35.png")
     .then(async (url) => {
@@ -2192,11 +2193,15 @@ interface Hud {
   caption?: string;
   skip?: string;
   title?: string;
-  passed?: boolean;
+  passed?: { apples: number; charges: number; pearls: number; tray: number; saved: boolean; next: boolean };
+  doc?: { title: string; text: string };
+  grace?: number;
+  missing?: number;
+  parry?: boolean;
   prompt?: string;
   objective?: { text: string; icon: string; color: string };
   marker?: { x: number; y: number; dist: number; icon: string; color: string; edge?: boolean; angle?: number };
-  music?: { track: string; volume: number; paused: boolean; duck: boolean };
+  music?: { mode: string; epoch: number; parry: number; volume: number; sfx: number; paused: boolean; duck: boolean };
 }
 
 const MISSION_CSS = `
@@ -2213,6 +2218,10 @@ const MISSION_CSS = `
 #u-load .buttons[hidden]{display:none}
 #u-load button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
 #u-hud{position:fixed;inset:0;z-index:12;pointer-events:none}
+#u-next{position:fixed;left:50%;top:68%;transform:translateX(-50%);z-index:14;display:flex;gap:12px}
+#u-next[hidden]{display:none}
+#u-next button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
+#u-next button:disabled{opacity:.45;cursor:default}
 @media(prefers-reduced-motion:reduce){#u-load img{transition:none}#u-load .bar i{animation:none}}
 `;
 
@@ -2417,6 +2426,7 @@ function installMission(
   picture: (name: string) => Promise<string>,
   muted: () => boolean,
   retry: () => void,
+  leave: () => void,
 ) {
   const document = page.document;
   const style = document.createElement("style");
@@ -2445,7 +2455,6 @@ function installMission(
   let stage = "Preparing the world";
   let place = "";
   let lastHud = "";
-  let combatOn = false;
 
   // Music: Before Dawn over the loading screen, the vault cue over the fight. Both follow the
   // game's master and music levels and the menu's sound switch.
@@ -2676,37 +2685,197 @@ function installMission(
         text(h.title, W / 2, H * 0.3, 40 * k, "#fff", "middle", 2) +
         rect(W / 2 - 180 * k, H * 0.3 + 34 * k, 360 * k, 3 * k, "#ffd479", 0.8);
     }
-    if (h.passed) {
-      s += rect(0, H * 0.32, W, H * 0.3, "#05070d", 0.72);
-      s += text("MISSION PASSED", W / 2, H * 0.4, 46 * k, "#ffd479", "middle", 2);
-      s += text("The Prison Book", W / 2, H * 0.48, 22 * k, "#fff", "middle");
-      s += label("Next up \u2014 Prison Break", W / 2, H * 0.54, 15 * k, W * 0.6, "#d3dbe4", "middle");
+    if (h.caption && !h.cine) {
+      const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);
+      s += panel(W / 2 - w / 2, H * 0.78, w, 70 * k, "#ffd479", "#0b0d16d9");
+      s += text((h.speaker ?? "").toUpperCase(), W / 2 - w / 2 + 22 * k, H * 0.78 + 20 * k, 12 * k, "#ffd479", "left", 2);
+      s += label(h.caption, W / 2, H * 0.78 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
     }
+    if (h.doc && !h.cine) {
+      // A document, read without pausing: a card at the right.
+      const w = Math.min(W * 0.34, 420 * k);
+      s += panel(W - w - 24 * k, H * 0.24, w, 150 * k, "#e8d7a8", "#1a160ee8");
+      s += text(h.doc.title.toUpperCase(), W - w - 4 * k, H * 0.24 + 26 * k, 13 * k, "#ffd479", "left", 2);
+      const words = h.doc.text.split(" ");
+      let line = "",
+        row = 0;
+      for (const word of words) {
+        if ((line + " " + word).length * 8.4 * k > w - 40 * k) {
+          s += text(line, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left");
+          line = word;
+          row++;
+        } else line = line ? line + " " + word : word;
+      }
+      if (line) s += text(line, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left");
+    }
+    if (h.grace !== undefined && !h.cine) s += text(String(Math.max(1, h.grace)), W / 2, H * 0.32, 64 * k, "#ff6a52", "middle", 2);
+    if (h.parry) s += text("PERFECT PARRY", W / 2, H * 0.62, 22 * k, "#ffd479", "middle", 3);
+    const p = h.passed;
+    if (p) {
+      s += rect(0, H * 0.26, W, H * 0.42, "#05070d", 0.78);
+      s += text("MISSION PASSED", W / 2, H * 0.34, 46 * k, "#ffd479", "middle", 2);
+      s += text("The Prison Book", W / 2, H * 0.41, 22 * k, "#fff", "middle");
+      s += label(
+        "+" + p.apples + " Golden Apples  \u00B7  +" + p.charges + " Wind Charges  \u00B7  +" + p.pearls + " Ender Pearls",
+        W / 2,
+        H * 0.47,
+        16 * k,
+        W * 0.8,
+        "#7cf0a2",
+        "middle",
+      );
+      if (p.tray > 0)
+        s += label(p.tray + " more in your supplies tray", W / 2, H * 0.51, 14 * k, W * 0.6, "#ffd479", "middle");
+      s += label(p.saved ? "Saved" : "Saving\u2026", W / 2, H * 0.55, 13 * k, W * 0.4, "#d3dbe4", "middle");
+      if (p.next) s += text("Mission 02 \u2014 The Trading Post", W / 2, H * 0.61, 24 * k, "#fff", "middle", 1);
+    }
+    next.hidden = !p?.next;
     hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
     hudSvg.innerHTML = s;
   }
 
-  function music(m: Hud["music"]): void {
-    const volume = muted() || !m ? 0 : Math.max(0, Math.min(1, m.volume));
-    const combat = m?.track === "combat";
-    if (combat && !combatOn) {
-      combatOn = true;
-      const el = audio("combat", "unstable/mission/Vault-Ambush.ogg");
-      el.currentTime = 0;
-      el.volume = volume;
-      void el.play().catch(() => {});
-    } else if (!combat && combatOn) {
-      combatOn = false;
-      const el = tracks.combat;
-      if (el) fade(el, 0, 800, true);
-    }
-    const el = tracks.combat;
-    if (el && combatOn) {
-      if (m?.paused) el.pause();
-      else if (el.paused) void el.play().catch(() => {});
-      if (!fades.has(el) || el.volume !== volume) el.volume = m?.duck ? volume * 0.35 : volume;
-    }
+  // Last Crossing (tools/mission/score.mjs): four stems on one clock, only their gains change.
+  const STEMS = ["road", "suspicion", "ambush", "danger", "delivered", "parry"];
+  const LEVELS: Record<string, number[]> = {
+    road: [1, 0, 0, 0],
+    gate: [0.95, 0.92, 0.38, 0],
+    warning: [0.85, 1, 0.15, 0],
+    fight: [0.9, 1, 1, 0],
+    danger: [0.85, 0.95, 0.98, 1],
+    escape: [1, 0.56, 0, 0],
+    silent: [0, 0, 0, 0],
+  };
+  let ctx: AudioContext | null = null;
+  let buffers: AudioBuffer[] | null = null;
+  let preparing = false;
+  let busMusic: GainNode | null = null;
+  let busSfx: GainNode | null = null;
+  let loops: { s: AudioBufferSourceNode; g: GainNode }[] = [];
+  let mixMode = "";
+  let epoch = -1;
+  let parries = -1;
+  let deliveredDone = false;
+  function prepare(): void {
+    if (preparing || typeof AudioContext === "undefined") return;
+    preparing = true;
+    ctx = new AudioContext();
+    busMusic = ctx.createGain();
+    busSfx = ctx.createGain();
+    busMusic.connect(ctx.destination);
+    busSfx.connect(ctx.destination);
+    const audio = ctx;
+    void Promise.all(
+      STEMS.map(async (n) =>
+        audio.decodeAudioData(await (await page.fetch("unstable/mission/Last-Crossing-" + n + ".ogg")).arrayBuffer()),
+      ),
+    ).then(
+      (b) => {
+        buffers = b;
+      },
+      (e: unknown) => console.warn("[Unstable] Last Crossing couldn't load:", e),
+    );
   }
+  function stopScore(): void {
+    for (const { s: src, g } of loops) {
+      try {
+        src.stop();
+      } catch {
+        // already stopped
+      }
+      src.disconnect();
+      g.disconnect();
+    }
+    loops = [];
+    mixMode = "";
+  }
+  function oneShot(i: number, out: GainNode | null): void {
+    const b = buffers?.[i];
+    if (!ctx || !b || !out) return;
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.connect(out);
+    src.onended = () => src.disconnect();
+    src.start();
+  }
+  function setMix(next: string, d = 0.45): void {
+    const levels = LEVELS[next];
+    if (!ctx || !loops.length || next === mixMode || !levels) return;
+    mixMode = next;
+    const now = ctx.currentTime;
+    loops.forEach(({ g }, i) => g.gain.setTargetAtTime(levels[i] ?? 0, now, Math.max(0.005, d / 4)));
+  }
+  function music(m: Hud["music"]): void {
+    if (!m) {
+      stopScore();
+      return;
+    }
+    prepare();
+    if (!ctx || !busMusic || !busSfx) return;
+    const off = muted();
+    busMusic.gain.value = off ? 0 : Math.max(0, Math.min(1, m.volume)) * (m.duck ? 0.4 : 1);
+    busSfx.gain.value = off ? 0 : Math.max(0, Math.min(1, m.sfx));
+    if (m.paused) {
+      if (ctx.state === "running") void ctx.suspend();
+      return;
+    }
+    if (ctx.state !== "running") void ctx.resume();
+    if (!buffers) return;
+    if (m.epoch !== epoch) {
+      // A retry or a new world: the old sources stop.
+      epoch = m.epoch;
+      stopScore();
+      deliveredDone = false;
+    }
+    if (parries < 0) parries = m.parry;
+    if (m.parry > parries) {
+      parries = m.parry;
+      oneShot(5, busSfx);
+    }
+    if (m.mode === "delivered") {
+      if (!deliveredDone && loops.length) {
+        deliveredDone = true;
+        setMix("silent", 0.35);
+        oneShot(4, busMusic);
+      }
+      return;
+    }
+    if (!m.mode) {
+      if (loops.length) setMix("silent", 1.2);
+      return;
+    }
+    if (!loops.length) {
+      const t = ctx.currentTime + 0.055;
+      const audio = ctx,
+        out = busMusic;
+      loops = buffers.slice(0, 4).map((buffer) => {
+        const src = audio.createBufferSource(),
+          g = audio.createGain();
+        g.gain.value = 0;
+        src.buffer = buffer;
+        src.loop = true;
+        src.connect(g);
+        g.connect(out);
+        src.start(t);
+        return { s: src, g };
+      });
+    }
+    setMix(m.mode);
+  }
+
+  const next = document.createElement("div");
+  next.id = "u-next";
+  next.hidden = true;
+  next.innerHTML =
+    '<button type="button" data-next="continue" disabled title="Mission 02 is still being built">Continue</button>' +
+    '<button type="button" data-next="inventory" disabled title="Inventory is still being built">Inventory</button>' +
+    '<button type="button" data-next="menu">Main Menu</button>';
+  document.body.append(next);
+  next.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).dataset.next === "menu") {
+      next.hidden = true;
+      leave();
+    }
+  });
 
   return {
     /** The journey click: the loading screen, and Before Dawn starts (the click lets it play). */

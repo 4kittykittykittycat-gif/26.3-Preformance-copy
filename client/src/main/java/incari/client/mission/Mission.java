@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -26,20 +27,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Interaction;
 import net.minecraft.world.entity.decoration.Mannequin;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LecternBlock;
-import net.minecraft.world.level.block.entity.BarrelBlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.LecternBlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
@@ -47,17 +45,18 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Mission 01, The Prison Book, on the server's thread (Playtest-Update section 3):
- * BRIEF, APPROACH, GATE_FIGHT, BOOK, VAULT_FIGHT, TREE, STASH, PASSED. Two Law soldiers hold the
- * open front arch; the book, once touched, seals the vault and wakes five bandits; the stash under
- * the oak ends it. Every event is checked here against the player's place and the mission's state;
- * the client only asks (the briefing's end, the difficulty). The state, with each checkpoint's
- * inventory, is saved in the world's folder ({@code unstable-mission.json}) on every change, and the
- * client reads the stage and the counts from the scoreboard ({@code unstable}).
+ * Mission 01, The Prison Book, on the Prison-Record outpost (Trading-Road.md, START-HERE.txt), on
+ * the server's thread at 20 Hz: BRIEF, APPROACH, GATE_FIGHT, BOOK, GRACE, VAULT_FIGHT, STASH,
+ * PASSED. Two Law guards hold the south gate; the red book is a real item in the vault chest (slot
+ * 13), stamped with this run's ID. A completed pickup seals the vault and starts a three-second
+ * grace, then five bandits come. Without the book for more than five seconds after the grace, the
+ * run fails; dropping it in the marked back-left barrel after the fifth kill wins, and a correct
+ * deposit is checked first. The book phase follows tools/mission/mission.mjs (node test.mjs).
  *
- * <p>The player's items are theirs (section 4): the kit is given once per fresh mission, the book is
- * a quest item kept outside the inventory, bots drop nothing, and a checkpoint puts back exactly the
- * inventory saved with it.
+ * <p>The state, with each checkpoint's inventory, the found documents and the reward's receipt, is
+ * saved in the world's folder ({@code unstable-mission.json}) on every change; the client reads
+ * the stage and counts from the scoreboard ({@code unstable}). The delivery, the book's removal,
+ * the reward and the receipt are one save: a repeat returns the stored receipt.
  *
  * <p>Runs only in a world made by {@link MissionGenerator}; every other world is left alone.
  */
@@ -68,32 +67,47 @@ public final class Mission {
     private static final String JOURNAL = "unstable-journal.json";
     static final String OBJECTIVE = "unstable";
     /** The world's dressing; a world set up under an older layout is set up again. */
-    private static final int LAYOUT = 2;
+    private static final int LAYOUT = 3;
 
     public enum Stage {
-        BRIEF, APPROACH, GATE_FIGHT, BOOK, VAULT_FIGHT, TREE, STASH, PASSED
+        BRIEF, APPROACH, GATE_FIGHT, BOOK, GRACE, VAULT_FIGHT, STASH, PASSED
     }
 
-    // Local positions (MissionMap: world y = local y + 64).
-    static final Vec3 START = new Vec3(0.5, 65, 144.5);
-    private static final Vec3 MAZ = new Vec3(-1.5, 65, 139.5);
-    /** The gate's checkpoint: down the street, out of the soldiers' sight. */
-    private static final Vec3 GATE_RETRY = new Vec3(0.5, 65, 72.5);
-    /** The front court, inside the arch: where the gate-cleared checkpoint puts the player. */
-    private static final Vec3 COURT = new Vec3(0.5, 65, 36.5);
-    /** Inside the vault, facing the book: the pre-book checkpoint. */
-    private static final Vec3 RETRY = new Vec3(0.5, 65, 1.5);
-    /** Past the east gate: the escape's checkpoint. */
-    private static final Vec3 EAST = new Vec3(46.5, 65, 0.5);
-    private static final BlockPos LOCK = new BlockPos(0, 66, 23);
-    private static final BlockPos LECTERN = new BlockPos(0, 66, -4);
-    static final BlockPos STASH = new BlockPos(116, 65, 14);
-    /** The front arch: crossing south of this line, inside the walls, is crossing the entry. */
-    private static final double ENTRY_Z = 44.5;
-    /** The route each stage keeps the player near, for the "head back" guard. */
-    private static final double[][] APPROACH_ROUTE = {{0, 144}, {0, 42}, {0, 24}};
-    private static final double[][] BOOK_ROUTE = {{0, 44}, {0, 24}, {0, -4}};
-    private static final double[][] TREE_ROUTE = {{0, -2}, {21, 0}, {42, 0}, {116, 0}, {116, 13}};
+    /** The optional documents, by stable ID (bit order on the scoreboard's {@code docs}). */
+    static final String[] DOCS = {"night_watch", "seizure_receipt", "folded_note"};
+
+    // Local positions (MissionMap: world y = local y + 64; paths and floors at world 65).
+    static final Vec3 START = new Vec3(2.5, 65, 172.5);
+    private static final Vec3 MAZ = new Vec3(-1.5, 65, 168.5);
+    /** The gate's checkpoint: on the road, out of the guards' sight. */
+    private static final Vec3 GATE_RETRY = new Vec3(0.5, 65, 110.5);
+    /** Inside the walls, past the gate: the gate-cleared checkpoint. */
+    private static final Vec3 COURT = new Vec3(0.5, 65, 40.5);
+    /** Inside the vault, facing the chest: the pre-book checkpoint. */
+    private static final Vec3 RETRY = new Vec3(0.5, 65, -3.5);
+    /** The vault chest and the book's slot in it (START-HERE.txt). */
+    static final BlockPos CHEST = new BlockPos(0, 66, -9);
+    static final int CHEST_SLOT = 13;
+    /** The marked barrel, back left, under the red awning. */
+    static final BlockPos BARREL = new BlockPos(-52, 66, -47);
+    /** Where the sealed record rests once the book is delivered. */
+    private static final Vec3 RECORD = new Vec3(-51.5, 67.0, -46.5);
+    /** The gate's opening: crossing north of this line between the towers is entering. */
+    private static final double ENTRY_Z = 79.0;
+    /** The routes each stage keeps the player near, for the "head back" guard. */
+    private static final double[][][] APPROACH_ROUTES = {{{2, 172}, {0, 120}, {0, 79}, {0, 12}}};
+    private static final double[][][] BOOK_ROUTES = {{{0, 79}, {0, 12}, {0, -9}}};
+    private static final double[][][] STASH_ROUTES = {
+        {{0, -9}, {0, -5}, {-26, -5}, {-52, -7}, {-52, -47}},
+        {{0, -5}, {0, 16}, {-30, 16}, {-52, -7}},
+    };
+    /** Book phase (mission.mjs): grace ticks, and the ticks without the book that fail the run. */
+    static final int GRACE_TICKS = 60;
+    static final int MISSING_LIMIT = 100;
+    /** The first-clear reward (Trading-Road.md): exact, additive, once. */
+    static final int REWARD_APPLES = 16;
+    static final int REWARD_CHARGES = 32;
+    static final int REWARD_PEARLS = 6;
 
     private static @Nullable Mission instance;
 
@@ -101,21 +115,32 @@ public final class Mission {
     private Stage stage = Stage.BRIEF;
     /** Bandits defeated (IDs 0-4), this attempt. */
     private final Set<Integer> down = new TreeSet<>();
-    /** Gate soldiers defeated (IDs 0-1), this attempt. */
+    /** Gate guards defeated (IDs 0-1), this attempt. */
     private final Set<Integer> guardsDown = new TreeSet<>();
-    /** The quest book: held (a quest slot outside the inventory), not an item. */
-    private boolean book;
+    /** Documents found, by ID; never lost to a retry. */
+    private final Set<String> docs = new LinkedHashSet<>();
     private boolean paid;
     private int layout;
     private boolean kitGiven;
+    /** The run's ID: the book in the chest carries it; a book from an earlier run is not accepted. */
     private int attempt;
     /** 0 Easy, 1 Medium, 2 Hard: the page's choice, sent by the client. */
     private int difficulty;
+    private boolean tipShown;
+    /** Book phase: ticks since the pickup, and consecutive ticks without the book. */
+    private int age;
+    private int missing;
+    /** The run failed for losing the book (the client's card). */
+    private int lost;
+    /** The reward's receipt: the quantities given and any in the tray; null until delivered. */
+    private @Nullable JsonObject receipt;
+    /** Supplies that didn't fit, kept with the receipt until claimed. */
+    private final List<ItemStack> tray = new ArrayList<>();
     /** The inventory as the mission began (the gate's checkpoint). */
     private @Nullable Snapshot startKit;
-    /** The inventory when both soldiers fell (the court's checkpoint). */
+    /** The inventory when both guards fell (the court's checkpoint). */
     private @Nullable Snapshot gateCleared;
-    /** The inventory as the book was touched (the vault's checkpoint). */
+    /** The inventory as the book was taken, without the book (the vault's checkpoint). */
     private @Nullable Snapshot preBook;
     private final Doors doors = new Doors();
     private final Bandits bandits = new Bandits(Bandits.BANDITS);
@@ -124,17 +149,24 @@ public final class Mission {
     private @Nullable ServerPlayer lastPlayer;
     /** Died: the next live player entity goes back to the stage's checkpoint. */
     private boolean died;
-    /** Loaded as passed: the next arrival starts a fresh attempt. */
-    private boolean replay;
     private Vec3 briefAnchor = START;
     private Vec3 safe = START;
     private int offRouteTicks;
     private int patrolTick;
+    /** The sentry's call: ticks until the patroller joins (the sentry fights at once). */
+    private int called;
+    private int reads;
+    private int readDoc = -1;
     private int syncedStage = -1;
     private int syncedDown = -1;
     private int syncedGuards = -1;
-    private int syncedBook = -1;
     private int syncedDifficulty = -1;
+    private int syncedMissing = -1;
+    private int syncedParries = -1;
+    private int syncedDocs = -1;
+    private int syncedReads = -1;
+    private int syncedLost = -1;
+    private int syncedReward = -1;
     private @Nullable Bench bench;
 
     private Mission(MinecraftServer server) {
@@ -156,6 +188,7 @@ public final class Mission {
         mission = new Mission(server);
         mission.load();
         instance = mission;
+        Parry.reset();
         return mission;
     }
 
@@ -194,7 +227,7 @@ public final class Mission {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("unstable")
                 .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1)))
-                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, 3))
+                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, Cinema.SHOT_COUNT - 1))
                                 .executes(c -> run(c.getSource(), m -> m.briefingShot(IntegerArgumentType.getInteger(c, "shot")))))))
                 .then(Commands.literal("difficulty").then(Commands.argument("level", IntegerArgumentType.integer(0, 2))
                         .executes(c -> run(c.getSource(), m -> m.setDifficulty(IntegerArgumentType.getInteger(c, "level"))))))
@@ -202,9 +235,16 @@ public final class Mission {
                         .then(Commands.literal("restart").executes(c -> dev(c, Mission::restart)))
                         .then(Commands.literal("gate").executes(c -> dev(c, Mission::jumpToGate)))
                         .then(Commands.literal("book").executes(c -> dev(c, Mission::jumpToBook)))
-                        .then(Commands.literal("tree").executes(c -> dev(c, Mission::jumpToTree)))
+                        .then(Commands.literal("take").executes(c -> dev(c, Mission::devTake)))
+                        .then(Commands.literal("lose").executes(c -> dev(c, Mission::devLose)))
+                        .then(Commands.literal("stash").executes(c -> dev(c, Mission::jumpToStash)))
+                        .then(Commands.literal("deliver").executes(c -> dev(c, Mission::devDeliver)))
+                        .then(Commands.literal("docs").executes(c -> dev(c, Mission::devDocs)))
                         .then(Commands.literal("die").executes(c -> dev(c, Mission::devDie)))
                         .then(Commands.literal("bench").executes(c -> dev(c, Mission::startBench)))
+                        .then(Commands.literal("pearls").then(Commands.argument("count", IntegerArgumentType.integer(0, 64))
+                                .executes(c -> dev(c, m -> m.devPearls(IntegerArgumentType.getInteger(c, "count"))))))
+                        .then(Commands.literal("fill").executes(c -> dev(c, Mission::devFill)))
                         .then(Commands.literal("kill").then(Commands.argument("id", IntegerArgumentType.integer(0, 4))
                                 .executes(c -> dev(c, m -> m.devKill(m.bandits, IntegerArgumentType.getInteger(c, "id"))))))
                         .then(Commands.literal("killguard").then(Commands.argument("id", IntegerArgumentType.integer(0, 1))
@@ -217,10 +257,11 @@ public final class Mission {
 
     /**
      * Where the unseen player stands during each briefing shot, so the server sends the client that
-     * shot's terrain: the table, the street before the vault, beside the oak, the table again.
+     * shot's terrain: the bridge, the road before the gate, the courtyard before the vault, the
+     * back-left awning, and back at maz_35.
      */
     private static final Vec3[] BRIEF_ANCHORS = {
-        START, new Vec3(0.5, 65, 66.5), new Vec3(113.5, 65, 5.5), START
+        START, new Vec3(0.5, 65, 98.5), new Vec3(0.5, 65, 25.5), new Vec3(-45.5, 65, -19.5), START
     };
 
     private void briefingShot(int shot) {
@@ -274,7 +315,7 @@ public final class Mission {
                     if (player != null) {
                         this.teleport(player, START, 180.0F, 0.0F);
                         if (!this.kitGiven) {
-                            // The kit, once per fresh mission; the gate's checkpoint keeps it.
+                            // The kit, once per campaign; never on a retry or a skip.
                             MissionKit.give(player);
                             this.kitGiven = true;
                             this.startKit = Snapshot.of(player);
@@ -286,7 +327,9 @@ public final class Mission {
             case APPROACH -> {
                 if (event.equals("alarm")) {
                     this.stage = Stage.GATE_FIGHT;
-                    this.shoutAs("Law soldier", "Hey! Stop right there!");
+                    // The sentry sees it first and calls the patroller over.
+                    this.shoutAs("Law sentry", "Patrol! To the gate!");
+                    this.called = 30;
                     this.save();
                 }
             }
@@ -304,18 +347,25 @@ public final class Mission {
             }
             case BOOK -> {
                 if (event.equals("pickup") && player != null) {
-                    // Checkpoint, book flag and encounter together, saved at once.
-                    this.preBook = Snapshot.of(player);
-                    this.stage = Stage.VAULT_FIGHT;
-                    this.book = true;
+                    // mission.mjs "seal, warn, closeChest, startMusic": checkpoint first, saved at once.
+                    this.preBook = Snapshot.of(player).withoutBook();
+                    this.stage = Stage.GRACE;
+                    this.age = 0;
+                    this.missing = 0;
                     this.down.clear();
-                    this.attempt++;
-                    this.setLecternBook(level, false);
-                    // The same tick: the vault seals, the music hits (client, from the stage), the bandits come.
-                    Doors.set(level, Doors.VAULT_DOOR, true);
-                    level.playSound(null, new BlockPos(0, 66, 21), SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.4F, 0.5F);
+                    this.sealVault(true);
+                    level.playSound(null, CHEST, SoundEvents.IRON_DOOR_CLOSE, SoundSource.BLOCKS, 1.4F, 0.5F);
+                    if (player.containerMenu != player.inventoryMenu) {
+                        player.closeContainer();
+                    }
+                    this.shoutAs("Bandit", "They've got the book! Shut it in!");
+                    this.save();
+                }
+            }
+            case GRACE -> {
+                if (event.equals("spawn")) {
+                    this.stage = Stage.VAULT_FIGHT;
                     this.bandits.spawn(level, this.down);
-                    this.shoutAs("Bandit", "They've got the book! Shut the gate!");
                     this.save();
                 }
             }
@@ -323,26 +373,16 @@ public final class Mission {
                 if (event.equals("kill") && id >= 0 && id < 5 && !this.down.contains(id)) {
                     this.down.add(id);
                     if (this.down.size() == 5) {
-                        this.stage = Stage.TREE;
-                        // Both exits open again: the vault's own door, and the east way out.
-                        this.doors.move(Doors.VAULT_DOOR, false);
-                        this.doors.move(Doors.EAST_DOOR, false);
-                        this.doors.move(Doors.EAST_GAP, false);
+                        // mission.mjs "open, markDrop".
+                        this.stage = Stage.STASH;
+                        this.sealVault(false);
                     }
                     this.save();
                 }
             }
-            case TREE, STASH -> {
-                if (event.equals("near") && this.stage == Stage.TREE) {
-                    this.stage = Stage.STASH;
-                    this.save();
-                } else if (event.equals("deposit") && this.book && this.down.size() == 5 && !this.paid && player != null) {
-                    this.stage = Stage.PASSED;
-                    this.paid = true;
-                    this.book = false;
-                    this.stashBook(level, player);
-                    this.save();
-                    this.saveJournal();
+            case STASH -> {
+                if (event.equals("deposit") && !this.paid && player != null) {
+                    this.deliver(level, player);
                 }
             }
             default -> {}
@@ -388,10 +428,11 @@ public final class Mission {
         Bandits.Profile profile = Bandits.profile(this.difficulty);
         this.guards.setProfile(profile);
         this.bandits.setProfile(profile);
+        Parry.tick(player);
         Vec3 at = player.position();
         switch (this.stage) {
             case BRIEF -> {
-                // The briefing: the player stands at the map, or by the shot; the client's camera runs.
+                // The briefing: the player stands at the bridge, or by the shot; the client's camera runs.
                 if (at.distanceToSqr(this.briefAnchor) > 4) {
                     this.teleport(player, this.briefAnchor, 180.0F, 0.0F);
                 }
@@ -402,32 +443,75 @@ public final class Mission {
                 if (this.alarmed(level, player)) {
                     this.event("alarm", -1);
                 }
-                this.guardRoute(player, APPROACH_ROUTE);
+                this.guardRoute(player, APPROACH_ROUTES);
             }
             case GATE_FIGHT -> {
-                // The soldiers chase wherever the player goes; the route guard waits for the fight's end.
+                if (!this.tipShown) {
+                    this.tipShown = true;
+                    this.save();
+                }
+                if (this.called > 0) {
+                    // The patroller hurries to the sentry's call before it joins in.
+                    this.called--;
+                }
                 for (int id : this.guards.tick(level, player, this.guardsDown)) {
                     this.event("guard", id);
                 }
             }
-            case BOOK -> this.guardRoute(player, BOOK_ROUTE);
-            case VAULT_FIGHT -> {
-                this.keepInVault(level, player);
-                for (int id : this.bandits.tick(level, player, this.down)) {
-                    this.event("kill", id);
+            case BOOK -> {
+                this.guardRoute(player, BOOK_ROUTES);
+                if (this.holds(player, false)) {
+                    this.event("pickup", -1);
                 }
             }
-            case TREE, STASH -> {
-                if (this.stage == Stage.TREE && at.distanceToSqr(Vec3.atCenterOf(STASH)) < 12 * 12) {
-                    this.event("near", -1);
+            case GRACE -> {
+                this.keepInVault(level, player);
+                this.age++;
+                if (this.age >= GRACE_TICKS) {
+                    this.event("spawn", -1);
                 }
-                this.guardRoute(player, TREE_ROUTE);
+            }
+            case VAULT_FIGHT, STASH -> {
+                if (this.stage == Stage.VAULT_FIGHT) {
+                    this.keepInVault(level, player);
+                    this.age++;
+                    for (int id : this.bandits.tick(level, player, this.down)) {
+                        this.event("kill", id);
+                    }
+                } else {
+                    this.guardRoute(player, STASH_ROUTES);
+                }
+                // The correct deposit first; then the book's whereabouts.
+                if (this.stage == Stage.STASH && this.delivered(level)) {
+                    this.event("deposit", -1);
+                    return;
+                }
+                this.countMissing(level, player);
             }
             case PASSED -> {}
         }
     }
 
-    /** Before the alarm: soldier 0 walks its lane, soldier 1 watches the gate; both face the player once near. */
+    /** mission.mjs: consecutive ticks without the book after the grace; past the limit, the run fails. */
+    private void countMissing(ServerLevel level, ServerPlayer player) {
+        boolean has = this.holds(player, true);
+        int before = this.missing;
+        this.missing = has ? 0 : this.missing + 1;
+        if (this.missing == 1) {
+            player.sendSystemMessage(Component.literal("You dropped the book! Get it back"), true);
+            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.MASTER, 1.0F, 0.6F);
+        }
+        if (before > 0 && this.missing == 0) {
+            player.sendSystemMessage(Component.literal("Book recovered"), true);
+        }
+        if (this.missing > MISSING_LIMIT) {
+            LOGGER.info("[Unstable] Book lost for more than five seconds: the run fails");
+            this.lost++;
+            this.failToCheckpoint(level, player);
+        }
+    }
+
+    /** Before the alarm: guard 0 walks its lane, guard 1 (the sentry) watches the road; both face the player once near. */
     private void patrol(ServerLevel level, ServerPlayer player) {
         this.patrolTick++;
         for (int id = 0; id < 2; id++) {
@@ -438,8 +522,8 @@ public final class Mission {
             Vec3 me = guard.position();
             Vec3 face;
             if (id == 0) {
-                // Up and down the paved lane west of the arch, 12 blocks each way, at a walk.
-                double target = (this.patrolTick / 240) % 2 == 0 ? 58.5 : 47.5;
+                // Up and down the grass west of the road, 15 blocks each way, at a walk.
+                double target = (this.patrolTick / 300) % 2 == 0 ? 99.5 : 84.5;
                 double dz = target - me.z;
                 guard.zza = 0;
                 guard.xxa = 0;
@@ -452,7 +536,7 @@ public final class Mission {
                 }
                 face = me.add(0, 0, Math.signum(dz));
             } else {
-                face = new Vec3(me.x, me.y, me.z + 10); // down the street, toward anyone coming
+                face = new Vec3(me.x, me.y, me.z + 10); // down the road, toward anyone coming
             }
             if (player.distanceTo(guard) < 20 && this.stage != Stage.BRIEF) {
                 face = player.position();
@@ -466,10 +550,10 @@ public final class Mission {
         }
     }
 
-    /** Within about 16 blocks in sight of a soldier, through the arch, or a soldier hit. */
+    /** Within about 16 blocks in sight of a guard, through the gate, or a guard hit. */
     private boolean alarmed(ServerLevel level, ServerPlayer player) {
         Vec3 at = player.position();
-        if (at.z < ENTRY_Z && Math.abs(at.x) < 20 && at.z > -20) {
+        if (at.z < ENTRY_Z && at.z > -60 && Math.abs(at.x) < 60) {
             return true;
         }
         for (int id = 0; id < 2; id++) {
@@ -487,7 +571,7 @@ public final class Mission {
         return false;
     }
 
-    // World setup: once per world, again when the layout changes.
+    // World setup: once per world, again when the layout changes. Saved worlds keep their edits.
 
     private void setUpWorld(ServerLevel level) {
         GameRules rules = level.getGameRules();
@@ -500,38 +584,31 @@ public final class Mission {
         rules.set(GameRules.MOB_GRIEFING, false, this.server);
         rules.set(GameRules.KEEP_INVENTORY, true, this.server);
         rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, this.server);
-        // Section 4: mission bots drop nothing.
+        // Mission bots drop nothing.
         rules.set(GameRules.MOB_DROPS, false, this.server);
         this.command("time set 23200");
         this.command("weather clear");
         this.command("worldborder center 0 0");
         this.command("worldborder set 500");
-        this.command("setworldspawn 0 65 144 180");
+        this.command("setworldspawn 2 65 172 180");
         this.command("scoreboard objectives add " + OBJECTIVE + " dummy");
         this.command("scoreboard objectives setdisplay list " + OBJECTIVE);
-        // maz_35 at the map table, facing the player.
+        // maz_35 by the bridge, facing the player.
         if (findTagged(level, "unstable_maz") == null) {
             Mannequin maz = summonMannequin(level, MAZ.x, MAZ.y, MAZ.z, "maz_35", "unstable_maz", "unstable_cast");
             if (maz != null) {
-                maz.setYRot(10.0F);
-                maz.setYHeadRot(10.0F);
-                maz.setYBodyRot(10.0F);
+                maz.setYRot(-120.0F);
+                maz.setYHeadRot(-120.0F);
+                maz.setYBodyRot(-120.0F);
             }
         }
-        // No lock any more: the front arch and the vault stand open until the book is touched.
-        Entity lock = findTagged(level, "unstable_lock");
-        if (lock != null) {
-            lock.discard();
+        Doors.set(level, Doors.VAULT_ARCH, false);
+        Doors.set(level, Doors.VAULT_WEST, false);
+        Doors.set(level, Doors.VAULT_EAST, false);
+        this.dressProps(level);
+        if (this.stage.ordinal() <= Stage.BOOK.ordinal()) {
+            this.putBook(level);
         }
-        level.setBlock(LOCK, Blocks.AIR.defaultBlockState(), 3);
-        Doors.set(level, Doors.SOUTH_GATE, false);
-        Doors.set(level, Doors.VAULT_DOOR, false);
-        Doors.set(level, Doors.EAST_DOOR, true);
-        Doors.set(level, Doors.EAST_GAP, true);
-        this.interaction(level, "unstable_lectern", LECTERN.getX() + 0.5, LECTERN.getY(), LECTERN.getZ() + 0.5, 1.2F, 1.2F);
-        this.interaction(level, "unstable_stash", STASH.getX() + 0.5, STASH.getY(), STASH.getZ() + 0.5, 1.15F, 1.1F);
-        this.dressVault(level);
-        this.setLecternBook(level, true);
         if (this.stage.ordinal() <= Stage.GATE_FIGHT.ordinal()) {
             this.guards.spawn(level, this.guardsDown);
         }
@@ -539,26 +616,33 @@ public final class Mission {
         this.save();
     }
 
-    /** Law banners in the vault and at the gate: white with the yellow flower charge, as the shields. */
-    private void dressVault(ServerLevel level) {
-        String banner = "{patterns:[{pattern:\"minecraft:flower\",color:\"yellow\"}]}";
-        int[][] south = {{-6, 4, -20}, {6, 4, -20}, {-14, 4, -20}, {14, 4, -20}, {-3, 4, 39}, {3, 4, 39}};
-        for (int[] at : south) {
-            this.command("setblock " + at[0] + " " + (at[1] + 64) + " " + (at[2] + 1) + " minecraft:white_wall_banner[facing=south]" + banner);
+    /** The three documents' props, with Interaction entities to read them (Trading-Road.md). */
+    private void dressProps(ServerLevel level) {
+        // Gatehouse duty desk inside the west tower, a cold lantern and a second chair.
+        this.command("setblock -14 65 58 minecraft:stripped_spruce_wood");
+        this.command("setblock -14 65 57 minecraft:stripped_spruce_wood");
+        this.command("setblock -14 66 57 minecraft:lantern");
+        this.command("setblock -15 65 58 minecraft:spruce_stairs[facing=west]");
+        this.command("setblock -15 65 56 minecraft:spruce_stairs[facing=north]");
+        this.paper(level, "night_watch", -13.5, 66.0, 58.5);
+        // The vault's side shelf: a broken crate and its matching seal.
+        this.command("setblock -22 65 -18 minecraft:barrel[facing=up,open=true]");
+        this.command("setblock -22 66 -18 minecraft:red_candle");
+        this.command("setblock -22 65 -17 minecraft:spruce_slab[type=top]");
+        this.paper(level, "seizure_receipt", -21.5, 66.0, -16.5);
+        // The back-left stash, on the delivery desk under the red awning.
+        this.paper(level, "folded_note", -53.5, 67.0, -47.5);
+    }
+
+    private void paper(ServerLevel level, String id, double x, double y, double z) {
+        if (findTagged(level, "unstable_paper_" + id) == null) {
+            this.command(String.format(java.util.Locale.ROOT,
+                    "summon minecraft:item_display %.2f %.3f %.2f {item:{id:\"minecraft:paper\",count:1},"
+                            + "transformation:{left_rotation:[0.7071f,0f,0f,0.7071f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.02f,0f],scale:[0.55f,0.55f,0.55f]},"
+                            + "Tags:[\"unstable_paper_%s\",\"unstable_cast\"]}",
+                    x, y, z, id));
         }
-        int[][] north = {{-3, 5, 44}, {3, 5, 44}};
-        for (int[] at : north) {
-            this.command("setblock " + at[0] + " " + (at[1] + 64) + " " + at[2] + " minecraft:white_wall_banner[facing=south]" + banner);
-        }
-        for (int z = -12; z <= 12; z += 12) {
-            this.command("setblock -19 68 " + z + " minecraft:white_wall_banner[facing=east]" + banner);
-            this.command("setblock 19 68 " + z + " minecraft:white_wall_banner[facing=west]" + banner);
-        }
-        // Gold storage by the shelves.
-        for (int[] at : new int[][] {{-17, 65, -17}, {17, 65, -17}, {-17, 65, 16}, {17, 65, 16}}) {
-            level.setBlock(new BlockPos(at[0], at[1], at[2]), Blocks.GOLD_BLOCK.defaultBlockState(), 3);
-            level.setBlock(new BlockPos(at[0], at[1] + 1, at[2]), Blocks.CHEST.defaultBlockState(), 3);
-        }
+        this.interaction(level, "unstable_doc_" + id, x, y - 0.1, z, 0.9F, 0.5F);
     }
 
     private void interaction(ServerLevel level, String tag, double x, double y, double z, float width, float height) {
@@ -613,6 +697,73 @@ public final class Mission {
         return null;
     }
 
+    // The book: a real item, stamped with the run.
+
+    /** Puts this run's book in the chest's slot 13 (the chest's other slots are left as they are). */
+    private void putBook(ServerLevel level) {
+        if (level.getBlockEntity(CHEST) instanceof Container chest) {
+            chest.setItem(CHEST_SLOT, MissionKit.book(this.attempt));
+            chest.setChanged();
+        } else {
+            LOGGER.warn("[Unstable] The vault chest is missing at {}", CHEST);
+        }
+    }
+
+    /** Whether the player has this run's book: in the inventory, or also on the cursor mid-move. */
+    private boolean holds(ServerPlayer player, boolean cursorToo) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (MissionKit.isBook(inventory.getItem(i), this.attempt)) {
+                return true;
+            }
+        }
+        return cursorToo && MissionKit.isBook(player.containerMenu.getCarried(), this.attempt);
+    }
+
+    /** This run's book is in the marked barrel. */
+    private boolean delivered(ServerLevel level) {
+        if (level.getBlockEntity(BARREL) instanceof Container barrel) {
+            for (int i = 0; i < barrel.getContainerSize(); i++) {
+                if (MissionKit.isBook(barrel.getItem(i), this.attempt)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Every copy of the quest book anywhere it can be: the player, the chest, the barrel, the ground. */
+    private void removeBooks(ServerLevel level, @Nullable ServerPlayer player) {
+        if (player != null) {
+            Inventory inventory = player.getInventory();
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                if (MissionKit.isQuestBook(inventory.getItem(i))) {
+                    inventory.setItem(i, ItemStack.EMPTY);
+                }
+            }
+            if (MissionKit.isQuestBook(player.containerMenu.getCarried())) {
+                player.containerMenu.setCarried(ItemStack.EMPTY);
+            }
+        }
+        for (BlockPos pos : new BlockPos[] {CHEST, BARREL}) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    if (MissionKit.isQuestBook(container.getItem(i))) {
+                        container.setItem(i, ItemStack.EMPTY);
+                    }
+                }
+                container.setChanged();
+            }
+        }
+        List<Entity> dropped = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof ItemEntity item && MissionKit.isQuestBook(item.getItem())) {
+                dropped.add(entity);
+            }
+        }
+        dropped.forEach(Entity::discard);
+    }
+
     // The player.
 
     private @Nullable ServerPlayer player() {
@@ -622,12 +773,6 @@ public final class Mission {
 
     private void joined(ServerLevel level, ServerPlayer player) {
         player.setGameMode(GameType.ADVENTURE);
-        if (this.replay) {
-            this.replay = false;
-            this.attempt++;
-            this.restart();
-            return;
-        }
         if (this.died) {
             this.died = false;
             this.respawnAtCheckpoint(level, player);
@@ -637,10 +782,11 @@ public final class Mission {
         switch (this.stage) {
             case BRIEF -> this.teleport(player, START, 180.0F, 0.0F);
             case APPROACH, GATE_FIGHT -> this.guards.spawn(level, this.guardsDown);
-            case VAULT_FIGHT -> {
-                this.bandits.spawn(level, this.down);
-                Doors.set(level, Doors.VAULT_DOOR, true);
+            case GRACE, VAULT_FIGHT -> {
+                // Mid-fight reload: the fight again from the pre-book checkpoint (one consistent snapshot).
+                this.failToCheckpoint(level, player);
             }
+            case STASH -> this.sealVault(false);
             default -> {}
         }
     }
@@ -649,23 +795,32 @@ public final class Mission {
         player.teleportTo(this.server.overworld(), to.x, to.y, to.z, Set.of(), yRot, xRot, true);
     }
 
-    /** During the fight the vault holds the player: walls, roof, both doors; pearls that would land outside come back. */
+    private void sealVault(boolean shut) {
+        this.doors.move(Doors.VAULT_ARCH, shut);
+        this.doors.move(Doors.VAULT_WEST, shut);
+        this.doors.move(Doors.VAULT_EAST, shut);
+    }
+
+    private static boolean inVault(double x, double y, double z) {
+        return Math.abs(x) < 23.5 && z > -23.5 && z < 11.5 && y >= 64 && y < 76;
+    }
+
+    /** During the grace and the fight the vault holds the player; pearls that would land outside come back. */
     private void keepInVault(ServerLevel level, ServerPlayer player) {
         Vec3 at = player.position();
-        boolean inside = Math.abs(at.x) < 20 && Math.abs(at.z) < 20 && at.y >= 64 && at.y < 79;
-        if (inside) {
+        if (inVault(at.x, at.y, at.z)) {
             this.safe = at;
         } else {
             this.teleport(player, this.safe, player.getYRot(), player.getXRot());
         }
         List<ThrownEnderpearl> outside = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof ThrownEnderpearl pearl && (Math.abs(pearl.getX()) > 19.5 || Math.abs(pearl.getZ()) > 19.5 || pearl.getY() > 78)) {
+            if (entity instanceof ThrownEnderpearl pearl && !inVault(pearl.getX(), Math.min(pearl.getY(), 70), pearl.getZ())) {
                 outside.add(pearl);
             }
         }
         for (ThrownEnderpearl pearl : outside) {
-            // A pearl that would land out of the sealed vault is caught: the player keeps it.
+            // A pearl that would land outside the sealed vault is caught: the player keeps it.
             pearl.discard();
             player.getInventory().add(new ItemStack(Items.ENDER_PEARL));
         }
@@ -675,9 +830,12 @@ public final class Mission {
      * Off the route: after four seconds beyond 38 blocks a gentle warning; beyond 55, back to the
      * last safe point on the route, progress kept.
      */
-    private void guardRoute(ServerPlayer player, double[][] route) {
+    private void guardRoute(ServerPlayer player, double[][][] routes) {
         Vec3 at = player.position();
-        double distance = distanceToRoute(at, route);
+        double distance = Double.MAX_VALUE;
+        for (double[][] route : routes) {
+            distance = Math.min(distance, distanceToRoute(at, route));
+        }
         if (distance < 20) {
             this.safe = at;
         }
@@ -708,44 +866,38 @@ public final class Mission {
         return best;
     }
 
-    // Interactions: the lectern and the stash.
+    // Interactions: the documents.
 
     private void interact(Interaction target, ServerPlayer player, boolean attack) {
-        Set<String> tags = target.entityTags();
-        if (tags.contains("unstable_lectern") && !attack) {
-            if (this.stage == Stage.BOOK) {
-                this.event("pickup", -1);
-            } else if (this.stage.ordinal() < Stage.BOOK.ordinal()) {
-                player.sendSystemMessage(Component.literal("Defeat the guards first"), true);
-            }
-        } else if (tags.contains("unstable_stash") && !attack) {
-            if ((this.stage == Stage.TREE || this.stage == Stage.STASH) && this.book) {
-                this.event("deposit", -1);
-            } else if (this.stage.ordinal() < Stage.TREE.ordinal()) {
-                player.sendSystemMessage(Component.literal("Not yet: the book first"), true);
+        if (attack) {
+            return;
+        }
+        for (int i = 0; i < DOCS.length; i++) {
+            if (target.entityTags().contains("unstable_doc_" + DOCS[i])) {
+                this.read(i);
             }
         }
     }
 
-    // Effects.
-
-    private void setLecternBook(ServerLevel level, boolean present) {
-        BlockState state = level.getBlockState(LECTERN);
-        if (!state.is(Blocks.LECTERN)) {
-            return;
+    /** A document read: kept by ID at once (never an item, never given twice); the world keeps running. */
+    private void read(int doc) {
+        boolean found = this.docs.add(DOCS[doc]);
+        this.reads++;
+        this.readDoc = doc;
+        ServerPlayer player = this.player();
+        if (player != null) {
+            this.server.overworld().playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
-        level.setBlock(LECTERN, state.setValue(LecternBlock.HAS_BOOK, present), 3);
-        BlockEntity entity = level.getBlockEntity(LECTERN);
-        if (entity instanceof LecternBlockEntity lectern) {
-            lectern.setBook(present ? MissionKit.book() : ItemStack.EMPTY);
+        if (found) {
+            LOGGER.info("[Unstable] Document found: {}", DOCS[doc]);
+            this.save();
         }
     }
 
     /**
-     * After a death (section 3): at the gate, the gate encounter again from its checkpoint (both
-     * soldiers back at their posts); before the book, the court with the gate cleared; in the vault,
-     * the pre-book checkpoint with the soldiers still down; on the escape, past the east gate. Each
-     * checkpoint puts back exactly the inventory saved with it; none hands out new supplies.
+     * After a death (or a lost book): at the gate, the gate encounter again from its checkpoint;
+     * before the book, the court with the gate cleared; from the pickup on, the pre-book checkpoint.
+     * Each checkpoint puts back exactly the inventory saved with it; none hands out new supplies.
      */
     private void respawnAtCheckpoint(ServerLevel level, ServerPlayer player) {
         switch (this.stage) {
@@ -762,21 +914,39 @@ public final class Mission {
                 restore(player, this.gateCleared);
                 this.teleport(player, COURT, 180.0F, 0.0F);
             }
-            case VAULT_FIGHT -> {
-                this.stage = Stage.BOOK;
-                this.book = false;
-                this.down.clear();
-                this.bandits.clear(level);
-                this.setLecternBook(level, true);
-                Doors.set(level, Doors.VAULT_DOOR, false);
-                restore(player, this.preBook);
-                this.teleport(player, RETRY, 180.0F, 10.0F);
+            case GRACE, VAULT_FIGHT, STASH -> {
+                this.failToCheckpoint(level, player);
+                return;
             }
-            case TREE, STASH -> this.teleport(player, EAST, -90.0F, 0.0F);
             default -> {
                 return;
             }
         }
+        player.inventoryMenu.broadcastChanges();
+        player.sendSystemMessage(Component.literal("Back to the checkpoint"), true);
+        this.save();
+    }
+
+    /** mission.mjs FAILED: the pre-book checkpoint, a new run ID, the book back in the chest, the vault open. */
+    private void failToCheckpoint(ServerLevel level, ServerPlayer player) {
+        this.removeBooks(level, player);
+        this.attempt++;
+        this.stage = Stage.BOOK;
+        this.age = 0;
+        this.missing = 0;
+        this.down.clear();
+        this.bandits.clear(level);
+        Doors.set(level, Doors.VAULT_ARCH, false);
+        Doors.set(level, Doors.VAULT_WEST, false);
+        Doors.set(level, Doors.VAULT_EAST, false);
+        this.putBook(level);
+        restore(player, this.preBook);
+        if (player.containerMenu != player.inventoryMenu) {
+            player.closeContainer();
+        }
+        player.setHealth(player.getMaxHealth());
+        player.clearFire();
+        this.teleport(player, RETRY, 180.0F, 10.0F);
         player.inventoryMenu.broadcastChanges();
         player.sendSystemMessage(Component.literal("Back to the checkpoint"), true);
         this.save();
@@ -788,14 +958,87 @@ public final class Mission {
         }
     }
 
-    private void stashBook(ServerLevel level, ServerPlayer player) {
-        // Only the quest book goes: the player's own items stay exactly as they are.
-        if (level.getBlockEntity(STASH) instanceof BarrelBlockEntity barrel) {
-            barrel.setItem(13, MissionKit.book());
-            barrel.setChanged();
+    // The ending: one transaction.
+
+    /**
+     * The delivery (Trading-Road.md): consume the book, mark the delivery, Mission 01 complete, the
+     * first-clear reward merged into the inventory (partial stacks first, then empty slots, the rest
+     * in the tray), the Mission 02 unlock and the receipt, all in one save. A repeat changes nothing.
+     */
+    private void deliver(ServerLevel level, ServerPlayer player) {
+        if (this.paid) {
+            return;
         }
-        level.playSound(null, STASH, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 1.0F, 0.9F);
-        level.playSound(null, STASH, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 0.6F, 1.2F);
+        this.removeBooks(level, player);
+        int[] given = new int[3];
+        int[] trayed = new int[3];
+        Item[] items = {Items.GOLDEN_APPLE, Items.WIND_CHARGE, Items.ENDER_PEARL};
+        int[] amounts = {REWARD_APPLES, REWARD_CHARGES, REWARD_PEARLS};
+        for (int i = 0; i < items.length; i++) {
+            int left = addTo(player.getInventory(), new ItemStack(items[i], amounts[i]));
+            given[i] = amounts[i] - left;
+            trayed[i] = left;
+            while (left > 0) {
+                int part = Math.min(left, items[i].getDefaultMaxStackSize());
+                this.tray.add(new ItemStack(items[i], part));
+                left -= part;
+            }
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("id", "m01-" + Long.toHexString(this.server.overworld().getSeed() ^ System.nanoTime()));
+        result.addProperty("mission", "01");
+        result.addProperty("apples", given[0]);
+        result.addProperty("charges", given[1]);
+        result.addProperty("pearls", given[2]);
+        result.addProperty("trayApples", trayed[0]);
+        result.addProperty("trayCharges", trayed[1]);
+        result.addProperty("trayPearls", trayed[2]);
+        result.addProperty("receiptFound", this.docs.contains("seizure_receipt"));
+        this.receipt = result;
+        this.paid = true;
+        this.stage = Stage.PASSED;
+        if (!this.docs.contains("seizure_receipt")) {
+            // maz_35's copy keeps the story whole.
+            this.docs.add("seizure_receipt");
+        }
+        player.inventoryMenu.broadcastChanges();
+        this.save();
+        this.saveJournal();
+        LOGGER.info("[Unstable] Delivered: reward {} apples, {} wind charges, {} pearls given; tray {} {} {}",
+                given[0], given[1], given[2], trayed[0], trayed[1], trayed[2]);
+        // After the save: the cleared world and the cues.
+        this.command(String.format(java.util.Locale.ROOT,
+                "summon minecraft:item_display %.2f %.2f %.2f {item:{id:\"minecraft:written_book\",count:1},"
+                        + "transformation:{left_rotation:[0.7071f,0f,0f,0.7071f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.03f,0f],scale:[0.5f,0.5f,0.5f]},"
+                        + "Tags:[\"unstable_record\",\"unstable_cast\"]}",
+                RECORD.x, RECORD.y, RECORD.z));
+        this.command("setblock -51 67 -48 minecraft:red_candle[candles=2]");
+        level.playSound(null, BARREL, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 1.0F, 0.9F);
+        this.shoutAs("maz_35", "See that stamp on the crate? I know the trader. He can get us through the prison checkpoint.");
+        this.shoutAs("maz_35", result.get("receiptFound").getAsBoolean()
+                ? "And you found the seizure receipt yourself. That's his shipment, all right."
+                : "I copied the seizure receipt off their board. It's in your documents.");
+    }
+
+    /** Adds a stack the way the reward must: partial stacks first, then empty slots. Returns what didn't fit. */
+    static int addTo(Inventory inventory, ItemStack stack) {
+        int left = stack.getCount();
+        for (int i = 0; i < Inventory.INVENTORY_SIZE && left > 0; i++) {
+            ItemStack slot = inventory.getItem(i);
+            if (!slot.isEmpty() && ItemStack.isSameItemSameComponents(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
+                int moved = Math.min(left, slot.getMaxStackSize() - slot.getCount());
+                slot.grow(moved);
+                left -= moved;
+            }
+        }
+        for (int i = 0; i < Inventory.INVENTORY_SIZE && left > 0; i++) {
+            if (inventory.getItem(i).isEmpty()) {
+                int moved = Math.min(left, stack.getMaxStackSize());
+                inventory.setItem(i, stack.copyWithCount(moved));
+                left -= moved;
+            }
+        }
+        return left;
     }
 
     private void shoutAs(String who, String line) {
@@ -809,60 +1052,109 @@ public final class Mission {
         this.server.getCommands().performPrefixedCommand(source, command);
     }
 
-    /** The stage, the counts, the quest book and the difficulty, for the client, through the scoreboard. */
+    private void score(String holder, int value) {
+        this.command("scoreboard players set " + holder + " " + OBJECTIVE + " " + value);
+    }
+
+    /** The stage, the counts, the book phase, documents, parries and reward, for the client, through the scoreboard. */
     private void syncScore() {
         if (this.syncedKey != this.devKey) {
             this.syncedKey = this.devKey;
-            this.command("scoreboard players set #key " + OBJECTIVE + " " + this.devKey);
+            this.score("#key", this.devKey);
         }
         if (this.syncedStage != this.stage.ordinal()) {
             this.syncedStage = this.stage.ordinal();
-            this.command("scoreboard players set stage " + OBJECTIVE + " " + this.syncedStage);
-            this.command("scoreboard players set attempt " + OBJECTIVE + " " + this.attempt);
+            this.score("stage", this.syncedStage);
+            this.score("attempt", this.attempt);
         }
         if (this.syncedDown != this.down.size()) {
             this.syncedDown = this.down.size();
-            this.command("scoreboard players set down " + OBJECTIVE + " " + this.syncedDown);
+            this.score("down", this.syncedDown);
         }
         if (this.syncedGuards != this.guardsDown.size()) {
             this.syncedGuards = this.guardsDown.size();
-            this.command("scoreboard players set guards " + OBJECTIVE + " " + this.syncedGuards);
-        }
-        int bookNow = this.book ? 1 : 0;
-        if (this.syncedBook != bookNow) {
-            this.syncedBook = bookNow;
-            this.command("scoreboard players set book " + OBJECTIVE + " " + bookNow);
+            this.score("guards", this.syncedGuards);
         }
         if (this.syncedDifficulty != this.difficulty) {
             this.syncedDifficulty = this.difficulty;
-            this.command("scoreboard players set #difficulty " + OBJECTIVE + " " + this.difficulty);
+            this.score("#difficulty", this.difficulty);
+        }
+        if (this.syncedMissing != this.missing) {
+            this.syncedMissing = this.missing;
+            this.score("missing", this.missing);
+        }
+        if (this.syncedParries != Parry.count()) {
+            this.syncedParries = Parry.count();
+            this.score("parry", this.syncedParries);
+        }
+        int bits = 0;
+        for (int i = 0; i < DOCS.length; i++) {
+            if (this.docs.contains(DOCS[i])) {
+                bits |= 1 << i;
+            }
+        }
+        if (this.syncedDocs != bits) {
+            this.syncedDocs = bits;
+            this.score("docs", bits);
+        }
+        if (this.syncedReads != this.reads) {
+            this.syncedReads = this.reads;
+            this.score("#readDoc", this.readDoc);
+            this.score("#reads", this.reads);
+        }
+        if (this.syncedLost != this.lost) {
+            this.syncedLost = this.lost;
+            this.score("#lost", this.lost);
+        }
+        JsonObject result = this.receipt;
+        int reward = result == null ? 0 : 1 + this.tray.size();
+        if (this.syncedReward != reward && result != null) {
+            this.syncedReward = reward;
+            this.score("rApples", result.get("apples").getAsInt());
+            this.score("rCharges", result.get("charges").getAsInt());
+            this.score("rPearls", result.get("pearls").getAsInt());
+            int trayed = 0;
+            for (ItemStack stack : this.tray) {
+                trayed += stack.getCount();
+            }
+            this.score("rTray", trayed);
+            this.score("rFound", result.get("receiptFound").getAsBoolean() ? 1 : 0);
         }
     }
 
     // Starting over, and the developer controls (/unstable dev ...), nothing in the game's menus.
 
-    /** A fresh mission: new kit at the briefing's end, every enemy back, nothing carried over. */
+    /** A fresh mission: every enemy back, the book in the chest; the kit only if never given. */
     private void restart() {
         ServerLevel level = this.server.overworld();
+        ServerPlayer player = this.player();
         this.bandits.clear(level);
         this.guards.clear(level);
+        this.removeBooks(level, player);
         this.stage = Stage.BRIEF;
         this.briefAnchor = START;
         this.down.clear();
         this.guardsDown.clear();
-        this.book = false;
+        this.attempt++;
+        this.age = 0;
+        this.missing = 0;
         this.paid = false;
+        this.receipt = null;
+        this.tray.clear();
         this.kitGiven = false;
         this.startKit = null;
         this.gateCleared = null;
         this.preBook = null;
-        Doors.set(level, Doors.SOUTH_GATE, false);
-        Doors.set(level, Doors.VAULT_DOOR, false);
-        Doors.set(level, Doors.EAST_DOOR, true);
-        Doors.set(level, Doors.EAST_GAP, true);
-        this.setLecternBook(level, true);
+        Doors.set(level, Doors.VAULT_ARCH, false);
+        Doors.set(level, Doors.VAULT_WEST, false);
+        Doors.set(level, Doors.VAULT_EAST, false);
+        Entity record = findTagged(level, "unstable_record");
+        if (record != null) {
+            record.discard();
+        }
+        this.command("setblock -51 67 -48 minecraft:air");
+        this.putBook(level);
         this.guards.spawn(level, this.guardsDown);
-        ServerPlayer player = this.player();
         if (player != null) {
             player.getInventory().clearContent();
             this.teleport(player, START, 180.0F, 0.0F);
@@ -870,18 +1162,18 @@ public final class Mission {
         this.save();
     }
 
-    /** To the street before the arch, briefing skipped. */
+    /** To the road before the gate, briefing skipped. */
     private void jumpToGate() {
         if (this.stage == Stage.BRIEF) {
             this.event("skip", -1);
         }
         ServerPlayer player = this.player();
         if (player != null) {
-            this.teleport(player, new Vec3(0.5, 65, 60.5), 180.0F, 0.0F);
+            this.teleport(player, new Vec3(0.5, 65, 100.5), 180.0F, 0.0F);
         }
     }
 
-    /** Both soldiers down, then to the lectern. */
+    /** Both guards down, then to the vault chest. */
     private void jumpToBook() {
         this.jumpToGate();
         if (this.stage == Stage.APPROACH) {
@@ -895,8 +1187,115 @@ public final class Mission {
         }
         ServerPlayer player = this.player();
         if (player != null) {
-            this.teleport(player, new Vec3(0.5, 65, -1.5), 180.0F, 20.0F);
+            this.teleport(player, new Vec3(0.5, 65, -5.5), 180.0F, 25.0F);
         }
+    }
+
+    /** The book from the chest into the inventory, as a completed pickup by hand would (the chest's slot empties). */
+    private void devTake() {
+        ServerPlayer player = this.player();
+        ServerLevel level = this.server.overworld();
+        if (player != null && this.stage == Stage.BOOK && level.getBlockEntity(CHEST) instanceof Container chest) {
+            ItemStack book = chest.removeItemNoUpdate(CHEST_SLOT);
+            chest.setChanged();
+            if (!book.isEmpty()) {
+                player.getInventory().add(book);
+            }
+        }
+    }
+
+    /** Throws the book far out of reach: the missing-book rule's test. */
+    private void devLose() {
+        ServerPlayer player = this.player();
+        if (player == null) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (MissionKit.isBook(inventory.getItem(i), this.attempt)) {
+                ItemStack book = inventory.removeItemNoUpdate(i);
+                ItemEntity item = new ItemEntity(this.server.overworld(), player.getX(), player.getY() + 12, player.getZ(), book);
+                item.setPickUpDelay(32767);
+                this.server.overworld().addFreshEntity(item);
+            }
+        }
+    }
+
+    /** The five down, then to the marked barrel. */
+    private void jumpToStash() {
+        ServerPlayer player = this.player();
+        if (this.stage == Stage.GRACE) {
+            this.event("spawn", -1);
+        }
+        if (this.stage == Stage.VAULT_FIGHT) {
+            for (int id = 0; id < 5; id++) {
+                this.devKill(this.bandits, id);
+                this.event("kill", id);
+            }
+        }
+        if (player != null) {
+            this.teleport(player, new Vec3(-51.5, 65, -44.5), 180.0F, 30.0F);
+        }
+    }
+
+    /** The book from the inventory into the marked barrel, as a player's click would. */
+    private void devDeliver() {
+        ServerPlayer player = this.player();
+        ServerLevel level = this.server.overworld();
+        if (player == null || !(level.getBlockEntity(BARREL) instanceof Container barrel)) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (MissionKit.isBook(inventory.getItem(i), this.attempt)) {
+                for (int slot = 0; slot < barrel.getContainerSize(); slot++) {
+                    if (barrel.getItem(slot).isEmpty()) {
+                        barrel.setItem(slot, inventory.removeItemNoUpdate(i));
+                        barrel.setChanged();
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    private void devDocs() {
+        for (int i = 0; i < DOCS.length; i++) {
+            this.read(i);
+        }
+    }
+
+    /** Sets the pearls the player carries to exactly {@code count} (the reward math test). */
+    private void devPearls(int count) {
+        ServerPlayer player = this.player();
+        if (player == null) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(Items.ENDER_PEARL)) {
+                inventory.setItem(i, ItemStack.EMPTY);
+            }
+        }
+        if (count > 0) {
+            inventory.add(new ItemStack(Items.ENDER_PEARL, count));
+        }
+        player.inventoryMenu.broadcastChanges();
+    }
+
+    /** Fills every empty main slot (the overflow test). */
+    private void devFill() {
+        ServerPlayer player = this.player();
+        if (player == null) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
+            if (inventory.getItem(i).isEmpty()) {
+                inventory.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+            }
+        }
+        player.inventoryMenu.broadcastChanges();
     }
 
     /** The player dies where they stand: the checkpoint test. */
@@ -914,20 +1313,7 @@ public final class Mission {
         }
     }
 
-    private void jumpToTree() {
-        ServerPlayer player = this.player();
-        if (this.stage == Stage.VAULT_FIGHT) {
-            for (int id = 0; id < 5; id++) {
-                this.devKill(this.bandits, id);
-                this.event("kill", id);
-            }
-        }
-        if (player != null) {
-            this.teleport(player, new Vec3(116.5, 65, 11.5), 0.0F, 20.0F);
-        }
-    }
-
-    // The difficulty benchmark (section 2), a developer control.
+    // The difficulty benchmark, a developer control.
 
     private void startBench() {
         this.bench = new Bench();
@@ -953,14 +1339,14 @@ public final class Mission {
         /** True when done. */
         boolean tick(Mission mission, ServerLevel level, ServerPlayer player) {
             Bandits squad = this.group == 0 ? mission.guards : mission.bandits;
-            Vec3 spot = this.group == 0 ? new Vec3(0.5, 65, 50.5) : new Vec3(0.5, 65, -1.5);
+            Vec3 spot = this.group == 0 ? new Vec3(0.5, 65, 100.5) : new Vec3(0.5, 65, -4.5);
             if (this.ticks == -SETTLE_TICKS) {
                 mission.guards.clear(level);
                 mission.bandits.clear(level);
                 squad.setProfile(Bandits.profile(this.mode));
                 squad.bench = true;
                 squad.dealt = 0;
-                Doors.set(level, Doors.VAULT_DOOR, false);
+                Doors.set(level, Doors.VAULT_ARCH, false);
                 if (!mission.kitGiven || mission.startKit == null) {
                     MissionKit.give(player);
                 }
@@ -1031,6 +1417,15 @@ public final class Mission {
             return new Snapshot(items, inventory.getSelectedSlot());
         }
 
+        /** The same, without any quest book (a checkpoint never holds one). */
+        Snapshot withoutBook() {
+            List<ItemStack> kept = new ArrayList<>();
+            for (ItemStack item : this.items) {
+                kept.add(MissionKit.isQuestBook(item) ? ItemStack.EMPTY : item);
+            }
+            return new Snapshot(kept, this.selected);
+        }
+
         void apply(ServerPlayer player) {
             Inventory inventory = player.getInventory();
             for (int i = 0; i < inventory.getContainerSize() && i < this.items.size(); i++) {
@@ -1072,8 +1467,9 @@ public final class Mission {
     }
 
     private void save() {
+        RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, this.server.registryAccess());
         JsonObject json = new JsonObject();
-        json.addProperty("version", 2);
+        json.addProperty("version", 3);
         json.addProperty("stage", this.stage.name());
         JsonArray downs = new JsonArray();
         this.down.forEach(downs::add);
@@ -1081,12 +1477,24 @@ public final class Mission {
         JsonArray guardDowns = new JsonArray();
         this.guardsDown.forEach(guardDowns::add);
         json.add("guardsDown", guardDowns);
-        json.addProperty("book", this.book);
+        JsonArray found = new JsonArray();
+        this.docs.forEach(found::add);
+        json.add("docs", found);
         json.addProperty("paid", this.paid);
         json.addProperty("layout", this.layout);
         json.addProperty("kitGiven", this.kitGiven);
         json.addProperty("attempt", this.attempt);
         json.addProperty("difficulty", this.difficulty);
+        json.addProperty("tipShown", this.tipShown);
+        JsonObject result = this.receipt;
+        if (result != null) {
+            json.add("receipt", result);
+        }
+        JsonArray trayJson = new JsonArray();
+        for (ItemStack stack : this.tray) {
+            trayJson.add(ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(new JsonObject()));
+        }
+        json.add("tray", trayJson);
         Snapshot start = this.startKit;
         Snapshot gate = this.gateCleared;
         Snapshot pre = this.preBook;
@@ -1115,12 +1523,14 @@ public final class Mission {
             if (!Files.isRegularFile(file)) {
                 return;
             }
+            RegistryOps<JsonElement> ops = RegistryOps.create(JsonOps.INSTANCE, this.server.registryAccess());
             JsonObject json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
             String stage = json.get("stage").getAsString();
-            // Saves from before the gate fight: the lock stage becomes the approach, the old fight the book.
+            // Older saves: the lectern's stages become the chest's (the vault interaction only).
             this.stage = switch (stage) {
                 case "LOCK" -> Stage.APPROACH;
                 case "FIGHT" -> Stage.BOOK;
+                case "TREE" -> Stage.STASH;
                 default -> Stage.valueOf(stage);
             };
             for (JsonElement id : json.getAsJsonArray("down")) {
@@ -1131,24 +1541,37 @@ public final class Mission {
                     this.guardsDown.add(id.getAsInt());
                 }
             }
-            this.book = json.get("book").getAsBoolean() && this.stage.ordinal() >= Stage.VAULT_FIGHT.ordinal();
+            if (json.has("docs")) {
+                for (JsonElement id : json.getAsJsonArray("docs")) {
+                    this.docs.add(id.getAsString());
+                }
+            }
             this.paid = json.get("paid").getAsBoolean();
             this.layout = json.has("layout") ? json.get("layout").getAsInt() : 0;
             this.kitGiven = json.get("kitGiven").getAsBoolean();
             this.attempt = json.has("attempt") ? json.get("attempt").getAsInt() : 0;
             this.difficulty = json.has("difficulty") ? json.get("difficulty").getAsInt() : 0;
+            this.tipShown = json.has("tipShown") && json.get("tipShown").getAsBoolean();
+            if (json.has("receipt") && json.get("receipt").isJsonObject()) {
+                this.receipt = json.getAsJsonObject("receipt");
+            }
+            if (json.has("tray")) {
+                for (JsonElement slot : json.getAsJsonArray("tray")) {
+                    ItemStack stack = ItemStack.OPTIONAL_CODEC.parse(ops, slot).result().orElse(ItemStack.EMPTY);
+                    if (!stack.isEmpty()) {
+                        this.tray.add(stack);
+                    }
+                }
+            }
             this.startKit = Snapshot.fromJson(this.server, json.get("startKit"));
             this.gateCleared = Snapshot.fromJson(this.server, json.get("gateCleared"));
             this.preBook = Snapshot.fromJson(this.server, json.get("preBook"));
-            // Opened again after it was passed: a fresh attempt when the player arrives (the
-            // journal keeps the completion, once).
-            this.replay = this.stage == Stage.PASSED;
         } catch (Exception e) {
             LOGGER.warn("Couldn't read the mission's save; starting it over", e);
         }
     }
 
-    /** The story journal: the prison coordinates, once, for the next mission. */
+    /** The story journal: the prison coordinates, once, for later. */
     private void saveJournal() {
         Path journalFile = this.server.getWorldPath(LevelResource.ROOT).resolve(JOURNAL);
         if (Files.isRegularFile(journalFile)) {
@@ -1158,7 +1581,6 @@ public final class Mission {
         journal.addProperty("mission", "The Prison Book");
         journal.addProperty("completed", true);
         JsonObject prison = new JsonObject();
-        prison.addProperty("map", Campaign.PRISON.map());
         prison.addProperty("x", Campaign.PRISON.x());
         prison.addProperty("y", Campaign.PRISON.y());
         prison.addProperty("z", Campaign.PRISON.z());

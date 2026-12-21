@@ -68,11 +68,15 @@ final class Bandits {
         }
     }
 
-    /** Spawn anchors, local x/z (mission.mjs), out of sight behind the shelves and the door. */
+    /**
+     * Spawn anchors, local x/z: the vault's four side rooms and the sealed arch (Prison-Record.schem).
+     * Roles in the fight: whoever is engaged pressures; 2 and 3 move round the cover to the player's
+     * back; 4 watches the side route at the arch; the rest reposition, waiting their turn.
+     */
     static final Kind BANDITS = new Kind("unstable_bandit", "Bandits",
-            new int[][] {{-6, 14}, {6, 14}, {-14, -10}, {14, -10}, {0, 17}}, new Vec3(0.5, 65, 17.5));
-    /** Either side of the open front arch: 0 patrols the paved lane, 1 watches the gate. */
-    static final Kind GUARDS = new Kind("unstable_guard", "Guards", new int[][] {{-6, 47}, {6, 46}}, null);
+            new int[][] {{-19, -14}, {19, -14}, {-19, 5}, {19, 5}, {0, 9}}, new Vec3(0.5, 65, 8.5));
+    /** Outside the south gate: 0 patrols the grass west of the road, 1 (the sentry) watches the road. */
+    static final Kind GUARDS = new Kind("unstable_guard", "Guards", new int[][] {{-7, 84}, {6, 81}}, null);
 
     /**
      * Attack pressure by difficulty (Playtest-Update section 2), each derived from HARD, which is
@@ -90,7 +94,7 @@ final class Bandits {
      */
     record Profile(String name, int engaged, int swings, int window, int recovery, int windup, float crit, float strafe) {}
 
-    static final Profile HARD = new Profile("Hard", 2, 2, 20, 0, 0, 0.45F, 1.0F);
+    static final Profile HARD = new Profile("Hard", 3, 2, 20, 0, 0, 0.45F, 1.0F);
     static final Profile MEDIUM = new Profile("Medium", 2, 1, 22, 6, 3, 0.35F, 1.3F);
     static final Profile EASY = new Profile("Easy", 1, 1, 34, 12, 8, 0.25F, 0.8F);
 
@@ -258,7 +262,8 @@ final class Bandits {
         int slots = this.engaged.length;
         for (int slot = 0; slot < slots; slot++) {
             int id = this.engaged[slot];
-            if (id >= 0 && (alive[id] == null || (rotate && slot == (this.tick / 60) % slots))) {
+            Brain held = id >= 0 ? this.brains[id] : null;
+            if (id >= 0 && (alive[id] == null || (held != null && held.stagger > 0) || (rotate && slot == (this.tick / 60) % slots))) {
                 if (id >= 0 && this.brains[id] != null) {
                     this.brains[id].waited = 0;
                 }
@@ -278,8 +283,9 @@ final class Bandits {
                 if (alive[id] == null || this.isEngaged(id)) {
                     continue;
                 }
-                // Near and long-waiting first; the exit guard only once it's needed.
-                double score = alive[id].distanceTo(player) - this.brains[id].waited * 0.05 + (this.holdsExit(id) ? 6 : 0);
+                // Near and long-waiting first; the exit guard only once it's needed; never one that's reeling.
+                double score = alive[id].distanceTo(player) - this.brains[id].waited * 0.05 + (this.holdsExit(id) ? 6 : 0)
+                        + (this.brains[id].stagger > 0 ? 50 : 0);
                 if (score < bestScore) {
                     bestScore = score;
                     best = id;
@@ -324,6 +330,20 @@ final class Bandits {
             return;
         }
         if (this.mine(level, player, bandit, brain, distance)) {
+            return;
+        }
+        if (brain.stagger > 0) {
+            // Parried: reeling for a moment, shield down, open to one counter.
+            brain.stagger--;
+            if (bandit.isUsingItem()) {
+                bandit.stopUsingItem();
+                brain.shieldFor = 0;
+            }
+            bandit.zza = 0;
+            bandit.xxa = 0;
+            bandit.setSprinting(false);
+            bandit.setJumping(false);
+            brain.windup = 0;
             return;
         }
         this.updateShield(level, player, bandit, brain, distance, engagedNow, charge);
@@ -797,6 +817,12 @@ final class Bandits {
         brain.sinceSwing = 0;
         brain.critJump = false;
         brain.swings++;
+        if (Parry.strike(level, player, bandit, damage)) {
+            // Perfect Parry: nothing lands, the attacker staggers and can't block the counter.
+            brain.stagger = Parry.STAGGER;
+            brain.disabled = Math.max(brain.disabled, Parry.STAGGER + 8);
+            return;
+        }
         float before = player.getHealth() + player.getAbsorptionAmount();
         boolean hit = player.hurtServer(level, source, damage);
         this.dealt += Math.max(0.0F, before - (player.getHealth() + player.getAbsorptionAmount()));
@@ -851,6 +877,8 @@ final class Bandits {
         int waited;
         int stuck;
         int windup;
+        /** Ticks left reeling from a Perfect Parry. */
+        int stagger;
         int swings;
         int hits;
         int crits;

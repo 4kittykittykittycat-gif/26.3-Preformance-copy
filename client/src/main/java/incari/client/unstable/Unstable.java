@@ -116,7 +116,14 @@ public final class Unstable {
         }
 
         String action = menu.takeAction();
-        if (!atMenu || action.isEmpty()) {
+        if (action.isEmpty()) {
+            return;
+        }
+        if (!atMenu) {
+            // In a world, the page's mission card: back to the main menu (saved already, never mid-frame).
+            if (action.equals("leave")) {
+                incari.client.mission.MissionClient.requestLeave();
+            }
             return;
         }
         switch (action) {

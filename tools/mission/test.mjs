@@ -1,9 +1,17 @@
-import {transition,fresh} from './mission.mjs'
+import {step,fresh} from './mission.mjs'
 import assert from 'node:assert/strict'
-for(const first of ['skip','briefEnd']){
- let s=fresh()
- function send(e,id){let a;[s,a]=transition(s,e,id);return a}
- send(first);assert(!send('skip').length);send('enter');send('axe');send('pickup');assert(!send('pickup').length);send('kill',3);send('death');assert(!s.book);send('pickup');send('kill',1);send('kill',1);assert.equal(s.down.length,1);assert(!send('deposit').length);s=JSON.parse(JSON.stringify(s));for(let i of [0,2,3,4])send('kill',i)
- assert(send('deposit').includes('awardOnce'));assert(!send('deposit').length);assert.equal(s.stage,'PASSED')
-}
-console.log('Mission transition tests passed')
+let s=fresh(),fx
+function tick(held=false,other={}){[s,fx]=step(s,{hasBook:held,...other})}
+function run(n,held=false){while(n--)tick(held)}
+run(200);assert.deepEqual(s,fresh())
+tick(true);assert.equal(s.stage,'GRACE')
+run(59);assert.equal(s.missing,0)
+tick();assert(fx.includes('spawnFive'));assert.equal(s.missing,0);tick();assert.equal(s.missing,1)
+run(99);assert.equal(s.stage,'FIGHT');tick(true);assert.equal(s.missing,0)
+run(100);let t=s;tick();assert.equal(s.stage,'FAILED')
+s=t;tick(true,{killed:[0,1,2,2,3,8]});assert.equal(s.stage,'FIGHT')
+tick(false,{delivered:true});assert.equal(s.stage,'FIGHT')
+tick(true,{killed:[4]});assert(fx.includes('markDrop'))
+run(100);tick(false,{delivered:true});assert.equal(s.stage,'PASSED')
+tick(false,{delivered:true});assert.equal(fx.length,0)
+console.log('Mission tests passed')

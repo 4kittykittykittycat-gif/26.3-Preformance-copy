@@ -25,15 +25,21 @@ eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('cli
 sleep:600
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:900
-# In play: the passed mission starts fresh, on Hard; J jumps.
+# In play: the passed world reopens cleared (the receipt kept, the card again, no second reward).
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:20000
+until:JSON.parse(window.__unstable.lastHud || '{}').passed && JSON.parse(window.__unstable.lastHud).passed.pearls === 6
+until:/ender_pearlx8/.test(JSON.parse(window.__unstable.lastHud).inv)
+shot:build/ci-shots/91-cleared-after-reload.png
+# Then a fresh run (developer restart) on Hard; J jumps.
+eval:window.__unstable.dev('unstable dev restart')
+sleep:4000
 until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
 down:Space
 sleep:1000
 up:Space
 sleep:2000
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law outpost'
 until:JSON.parse(window.__unstable.lastHud).diff === 2
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
 key:KeyJ

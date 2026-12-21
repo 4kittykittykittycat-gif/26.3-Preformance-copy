@@ -10,14 +10,14 @@ public final class Campaign {
     /** A place on one of the campaign's maps. */
     public record Site(String map, int x, int y, int z) {}
 
-    /** The prison's entrance, on the second mission's map (reserved; that map isn't built yet). */
-    public static final Site PRISON = new Site("unstable-mission-02", -184, 71, 312);
+    /** The prison coordinates printed in the red book (START-HERE.txt), kept for a later mission. */
+    public static final Site PRISON = new Site("prison", 64353, 74, -42942);
 
     /**
-     * This mission's map, the Law outpost: the gate-fight revision, in a folder of its own so it's
-     * made fresh (the earlier one stays where it was, untouched).
+     * The campaign's world, on the Prison-Record outpost: a folder of its own, so it's made fresh and
+     * no saved world is pasted over (the earlier outposts stay where they were, untouched).
      */
-    public static final String OUTPOST_MAP = "unstable-mission-01-r2";
+    public static final String OUTPOST_MAP = "unstable-campaign-r3";
 
     private Campaign() {}
 }

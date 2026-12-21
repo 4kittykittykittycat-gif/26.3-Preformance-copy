@@ -16,16 +16,16 @@ import com.mojang.logging.LogUtils;
 
 /**
  * The Law outpost map ({@link MissionMapData}), decoded once, by world position. The map spans
- * x and z -250..249 and world y 58..109; outside it there's nothing (air). Its ground is world y 64.
+ * x and z -250..249 and world y 50..121; outside it there's nothing (air). Its paths are world y 64.
  */
 public final class MissionMap {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int HALF = 250;
     public static final int SIZE = 500;
-    /** World y of the map's lowest layer (local -6; the ground, local 0, is world 64). */
-    public static final int MIN_Y = 58;
-    public static final int HEIGHT = 52;
+    /** World y of the map's lowest layer (local -14; the path surface, local 0, is world 64). */
+    public static final int MIN_Y = 50;
+    public static final int HEIGHT = 72;
 
     private static volatile @Nullable MissionMap instance;
 

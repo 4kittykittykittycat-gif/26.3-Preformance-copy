@@ -259,28 +259,27 @@ key:ArrowRight
 sleep:400
 until:window.__unstable.difficulty === 0 && localStorage.getItem('unstable.difficulty') === 'Easy'
 
-# Mission 01, The Prison Book, on Easy: Start your journey, the loading screen, the briefing (a
-# 750 ms hold skips it), the two soldiers at the arch, the book, the five bandits, the stash. The
-# HUD's state (__unstable.lastHud) says where the mission is; its `inv` lists every slot, compared
-# before and after each case of section 4.
+# Mission 01, The Prison Book, on Easy, on the Prison-Record outpost: Start your journey, the
+# loading screen, the live 4-shot briefing (a 750 ms hold skips it), the two guards at the south
+# gate, the book in the vault chest (slot 13), the three-second grace, the five bandits, the lost-
+# book rule, the marked barrel, the reward. `inv` lists every slot for the before/after checks.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Menu hidden.*
 shot:build/ci-shots/60-loading.png
 wait:.*\[Unstable\] In a world.*
-# The loading screen stays until the table's terrain is drawn; then the briefing. Its cuts hold on
-# black while each far place loads, so the shots are taken by the briefing's own clock.
 sleep:8000
 until:JSON.parse(window.__unstable.lastHud).cine === true
-sleep:2500
-shot:build/ci-shots/61-briefing-table.png
-sleep:3000
-until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('vault')
-sleep:1500
-shot:build/ci-shots/62-briefing-vault.png
-sleep:2500
+sleep:2000
+shot:build/ci-shots/61-briefing-bridge.png
 until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('Two guards')
 sleep:1500
-shot:build/ci-shots/63-briefing-guards-line.png
+shot:build/ci-shots/62-briefing-gate.png
+until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('vault chest')
+sleep:1500
+shot:build/ci-shots/63-briefing-chest.png
+until:JSON.parse(window.__unstable.lastHud).caption && !JSON.parse(window.__unstable.lastHud).fade && JSON.parse(window.__unstable.lastHud).caption.includes('red awning')
+sleep:1500
+shot:build/ci-shots/63a-briefing-awning.png
 # A tap doesn't skip; a 750 ms hold does.
 key:Space
 sleep:600
@@ -292,28 +291,29 @@ sleep:700
 up:Space
 sleep:1200
 until:!JSON.parse(window.__unstable.lastHud).cine
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law outpost'
 until:JSON.parse(window.__unstable.lastHud).diff === 0
 shot:build/ci-shots/64-after-briefing.png
-# The rebound jump key works in play (the live key map, not just the menu's label).
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
 key:KeyJ
 sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3 || window.__jumped
 eval:window.__jumped = true; window.__kit = JSON.parse(window.__unstable.lastHud).inv; window.__kit
 until:/^0=diamond_sword/.test(JSON.parse(window.__unstable.lastHud).inv) && /36=diamond_boots|39=diamond_helmet/.test(JSON.parse(window.__unstable.lastHud).inv)
-# The gate: down the street, in the soldiers' sight; the alarm, their counter.
+eval:JSON.parse(window.__unstable.lastHud).music.mode
+# The gate: the sentry sees the player and calls the patroller; the parry tip.
 eval:window.__unstable.dev('unstable dev gate')
 sleep:2500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the guards \u00B7 0/2'
+until:JSON.parse(window.__unstable.lastHud).music.mode === 'gate' || JSON.parse(window.__unstable.lastHud).music.mode === 'danger'
+eval:JSON.parse(window.__unstable.lastHud).toast
 shot:build/ci-shots/65-gate-alarm.png
 sleep:4000
 shot:build/ci-shots/66-gate-fight.png
-eval:JSON.parse(window.__unstable.lastHud).inv === window.__kit ? 'inventory unchanged by the soldiers' : 'CHANGED: ' + JSON.parse(window.__unstable.lastHud).inv
-# A death at the gate: the gate again, both soldiers back, the inventory as the mission began.
+# A death at the gate: the gate again, both guards back, the inventory as the mission began.
 eval:window.__unstable.dev('unstable dev die')
 sleep:2500
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law outpost'
 until:JSON.parse(window.__unstable.lastHud).inv === window.__kit
 shot:build/ci-shots/67-gate-retry.png
 eval:window.__unstable.dev('unstable dev gate')
@@ -322,47 +322,61 @@ until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat t
 eval:window.__unstable.dev('unstable dev killguard 0')
 sleep:800
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the guards \u00B7 1/2'
-shot:build/ci-shots/68-gate-1-of-2.png
 eval:window.__unstable.dev('unstable dev killguard 1')
 sleep:1200
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the red book'
-eval:JSON.parse(window.__unstable.lastHud).toast
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
 shot:build/ci-shots/69-gate-cleared.png
-# The book: no item moves, the quest slot shows it, the vault seals, the bandits come.
+# The documents: read without pausing, kept by ID.
+eval:window.__unstable.dev('unstable dev docs')
+sleep:1200
+until:JSON.parse(window.__unstable.lastHud).docs === 7 && JSON.parse(window.__unstable.lastHud).doc
+shot:build/ci-shots/69b-document.png
+# The book: the chest opened by hand, then the pickup (the grace starts only once it's in the inventory).
 eval:window.__unstable.dev('unstable dev book')
 sleep:2000
 eval:window.__preBook = JSON.parse(window.__unstable.lastHud).inv; window.__preBook
-shot:build/ci-shots/70-lectern.png
 rclick:0.5,0.5
-sleep:1200
+sleep:1500
+shot:build/ci-shots/70-vault-chest.png
+key:Escape
+sleep:500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+eval:window.__unstable.dev('unstable dev take')
+sleep:600
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Get ready'
+until:/written_book/.test(JSON.parse(window.__unstable.lastHud).inv)
+until:JSON.parse(window.__unstable.lastHud).music.mode === 'warning'
+shot:build/ci-shots/71-grace.png
+sleep:3200
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
-eval:JSON.parse(window.__unstable.lastHud).toast
-until:JSON.parse(window.__unstable.lastHud).quest === 'book'
-until:JSON.parse(window.__unstable.lastHud).inv === window.__preBook
-shot:build/ci-shots/71-ambush.png
-# Ten seconds of real fighting on Easy, the player standing still.
+until:JSON.parse(window.__unstable.lastHud).music.mode === 'fight' || JSON.parse(window.__unstable.lastHud).music.mode === 'danger'
 sleep:3500
 shot:build/ci-shots/72-fight.png
-sleep:6500
-shot:build/ci-shots/73-fight-later.png
+sleep:4000
 key:F5
 sleep:1500
 shot:build/ci-shots/74-fight-third-person.png
 key:F5
 key:F5
-# A death in the vault: before the book, the soldiers still down, the pre-book inventory.
-eval:window.__unstable.dev('unstable dev die')
-sleep:600
-shot:build/ci-shots/75-downed.png
-sleep:2500
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the red book'
-until:!JSON.parse(window.__unstable.lastHud).quest
+# Losing the book: past five seconds without it, the run fails back to the vault, the book in the chest.
+eval:window.__unstable.dev('unstable dev lose')
+sleep:1500
+until:/^Get the book back/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text)
+shot:build/ci-shots/75-book-missing.png
+sleep:6000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
 until:JSON.parse(window.__unstable.lastHud).inv === window.__preBook
 shot:build/ci-shots/76-vault-retry.png
-eval:window.__unstable.dev('unstable dev book')
-sleep:1500
-rclick:0.5,0.5
-sleep:1500
+# A death in the vault: the same checkpoint.
+eval:window.__unstable.dev('unstable dev take')
+sleep:4000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
+eval:window.__unstable.dev('unstable dev die')
+sleep:3000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+until:JSON.parse(window.__unstable.lastHud).inv === window.__preBook
+eval:window.__unstable.dev('unstable dev take')
+sleep:4000
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
 eval:window.__unstable.dev('unstable dev kill 0')
 sleep:800
@@ -375,28 +389,29 @@ until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat t
 shot:build/ci-shots/77-fight-4-down.png
 eval:window.__unstable.dev('unstable dev kill 4')
 sleep:1500
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
-until:JSON.parse(window.__unstable.lastHud).inv === window.__preBook
-shot:build/ci-shots/78-exits-open.png
-# A death on the escape: past the east gate, the book kept.
-eval:window.__unstable.dev('unstable dev die')
-sleep:2500
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Find the oak with the red cloth'
-until:JSON.parse(window.__unstable.lastHud).quest === 'book'
-shot:build/ci-shots/79-tree-checkpoint.png
-eval:window.__unstable.dev('unstable dev tree')
-sleep:2500
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Hide the book'
-shot:build/ci-shots/80-oak.png
-rclick:0.5,0.5
-sleep:1500
-until:JSON.parse(window.__unstable.lastHud).passed === true
-until:JSON.parse(window.__unstable.lastHud).inv === window.__preBook
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Leave the book in the marked barrel'
+until:JSON.parse(window.__unstable.lastHud).music.mode === 'escape'
+shot:build/ci-shots/78-vault-open.png
+# The reward math: two pearls left, eight after the reward.
+eval:window.__unstable.dev('unstable dev pearls 2')
+eval:window.__unstable.dev('unstable dev stash')
+sleep:3000
+shot:build/ci-shots/80-barrel.png
+eval:window.__unstable.dev('unstable dev deliver')
+sleep:2000
+until:JSON.parse(window.__unstable.lastHud).passed && JSON.parse(window.__unstable.lastHud).passed.pearls === 6 && JSON.parse(window.__unstable.lastHud).passed.apples === 16 && JSON.parse(window.__unstable.lastHud).passed.charges === 32
+until:/ender_pearlx8/.test(JSON.parse(window.__unstable.lastHud).inv)
+until:!/written_book/.test(JSON.parse(window.__unstable.lastHud).inv)
+eval:JSON.parse(window.__unstable.lastHud).inv
 shot:build/ci-shots/81-passed.png
-sleep:9000
+sleep:9500
+until:JSON.parse(window.__unstable.lastHud).passed.next === true && !document.getElementById('u-next').hidden
+shot:build/ci-shots/82-mission-02-card.png
+eval:document.querySelector('[data-next=menu]').click()
+sleep:3000
 until:!document.getElementById('unstable').hidden
 sleep:1500
-shot:build/ci-shots/82-menu-after.png
+shot:build/ci-shots/83-menu-after.png
 # Hard, for the next boot (ci-restart-steps.txt reads it back).
 eval:document.querySelector('[data-act=difficulty]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:300

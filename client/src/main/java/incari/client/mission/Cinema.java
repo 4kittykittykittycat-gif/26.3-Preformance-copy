@@ -7,27 +7,31 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The briefing's camera (Story.md): about 18 seconds. The map table with maz_35; a match cut to the
- * real vault entrance; the red cloth on the oak and the barrel under its root; back to the map; then
- * the camera settles behind the player and blends into their own view. Client, render thread.
+ * The briefing's live in-engine camera (Prison-Intro.html's storyboard), about 19 seconds: the
+ * south bridge where maz_35 lost the trail; the Law gate and its two guards; the vault chest; the
+ * red awning at the back left; back to maz_35, then the camera settles behind the player and blends
+ * into their own view. Client, render thread.
  */
 public final class Cinema {
 
     /** Seconds. */
-    static final double LENGTH = 18.0;
+    static final double LENGTH = 19.0;
 
     /** A shot: from one position to another, looking from one point to another, over its time. */
     private record Shot(double start, double end, Vec3 from, Vec3 to, Vec3 lookFrom, Vec3 lookTo) {}
 
-    private static final Vec3 TABLE = new Vec3(-1.5, 66.2, 140.6);
+    private static final Vec3 MAZ = new Vec3(-1.5, 66.6, 168.5);
     private static final Shot[] SHOTS = {
-        new Shot(0.0, 5.2, new Vec3(-5.6, 67.9, 135.4), new Vec3(-4.6, 67.6, 136.6), TABLE, TABLE.add(0.3, 0, 0)),
-        new Shot(5.2, 9.6, new Vec3(0.5, 69.4, 62.0), new Vec3(0.5, 68.6, 52.0), new Vec3(0.5, 68.5, 23.5), new Vec3(0.5, 70.0, 23.5)),
-        new Shot(9.6, 14.0, new Vec3(112.5, 67.8, 4.5), new Vec3(114.5, 67.2, 7.0), new Vec3(116.5, 68.6, 15.0), new Vec3(116.5, 65.8, 14.0)),
-        new Shot(14.0, 16.4, new Vec3(-4.6, 67.6, 136.6), new Vec3(-3.8, 67.4, 137.6), TABLE, TABLE),
+        new Shot(0.0, 4.4, new Vec3(7.5, 69.5, 161.0), new Vec3(4.5, 68.8, 156.0), new Vec3(0.5, 66.5, 136.0), new Vec3(0.5, 68.0, 118.0)),
+        new Shot(4.4, 8.8, new Vec3(0.5, 69.5, 106.0), new Vec3(0.5, 68.6, 96.0), new Vec3(0.5, 68.5, 76.0), new Vec3(0.5, 68.0, 72.0)),
+        new Shot(8.8, 13.2, new Vec3(3.5, 68.4, -1.0), new Vec3(1.5, 67.6, -4.5), new Vec3(0.5, 66.6, -8.5), new Vec3(0.5, 66.4, -8.5)),
+        new Shot(13.2, 16.8, new Vec3(-41.5, 70.0, -17.0), new Vec3(-45.5, 69.0, -22.0), new Vec3(-54.0, 68.0, -30.5), new Vec3(-52.0, 67.5, -33.5)),
+        new Shot(16.8, 17.6, new Vec3(4.5, 67.8, 164.0), new Vec3(4.0, 67.7, 164.6), MAZ, MAZ),
     };
-    /** The last stretch eases from the table shot to the player's eyes. */
-    private static final double SETTLE = 16.4;
+    /** How many shots the server anchors (the settle isn't one). */
+    static final int SHOT_COUNT = 5;
+    /** The last stretch eases from maz_35 to the player's eyes. */
+    private static final double SETTLE = 17.6;
 
     private static long started;
     private static boolean active;

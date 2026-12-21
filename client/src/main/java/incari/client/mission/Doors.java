@@ -27,7 +27,7 @@ final class Doors {
 
     /** Whether a world position is part of any mission door (bandits never mine these). */
     static boolean inAny(net.minecraft.core.BlockPos pos) {
-        for (Door door : new Door[] {SOUTH_GATE, VAULT_DOOR, EAST_DOOR, EAST_GAP}) {
+        for (Door door : new Door[] {VAULT_ARCH, VAULT_WEST, VAULT_EAST}) {
             if (pos.getX() >= door.x0() && pos.getX() <= door.x1() && pos.getZ() >= door.z0() && pos.getZ() <= door.z1()
                     && pos.getY() >= door.y0() + 64 && pos.getY() <= door.y1() + 64) {
                 return true;
@@ -36,11 +36,10 @@ final class Doors {
         return false;
     }
 
-    static final Door SOUTH_GATE = new Door(-4, 1, 42, 4, 6, 43, Blocks.IRON_BARS.defaultBlockState());
-    static final Door VAULT_DOOR = new Door(-3, 1, 20, 3, 6, 22, Blocks.IRON_BLOCK.defaultBlockState());
-    static final Door EAST_DOOR = new Door(19, 1, -2, 22, 5, 2, Blocks.IRON_BLOCK.defaultBlockState());
-    /** The outer wall's east gap, barred until the fight is won so the courtyard can't be entered from outside. */
-    static final Door EAST_GAP = new Door(42, 1, -3, 43, 5, 3, Blocks.IRON_BARS.defaultBlockState());
+    /** The vault's three ways out (Prison-Record.schem): the south arch and the two side passages. */
+    static final Door VAULT_ARCH = new Door(-4, 1, 11, 4, 9, 11, Blocks.IRON_BARS.defaultBlockState());
+    static final Door VAULT_WEST = new Door(-24, 1, -8, -24, 6, -3, Blocks.IRON_BARS.defaultBlockState());
+    static final Door VAULT_EAST = new Door(24, 1, -8, 24, 6, -3, Blocks.IRON_BARS.defaultBlockState());
 
     private record Motion(Door door, boolean close, int[] layer) {}
 
@@ -97,7 +96,9 @@ final class Doors {
         BlockState state = shut ? door.shut : Blocks.AIR.defaultBlockState();
         for (int x = door.x0; x <= door.x1; x++) {
             for (int z = door.z0; z <= door.z1; z++) {
-                level.setBlock(new BlockPos(x, y + 64, z), state, 3);
+                BlockPos pos = new BlockPos(x, y + 64, z);
+                // Bars join their neighbours and the walls, as if placed by hand.
+                level.setBlock(pos, shut ? net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, level, pos) : state, 3);
             }
         }
     }
