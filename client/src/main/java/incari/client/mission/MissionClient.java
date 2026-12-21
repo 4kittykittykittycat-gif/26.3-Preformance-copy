@@ -251,11 +251,11 @@ public final class MissionClient {
                 hud.addProperty("caption", "Show him what we found. If anyone can get us through the prison checkpoint, it\u2019s him.");
             }
             if (t < 3.0) {
-                hud.addProperty("title", "Mission 02 \u2014 The Trading Post");
+                hud.addProperty("title", "Mission 02 \u00B7 The Trading Post");
             }
         }
         if (stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 6000) {
-            hud.addProperty("title", "Mission passed \u2014 Trading Outpost unlocked");
+            hud.addProperty("title", "Trading Outpost unlocked");
         }
         // Music (Last Crossing): one mix per moment; the page keeps all four stems on one clock.
         int attemptNow = score(level, objective, "attempt");
@@ -366,6 +366,14 @@ public final class MissionClient {
         inv.append("sel=").append(inventory.getSelectedSlot());
         hud.addProperty("inv", inv.toString());
         hud.addProperty("diff", score(level, objective, "#difficulty"));
+        if (minecraft.gui.screen() instanceof CampaignInventoryScreen) {
+            // The Inventory over the game: nothing of the page's on top of it but the music.
+            JsonObject quiet = new JsonObject();
+            quiet.add("music", music);
+            quiet.add("inv", hud.get("inv"));
+            quiet.add("py", hud.get("py"));
+            hud = quiet;
+        }
         bridge.hud(hud.toString());
     }
 

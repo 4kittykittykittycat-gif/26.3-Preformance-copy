@@ -1376,7 +1376,7 @@ public final class Mission {
         this.save();
     }
 
-    /** To the road before the gate, briefing skipped. */
+    /** To the road before the gate, briefing skipped, seen by the sentry. */
     private void jumpToGate() {
         if (this.stage == Stage.BRIEF) {
             this.event("skip", -1);
@@ -1384,6 +1384,10 @@ public final class Mission {
         ServerPlayer player = this.player();
         if (player != null) {
             this.teleport(player, new Vec3(0.5, 65, 100.5), 180.0F, 0.0F);
+        }
+        if (this.stage == Stage.APPROACH) {
+            // In the sentry's sight, wherever the patroller is on its lane.
+            this.event("alarm", -1);
         }
     }
 

@@ -56,6 +56,8 @@ public final class CampaignInventoryScreen extends Screen {
     private boolean preview;
     private final List<String[]> documents = new ArrayList<>();
     private boolean showDocuments;
+    private int docScroll;
+    private int docHeight;
     /** The stack in hand, where it came from, and everything as it was before it was taken. */
     private JsonObject carried = CampaignInventory.EMPTY;
     private JsonObject[] beforeSlots = new JsonObject[0];
@@ -746,12 +748,25 @@ public final class CampaignInventoryScreen extends Screen {
         return lines;
     }
 
+    @Override
+    public boolean mouseScrolled(final double mx, final double my, final double scrollX, final double scrollY) {
+        if (this.showDocuments) {
+            int room = H - 52 - 44;
+            this.docScroll = Math.max(0, Math.min(Math.max(0, this.docHeight - room), this.docScroll - (int) (scrollY * 12)));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, scrollX, scrollY);
+    }
+
     private void drawDocuments(GuiGraphicsExtractor graphics, int x, int y) {
         if (this.documents.isEmpty()) {
             graphics.text(this.font, "No documents found yet.", x + 12, y + 48, 0xFFD3DBE4);
             return;
         }
-        int row = y + 44;
+        // Scrolls within the panel (the wheel), above the save line.
+        graphics.enableScissor(x + 6, y + 42, x + W - 6, y + H - 52);
+        int top = y + 44 - this.docScroll;
+        int row = top;
         for (String[] doc : this.documents) {
             graphics.text(this.font, doc[0], x + 12, row, 0xFFFFD479);
             row += 11;
@@ -760,6 +775,11 @@ public final class CampaignInventoryScreen extends Screen {
                 row += 10;
             }
             row += 6;
+        }
+        graphics.disableScissor();
+        this.docHeight = row - top;
+        if (this.docHeight > H - 96) {
+            graphics.text(this.font, "Scroll for more", x + W - 10 - this.font.width("Scroll for more"), y + H - 62, 0xFF8B93A1);
         }
     }
 
