@@ -88,7 +88,8 @@ public final class Mission {
     private int attempt;
     private final Doors doors = new Doors();
     private final Bandits bandits = new Bandits();
-    private int lastPlayerId = -1;
+    /** The player entity last seen: a respawn makes a new one (with the same ID, so the ID can't tell). */
+    private @Nullable ServerPlayer lastPlayer;
     private boolean diedInFight;
     private Vec3 briefAnchor = START;
     /** Died outside the fight: the next player entity goes back to the stage's checkpoint. */
@@ -309,8 +310,19 @@ public final class Mission {
             return;
         }
         // A new player entity: joined, or respawned after a death.
-        if (player.getId() != this.lastPlayerId) {
-            this.lastPlayerId = player.getId();
+        @SuppressWarnings("ReferenceEquality") // a new entity object is exactly what a respawn is
+        boolean fresh = player != this.lastPlayer;
+        if (fresh || ((this.diedInFight || this.diedElsewhere) && !player.isDeadOrDying())) {
+            ServerPlayer before = this.lastPlayer;
+            if (fresh && before != null && before.isDeadOrDying()) {
+                // Died and respawned between two of these ticks.
+                if (this.stage == Stage.FIGHT) {
+                    this.diedInFight = true;
+                } else {
+                    this.diedElsewhere = true;
+                }
+            }
+            this.lastPlayer = player;
             this.joined(level, player);
         }
         if (player.isDeadOrDying()) {
@@ -367,6 +379,7 @@ public final class Mission {
         rules.set(GameRules.SHOW_DEATH_MESSAGES, false, this.server);
         rules.set(GameRules.MOB_GRIEFING, false, this.server);
         rules.set(GameRules.KEEP_INVENTORY, true, this.server);
+        rules.set(GameRules.SHOW_ADVANCEMENT_MESSAGES, false, this.server);
         this.command("time set 23200");
         this.command("weather clear");
         this.command("worldborder center 0 0");

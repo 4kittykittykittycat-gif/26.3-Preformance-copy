@@ -76,6 +76,11 @@ public final class MissionClient {
         }
         shown = true;
         framesInWorld++;
+        // The mission's own HUD only: no tutorial hints, recipe or advancement toasts over it.
+        if (minecraft.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE) {
+            minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+        }
+        minecraft.gui.toastManager().clear();
         String dev = bridge.takeDev();
         if (!dev.isEmpty()) {
             // "unstable dev lock" goes out as "unstable dev <key> lock", the key from the server.
