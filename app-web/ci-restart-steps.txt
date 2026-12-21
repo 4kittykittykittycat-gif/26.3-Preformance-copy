@@ -27,7 +27,7 @@ eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('cli
 sleep:900
 eval:document.querySelector('[data-act=done]')?.dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:900
-until:document.querySelector('[data-act=start]')
+until:!!document.querySelector('[data-act=start]')
 # In play: the campaign reopens where it was (Mission 02 done), the stash still cleared.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:20000
