@@ -72,7 +72,39 @@ public final class CampaignInventoryScreen extends Screen {
         this.writable = writable;
         this.file = Minecraft.getInstance().getLevelSource().getBaseDir().resolve(folder).resolve("unstable-mission.json");
         Arrays.fill(this.slots, CampaignInventory.EMPTY);
-        this.load();
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
+        if (player != null && level != null) {
+            // In play the world's server holds the campaign: this shows the inventory it keeps, read only.
+            this.live(player, level);
+        } else {
+            this.load();
+        }
+    }
+
+    private void live(net.minecraft.client.player.LocalPlayer player, net.minecraft.client.multiplayer.ClientLevel level) {
+        this.preview = false;
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        net.minecraft.world.item.Item.TooltipContext context = net.minecraft.world.item.Item.TooltipContext.of(level);
+        for (int i = 0; i < Math.min(CampaignInventory.SLOTS, inventory.getContainerSize()); i++) {
+            net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty()) {
+                this.slots[i] = CampaignInventory.live(stack, context);
+            }
+        }
+        this.selected = inventory.getSelectedSlot();
+        net.minecraft.world.scores.Objective objective = level.getScoreboard().getObjective(Mission.OBJECTIVE);
+        if (objective != null) {
+            net.minecraft.world.scores.ReadOnlyScoreInfo bits = level.getScoreboard().getPlayerScoreInfo(
+                    net.minecraft.world.scores.ScoreHolder.forNameOnly("docs"), objective);
+            int found = bits == null ? 0 : bits.value();
+            for (int i = 0; i < Mission.DOCS.length; i++) {
+                if ((found & (1 << i)) != 0) {
+                    this.documents.add(MissionClient.DOC_TEXT[i]);
+                }
+            }
+        }
+        this.setStatus("In play: changes are saved as you go. Edit it here from the main menu.", 0xFFD3DBE4);
     }
 
     // The file.

@@ -78,6 +78,22 @@ public final class CampaignInventory {
     private static JsonObject entry(MinecraftServer server, RegistryOps<JsonElement> ops, ItemStack stack) {
         JsonObject entry = new JsonObject();
         entry.add("raw", ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack).result().orElse(new JsonObject()));
+        entry.add("view", view(stack, Item.TooltipContext.of(server.registryAccess())));
+        return entry;
+    }
+
+    /** A live item's entry, for a view only (the client in play: the server keeps the file then). */
+    public static JsonObject live(ItemStack stack, Item.TooltipContext context) {
+        JsonObject entry = new JsonObject();
+        JsonObject raw = new JsonObject();
+        raw.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        raw.addProperty("count", stack.getCount());
+        entry.add("raw", raw);
+        entry.add("view", view(stack, context));
+        return entry;
+    }
+
+    private static JsonObject view(ItemStack stack, Item.TooltipContext context) {
         JsonObject view = new JsonObject();
         view.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
         view.addProperty("count", stack.getCount());
@@ -95,8 +111,7 @@ public final class CampaignInventory {
             view.addProperty("wear", equippable.slot().getName());
         }
         JsonArray lines = new JsonArray();
-        List<Component> tooltip = stack.getTooltipLines(
-                Item.TooltipContext.of(server.registryAccess()), null, TooltipFlag.NORMAL);
+        List<Component> tooltip = stack.getTooltipLines(context, null, TooltipFlag.NORMAL);
         for (int i = 1; i < tooltip.size(); i++) {
             String line = tooltip.get(i).getString();
             if (!line.isBlank()) {
@@ -104,8 +119,7 @@ public final class CampaignInventory {
             }
         }
         view.add("lines", lines);
-        entry.add("view", view);
-        return entry;
+        return view;
     }
 
     /** Puts the file's inventory on the player exactly (every slot; the tray returned). */
