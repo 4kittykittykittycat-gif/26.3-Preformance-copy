@@ -614,14 +614,26 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   picture("unstable/world.webp")
     .then((url) => {
       worldUrl = url;
-      if (visible) world.src = url;
-      return shareBackdrop(url);
+      if (visible) {
+        world.src = url;
+        // The menu came up before its picture did: the game hasn't had it yet.
+        shareSoon();
+      }
     })
     .catch(() => {});
   picture("unstable/logo.webp")
     .then((url) => $<SVGImageElement>("#u-wordmark")?.setAttribute("href", url))
     .catch(() => {});
 
+  /** Once, when the menu has been up for a moment: never while the game is still starting. */
+  let shared = false;
+  function shareSoon(): void {
+    if (shared || !worldUrl) return;
+    shared = true;
+    page.setTimeout(() => {
+      shareBackdrop(worldUrl).catch((e: unknown) => console.warn("[Unstable] The backdrop couldn't be shared:", e));
+    }, 700);
+  }
   /** The home picture for the game: 1280x720, as a PNG (the only kind it reads). */
   async function shareBackdrop(url: string): Promise<void> {
     const img = new Image();
@@ -2180,6 +2192,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (show) {
       bridge.wantsModel = screenName !== "home";
       if (worldUrl) world.src = worldUrl;
+      shareSoon();
       geo = "";
       refresh(false);
       if (!shownOnce) {

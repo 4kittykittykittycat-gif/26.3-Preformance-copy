@@ -94,7 +94,12 @@ public final class BrowserCheck {
         try (Chromium chromium =
                 Chromium.open(chrome, url, gpu, steps.isEmpty() ? -1 : 0, steps.isEmpty() ? null : "1280,720")) {
             PageConsole console = chromium.console();
-            if (!console.await(expect, count, deadline)) {
+            // A game that starts at all does within seconds: five minutes, not the whole run's time.
+            long startDeadline = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(300));
+            if (!console.await(expect, count, steps.isEmpty() ? deadline : startDeadline)) {
+                if (!steps.isEmpty()) {
+                    explainNoStart(console, deadline);
+                }
                 return 1;
             }
             System.out.println("==> Passed: saw " + count + " messages matching " + expect.pattern());
@@ -117,6 +122,19 @@ public final class BrowserCheck {
             if (server != null) {
                 server.stop(0);
             }
+        }
+    }
+
+    /** The game never started: says whether the page still answers (it waits for something) or is stuck running. */
+    private static void explainNoStart(PageConsole console, long deadline) throws InterruptedException {
+        System.out.println("==> The game never started");
+        try (DevTools devTools = DevTools.connect(console.devToolsUrl(deadline))) {
+            System.out.println("==> The page answers: "
+                    + devTools.evaluate("JSON.stringify({ready: document.readyState, hidden: document.hidden,"
+                            + " memory: performance.memory && performance.memory.usedJSHeapSize,"
+                            + " text: (document.body.innerText || '').slice(0, 300)})"));
+        } catch (IOException e) {
+            System.out.println("==> The page doesn't answer: " + e);
         }
     }
 

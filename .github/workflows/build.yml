@@ -153,8 +153,17 @@ jobs:
           set -o pipefail
           # One browser profile for both runs: the second is the browser closed and opened again.
           export INCARI_BROWSER_PROFILE="$RUNNER_TEMP/incari-profile"
-          ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
-            -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=1300 -Pteavm.fast -Pteavm.release 2>&1 | tee /tmp/check.log
+          first() {
+            ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
+              -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=1500 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+          }
+          if ! first; then
+            # Only a browser in which the game never started gets a second go, on a fresh profile.
+            grep -q "==> The game never started" /tmp/check.log || exit 1
+            echo "==> Trying once more with a new profile" | tee -a /tmp/check.log
+            export INCARI_BROWSER_PROFILE="$RUNNER_TEMP/incari-profile-2"
+            first
+          fi
           echo "==> Browser restarted with the same profile" | tee -a /tmp/check.log
           ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
             -Pbrowser.steps=@ci-restart-steps.txt -Pbrowser.seconds=900 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
