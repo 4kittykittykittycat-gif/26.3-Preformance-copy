@@ -1759,9 +1759,10 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   // 2 right, 3 back, 4 forward; the game's 0, 2, 1, 3, 4). Caught before anything else sees it, and
   // the back and forward buttons kept from navigating.
   page.addEventListener(
-    "mousedown",
+    "pointerdown",
     (e) => {
-      if (!visible || !capture) return;
+      // pointerdown, not mousedown: a cancelled pointerdown (the menu's own) stops mousedown firing.
+      if (!visible || !capture || e.pointerType !== "mouse") return;
       e.preventDefault();
       e.stopPropagation();
       send({ t: "mouse", button: [0, 2, 1][e.button] ?? e.button });
@@ -1769,7 +1770,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     },
     true,
   );
-  for (const kind of ["mouseup", "auxclick", "contextmenu"] as const)
+  for (const kind of ["pointerup", "mouseup", "auxclick", "contextmenu"] as const)
     page.addEventListener(
       kind,
       (e) => {
