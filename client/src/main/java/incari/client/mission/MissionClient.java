@@ -62,6 +62,8 @@ public final class MissionClient {
     private static long titleUntil;
     private static long passedAt;
     private static int framesInWorld;
+    /** When this world's first frame was drawn: the briefing waits for terrain at most 15 s. */
+    private static long worldAt;
     private static long fightStarted;
     private static int lastStage = -1;
     private static long difficultySent;
@@ -108,7 +110,9 @@ public final class MissionClient {
             return;
         }
         shown = true;
-        framesInWorld++;
+        if (framesInWorld++ == 0) {
+            worldAt = Util.getMillis();
+        }
         // The mission's own HUD only: no tutorial hints, recipe or advancement toasts over it.
         if (minecraft.options.tutorialStep != net.minecraft.client.tutorial.TutorialSteps.NONE) {
             minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
@@ -180,7 +184,7 @@ public final class MissionClient {
         if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone) {
             // The section the first shot looks at is meshed (the whole queue is never empty in a browser).
             boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(0)), 0L);
-            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 240)) {
+            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 240 || Util.getMillis() - worldAt > 15000)) {
                 startBriefing(minecraft, player);
             }
             if (briefingStarted) {

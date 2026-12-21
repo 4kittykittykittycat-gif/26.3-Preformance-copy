@@ -275,7 +275,7 @@ eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('cl
 wait:.*\[Unstable\] Menu hidden.*
 shot:build/ci-shots/60-loading.png
 wait:.*\[Unstable\] In a world.*
-sleep:8000
+sleep:12000
 until:JSON.parse(window.__unstable.lastHud).cine === true
 sleep:2000
 shot:build/ci-shots/61-briefing-bridge.png

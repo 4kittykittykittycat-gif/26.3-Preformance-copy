@@ -64,6 +64,7 @@ public final class CampaignInventoryScreen extends Screen {
     private String status = "";
     private int statusColor = 0xFFB8C4D0;
     private @Nullable Button retry;
+    private net.minecraft.client.gui.components.@Nullable PlayerSkinWidget avatar;
 
     public CampaignInventoryScreen(Screen parent, String folder, boolean writable) {
         super(Component.literal("Inventory"));
@@ -308,7 +309,7 @@ public final class CampaignInventoryScreen extends Screen {
     protected void init() {
         int x = this.left(), y = this.top();
         // The uploaded skin (drag to turn it); the worn armour shows in the slots beside it.
-        net.minecraft.client.gui.components.PlayerSkinWidget avatar = new net.minecraft.client.gui.components.PlayerSkinWidget(
+        net.minecraft.client.gui.components.PlayerSkinWidget avatar = this.avatar = new net.minecraft.client.gui.components.PlayerSkinWidget(
                 66, 96, Minecraft.getInstance().getEntityModels(), incari.client.unstable.LocalSkin::current);
         avatar.setPosition(x + 11, y + 46);
         this.addRenderableWidget(avatar);
@@ -575,6 +576,10 @@ public final class CampaignInventoryScreen extends Screen {
 
     @Override
     public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+        net.minecraft.client.gui.components.PlayerSkinWidget skin = this.avatar;
+        if (skin != null) {
+            skin.visible = !this.showDocuments;
+        }
         super.extractRenderState(graphics, mouseX, mouseY, a);
         int x = this.left(), y = this.top();
         graphics.text(this.font, this.preview ? "Inventory \u00B7 preview" : "Inventory", x + 8, y + 6, 0xFFFFFFFF);
@@ -583,7 +588,11 @@ public final class CampaignInventoryScreen extends Screen {
         } else {
             this.drawItems(graphics, x, y, mouseX, mouseY);
         }
-        graphics.text(this.font, this.status, x + 118, y + H - 21, this.statusColor);
+        // The save state, on its own line above the buttons.
+        var lines = this.font.split(Component.literal(this.status), W - 20);
+        for (int i = 0; i < Math.min(2, lines.size()); i++) {
+            graphics.text(this.font, lines.get(i), x + 10, y + H - 48 + i * 10, this.statusColor);
+        }
     }
 
     @Override
@@ -593,11 +602,13 @@ public final class CampaignInventoryScreen extends Screen {
         graphics.fill(x - 2, y - 2, x + W + 2, y + H + 2, 0xFF05060B);
         graphics.fill(x, y, x + W, y + H, 0xF0141A26);
         graphics.outline(x + 2, y + 2, W - 4, H - 4, 0xFFFFD479);
+        if (!this.showDocuments) {
+            graphics.fill(x + 8, y + 44, x + 80, y + 144, 0xFF0B0F18); // under the skin
+        }
     }
 
     private void drawItems(GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        graphics.fill(x + 8, y + 44, x + 80, y + 144, 0xFF0B0F18);
-        graphics.text(this.font, "Supplies", x + 112, y + 34, 0xFFD3DBE4);
+        graphics.text(this.font, "Supplies", x + 112, y + 37, 0xFFD3DBE4);
         for (int slot = -9; slot <= 40; slot++) {
             int[] p = this.at(slot);
             if (p.length != 2) {
