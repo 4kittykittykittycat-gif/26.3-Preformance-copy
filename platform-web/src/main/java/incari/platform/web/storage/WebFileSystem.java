@@ -237,6 +237,7 @@ public final class WebFileSystem {
         if (!problems.isEmpty()) {
             warn("[Incari] Storage: " + problems);
         }
+        BrowserStore.setStatus(store, backend, BrowserStore.locked(reply) && !backend.equals("memory") && !BrowserStore.readOnly(reply));
         if (!BrowserStore.locked(reply)) {
             warn("[Incari] Storage: the game is open in another tab, which keeps its files; nothing this tab "
                     + "changes will be saved.");

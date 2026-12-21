@@ -7,6 +7,7 @@ eval:window.__optText = ''; setInterval(() => window.incariStorage.read('/incari
 sleep:1000
 eval:(window.__optText || '').match(/^(key_key\.jump|key_key\.hotbar\.1|key_key\.pickItem|fov|soundCategory_master):.*$/gm)
 until:/^key_key\.jump:key\.keyboard\.j$/m.test(window.__optText || '') && /^key_key\.pickItem:key\.mouse\.4$/m.test(window.__optText || '') && /^key_key\.hotbar\.1:key\.keyboard\.z$/m.test(window.__optText || '')
+until:window.__unstable.difficulty === 2 && [...document.querySelectorAll('[data-act]')].some(e => e.getAttribute('aria-label') === 'Difficulty Hard. Change difficulty')
 shot:build/ci-shots/90-restart-menu.png
 eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:600
@@ -24,14 +25,23 @@ eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('cli
 sleep:600
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:900
-# In play: J jumps.
+# In play: the passed mission starts fresh, on Hard; J jumps.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:20000
-until:JSON.parse(window.__unstable.lastHud || '{}').py > 0
-key:Space
-sleep:3000
+until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
+down:Space
+sleep:1000
+up:Space
+sleep:2000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law Vault'
+until:JSON.parse(window.__unstable.lastHud).diff === 2
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
 key:KeyJ
 sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3
 shot:build/ci-shots/92-restart-jump.png
+# The difficulty benchmark: delivered damage over equal time against the still, armoured player,
+# five runs per difficulty for each group (section 2); the log has every run and the medians.
+eval:window.__unstable.dev('unstable dev bench')
+wait:.*\[Unstable\] Bench done.*
+shot:build/ci-shots/93-after-bench.png

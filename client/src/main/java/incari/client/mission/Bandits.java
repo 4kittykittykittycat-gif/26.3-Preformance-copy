@@ -57,33 +57,95 @@ final class Bandits {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     static final String TAG = "unstable_bandit";
+
+    /**
+     * Which group: the five bandits in the vault, or the two Law soldiers at the front arch. Same
+     * fighting, own IDs, own posts.
+     */
+    record Kind(String tag, String label, int[][] posts, @Nullable Vec3 exit) {
+        int count() {
+            return this.posts.length;
+        }
+    }
+
     /** Spawn anchors, local x/z (mission.mjs), out of sight behind the shelves and the door. */
-    static final int[][] ANCHORS = {{-6, 14}, {6, 14}, {-14, -10}, {14, -10}, {0, 17}};
-    /** The exit the guard holds. */
-    private static final Vec3 EXIT = new Vec3(0.5, 65, 17.5);
+    static final Kind BANDITS = new Kind("unstable_bandit", "Bandits",
+            new int[][] {{-6, 14}, {6, 14}, {-14, -10}, {14, -10}, {0, 17}}, new Vec3(0.5, 65, 17.5));
+    /** Either side of the open front arch: 0 patrols the paved lane, 1 watches the gate. */
+    static final Kind GUARDS = new Kind("unstable_guard", "Guards", new int[][] {{-6, 47}, {6, 46}}, null);
+
+    /**
+     * Attack pressure by difficulty (Playtest-Update section 2), each derived from HARD, which is
+     * the original, pre-nerf behaviour kept exactly: two engaged at a time, at most two swings in
+     * any second, a swing as soon as the sword is charged. MEDIUM and EASY change only the shared
+     * chances to attack and the recovery after each (and EASY's wind-up, a readable pause before a
+     * swing); armour, damage per hit, health, gear and the number of enemies never change.
+     *
+     * @param engaged how many fight at once
+     * @param swings swings allowed in any {@code window} ticks, across the group
+     * @param recovery ticks after a swing before that one may swing again, past its full charge
+     * @param windup ticks it stands still, facing the player, before a swing
+     * @param crit chance to go for a jump crit
+     * @param strafe how often it changes strafing direction (1 = the original)
+     */
+    record Profile(String name, int engaged, int swings, int window, int recovery, int windup, float crit, float strafe) {}
+
+    static final Profile HARD = new Profile("Hard", 2, 2, 20, 0, 0, 0.45F, 1.0F);
+    static final Profile MEDIUM = new Profile("Medium", 2, 1, 22, 6, 3, 0.35F, 1.3F);
+    static final Profile EASY = new Profile("Easy", 1, 1, 34, 12, 8, 0.25F, 0.8F);
+
+    static Profile profile(int difficulty) {
+        return difficulty <= 0 ? EASY : difficulty == 1 ? MEDIUM : HARD;
+    }
+    /** Spawn anchors, local x/z (mission.mjs), out of sight behind the shelves and the door. */
 
     private static final double WALK_SPEED = 0.1;
     private static final double REACH = 3.0;
     /** A diamond sword's attack speed, 1.6 a second: a full charge in 12.5 ticks. */
     private static final float CHARGE_TICKS = 12.5F;
     private static final float SWORD_DAMAGE = 7.0F;
-    private static final int ENGAGED = 2;
     private static final float TURN = 40.0F;
 
-    private final Brain[] brains = new Brain[5];
-    private final int[] swingTimes = new int[2];
+    private final Kind kind;
+    private final Brain[] brains;
+    private int[] swingTimes = new int[2];
+    private Profile profile = HARD;
+    /** Benchmark: every hit's damage that reached the player (health and absorption lost). */
+    float dealt;
+    /** Benchmark: the player is healed after each hit, so a run never ends in a death. */
+    boolean bench;
     private int tick;
-    private final int[] engaged = {-1, -1};
+    private int[] engaged = {-1, -1};
+
+    Bandits(Kind kind) {
+        this.kind = kind;
+        this.brains = new Brain[kind.count()];
+    }
+
+    Kind kind() {
+        return this.kind;
+    }
+
+    /** The difficulty for this group; a change applies at once, to whoever is still standing. */
+    void setProfile(Profile next) {
+        if (next != this.profile) {
+            this.profile = next;
+            this.swingTimes = new int[next.swings()];
+            java.util.Arrays.fill(this.swingTimes, -1000);
+            this.engaged = new int[next.engaged()];
+            java.util.Arrays.fill(this.engaged, -1);
+        }
+    }
     private int rotateAt;
 
     /** Spawns the bandits whose IDs aren't in {@code down} and aren't already in the world. */
     void spawn(ServerLevel level, Set<Integer> down) {
-        for (int id = 0; id < 5; id++) {
-            if (down.contains(id) || find(level, id) != null) {
+        for (int id = 0; id < this.kind.count(); id++) {
+            if (down.contains(id) || this.find(level, id) != null) {
                 continue;
             }
-            int[] at = ANCHORS[id];
-            Mannequin bandit = Mission.summonMannequin(level, at[0] + 0.5, 65, at[1] + 0.5, "Law Bandit", TAG, TAG + "_" + id);
+            int[] at = this.kind.posts()[id];
+            Mannequin bandit = Mission.summonMannequin(level, at[0] + 0.5, 65, at[1] + 0.5, "Law Bandit", this.kind.tag(), this.kind.tag() + "_" + id);
             if (bandit == null) {
                 continue;
             }
@@ -98,8 +160,7 @@ final class Bandits {
             brain.sinceSwing = -id * 3;
             this.brains[id] = brain;
         }
-        this.engaged[0] = -1;
-        this.engaged[1] = -1;
+        java.util.Arrays.fill(this.engaged, -1);
     }
 
     private static void set(Mannequin bandit, Holder<Attribute> attribute, double value) {
@@ -109,8 +170,8 @@ final class Bandits {
         }
     }
 
-    static @Nullable Mannequin find(ServerLevel level, int id) {
-        String tag = TAG + "_" + id;
+    @Nullable Mannequin find(ServerLevel level, int id) {
+        String tag = this.kind.tag() + "_" + id;
         for (Entity entity : level.getAllEntities()) {
             if (entity instanceof Mannequin mannequin && entity.isAlive() && entity.entityTags().contains(tag)) {
                 return mannequin;
@@ -119,11 +180,13 @@ final class Bandits {
         return null;
     }
 
-    /** Removes every bandit (a retry, or leaving). */
-    static void clear(ServerLevel level) {
+    /** Removes this group (a retry, or leaving); their brains go with them. */
+    void clear(ServerLevel level) {
+        java.util.Arrays.fill(this.brains, null);
+        java.util.Arrays.fill(this.engaged, -1);
         List<Entity> remove = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
-            if (entity.entityTags().contains(TAG)) {
+            if (entity.entityTags().contains(this.kind.tag())) {
                 remove.add(entity);
             }
         }
@@ -135,11 +198,12 @@ final class Bandits {
     /** Moves and fights; returns the IDs of bandits that fell this tick. */
     List<Integer> tick(ServerLevel level, ServerPlayer player, Set<Integer> down) {
         this.tick++;
-        Mannequin[] alive = new Mannequin[5];
+        int n = this.kind.count();
+        Mannequin[] alive = new Mannequin[n];
         for (Entity entity : level.getAllEntities()) {
             if (entity instanceof Mannequin mannequin && mannequin.isAlive()) {
-                for (int id = 0; id < 5; id++) {
-                    if (entity.entityTags().contains(TAG + "_" + id)) {
+                for (int id = 0; id < n; id++) {
+                    if (entity.entityTags().contains(this.kind.tag() + "_" + id)) {
                         alive[id] = mannequin;
                     }
                 }
@@ -147,7 +211,7 @@ final class Bandits {
         }
         List<Integer> fallen = new ArrayList<>();
         int count = 0;
-        for (int id = 0; id < 5; id++) {
+        for (int id = 0; id < n; id++) {
             if (down.contains(id)) {
                 continue;
             }
@@ -165,15 +229,15 @@ final class Bandits {
             }
         }
         this.chooseEngaged(alive, player);
-        for (int id = 0; id < 5; id++) {
+        for (int id = 0; id < n; id++) {
             if (alive[id] != null) {
                 this.act(level, player, alive[id], this.brains[id], alive, count);
             }
         }
         if (this.tick % 40 == 0) {
             // A line every two seconds for the browser check: where each is, and how it's fighting.
-            StringBuilder line = new StringBuilder("[Unstable] Bandits");
-            for (int id = 0; id < 5; id++) {
+            StringBuilder line = new StringBuilder("[Unstable] " + this.kind.label() + " (" + this.profile.name() + ")");
+            for (int id = 0; id < n; id++) {
                 Brain brain = this.brains[id];
                 if (alive[id] != null && brain != null) {
                     line.append(String.format(" | %d %s (%.1f,%.1f) d%.1f path%d stuck%d swings%d hits%d crits%d blocks%d eats%d gaps%d mines%d hp%.1f",
@@ -191,9 +255,10 @@ final class Bandits {
     /** Two at a time take the fight; the turn passes every few seconds, and at once when one falls. */
     private void chooseEngaged(Mannequin[] alive, ServerPlayer player) {
         boolean rotate = this.tick >= this.rotateAt;
-        for (int slot = 0; slot < ENGAGED; slot++) {
+        int slots = this.engaged.length;
+        for (int slot = 0; slot < slots; slot++) {
             int id = this.engaged[slot];
-            if (id >= 0 && (alive[id] == null || (rotate && slot == (this.tick / 60) % ENGAGED))) {
+            if (id >= 0 && (alive[id] == null || (rotate && slot == (this.tick / 60) % slots))) {
                 if (id >= 0 && this.brains[id] != null) {
                     this.brains[id].waited = 0;
                 }
@@ -203,18 +268,18 @@ final class Bandits {
         if (rotate) {
             this.rotateAt = this.tick + 60 + (this.tick * 7) % 40;
         }
-        for (int slot = 0; slot < ENGAGED; slot++) {
+        for (int slot = 0; slot < slots; slot++) {
             if (this.engaged[slot] >= 0) {
                 continue;
             }
             int best = -1;
             double bestScore = Double.MAX_VALUE;
-            for (int id = 0; id < 5; id++) {
-                if (alive[id] == null || id == this.engaged[0] || id == this.engaged[1]) {
+            for (int id = 0; id < alive.length; id++) {
+                if (alive[id] == null || this.isEngaged(id)) {
                     continue;
                 }
-                // Near and long-waiting first; the guard only once it's needed.
-                double score = alive[id].distanceTo(player) - this.brains[id].waited * 0.05 + (id == 4 ? 6 : 0);
+                // Near and long-waiting first; the exit guard only once it's needed.
+                double score = alive[id].distanceTo(player) - this.brains[id].waited * 0.05 + (this.holdsExit(id) ? 6 : 0);
                 if (score < bestScore) {
                     bestScore = score;
                     best = id;
@@ -225,7 +290,21 @@ final class Bandits {
     }
 
     private boolean isEngaged(int id) {
-        return this.engaged[0] == id || this.engaged[1] == id;
+        for (int slot : this.engaged) {
+            if (slot == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The bandits' fifth holds the way back; the gate's soldiers both fight. */
+    private boolean holdsExit(int id) {
+        return this.kind.exit() != null && id == 4;
+    }
+
+    private boolean flanks(int id) {
+        return this.kind.exit() != null && (id == 2 || id == 3);
     }
 
     private void act(ServerLevel level, ServerPlayer player, Mannequin bandit, Brain brain, Mannequin[] all, int count) {
@@ -250,15 +329,16 @@ final class Bandits {
         this.updateShield(level, player, bandit, brain, distance, engagedNow, charge);
 
         // Where to stand.
+        Vec3 exit = this.kind.exit();
         Vec3 goal;
         double hold;
         if (engagedNow) {
             goal = target;
             hold = player.isBlocking() ? 2.2 : 2.6;
-        } else if (brain.id == 4 && count > 2) {
-            goal = EXIT;
+        } else if (this.holdsExit(brain.id) && count > 2 && exit != null) {
+            goal = exit;
             hold = 0.6;
-        } else if (brain.id == 2 || brain.id == 3) {
+        } else if (this.flanks(brain.id)) {
             // Flankers wait behind the player's shoulder.
             Vec3 look = player.getLookAngle();
             Vec3 back = new Vec3(-look.x, 0, -look.z).normalize();
@@ -275,10 +355,10 @@ final class Bandits {
 
         // In range: strafe around the player, toward the open side of their shield.
         double ring = engagedNow ? hold : 0;
-        if ((engagedNow && flat < 4.2) || (!engagedNow && brain.id != 4 && flat < 6.5)) {
+        if ((engagedNow && flat < 4.2) || (!engagedNow && !this.holdsExit(brain.id) && flat < 6.5)) {
             if (--brain.strafeFor <= 0) {
                 brain.strafe = random.nextBoolean() ? 1 : -1;
-                brain.strafeFor = 12 + random.nextInt(28);
+                brain.strafeFor = (int) ((12 + random.nextInt(28)) / this.profile.strafe());
             }
             double side = brain.strafe;
             if (player.isBlocking()) {
@@ -346,7 +426,7 @@ final class Bandits {
         brain.jumpNext = false;
         if (engagedNow && bandit.onGround() && !player.isBlocking() && !bandit.isUsingItem()
                 && distance < REACH + 0.6 && brain.sinceSwing >= CHARGE_TICKS - 7 && brain.sinceSwing <= CHARGE_TICKS - 4
-                && random.nextFloat() < 0.45F) {
+                && random.nextFloat() < this.profile.crit()) {
             // A crit: up now, the hit on the way down when the charge is full.
             brain.critJump = true;
             jump = true;
@@ -359,7 +439,9 @@ final class Bandits {
         this.unstick(bandit, brain, length, player);
 
         // The swing.
-        if (!engagedNow || distance > REACH || charge < 0.95F || !bandit.hasLineOfSight(player)) {
+        if (!engagedNow || distance > REACH || charge < 0.95F || !bandit.hasLineOfSight(player)
+                || brain.sinceSwing < CHARGE_TICKS + this.profile.recovery()) {
+            brain.windup = 0;
             return;
         }
         if (brain.critJump && !bandit.onGround() && bandit.getDeltaMovement().y > 0 && charge < 1.0F) {
@@ -370,13 +452,22 @@ final class Bandits {
         }
         int recent = 0;
         for (int time : this.swingTimes) {
-            if (this.tick - time < 20) {
+            if (this.tick - time < this.profile.window()) {
                 recent++;
             }
         }
-        if (recent >= 2 || brain.reaction-- > 0) {
+        if (recent >= this.profile.swings() || brain.reaction-- > 0) {
             return;
         }
+        if (brain.windup < this.profile.windup()) {
+            // A readable wind-up: it plants its feet, facing the player, before the swing.
+            brain.windup++;
+            bandit.zza = 0;
+            bandit.xxa = 0;
+            bandit.setSprinting(false);
+            return;
+        }
+        brain.windup = 0;
         brain.reaction = random.nextInt(3);
         if (!brain.raisedOnce) {
             // Story.md: a brief shield raise before the first swing, a moment to react.
@@ -388,7 +479,7 @@ final class Bandits {
             bandit.stopUsingItem();
             brain.shieldFor = 0;
         }
-        this.swingTimes[this.tick % 2] = this.tick;
+        this.swingTimes[this.tick % this.swingTimes.length] = this.tick;
         this.attack(level, player, bandit, brain, charge);
     }
 
@@ -479,7 +570,7 @@ final class Bandits {
             brain.mined = 0;
         }
         if (brain.stuck > 160 && !player.hasLineOfSight(bandit)) {
-            int[] at = ANCHORS[brain.id];
+            int[] at = this.kind.posts()[brain.id];
             bandit.teleportTo(at[0] + 0.5, 65, at[1] + 0.5);
             brain.stuck = 0;
             brain.path = List.of();
@@ -706,7 +797,13 @@ final class Bandits {
         brain.sinceSwing = 0;
         brain.critJump = false;
         brain.swings++;
+        float before = player.getHealth() + player.getAbsorptionAmount();
         boolean hit = player.hurtServer(level, source, damage);
+        this.dealt += Math.max(0.0F, before - (player.getHealth() + player.getAbsorptionAmount()));
+        if (this.bench) {
+            player.setHealth(player.getMaxHealth());
+            player.setAbsorptionAmount(0.0F);
+        }
         BlockPos at = BlockPos.containing(player.position());
         if (!hit) {
             level.playSound(null, at, SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.HOSTILE, 1.0F, 1.0F);
@@ -753,6 +850,7 @@ final class Bandits {
         int reaction;
         int waited;
         int stuck;
+        int windup;
         int swings;
         int hits;
         int crits;

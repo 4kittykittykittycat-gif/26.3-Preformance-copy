@@ -80,12 +80,13 @@ final class MissionKit {
     }
 
     /**
-     * The Law shield: a green field with a white flower charge, the provisional infantry crest
-     * (REFERENCES.md). The same layers make the vault's banners (Mission.dressVault).
+     * The Law shield: a white field with a yellow flower charge, the infantry crest of the
+     * Playtest-Update (REFERENCES.md). The same layer makes the banners (Mission.dressVault) and the
+     * cloth on the map (build.cjs), and it's the same for the gate's soldiers and the vault's bandits.
      */
     static ItemStack shield(LivingEntity holder) {
         ItemStack shield = new ItemStack(Items.SHIELD);
-        shield.set(DataComponents.BASE_COLOR, DyeColor.GREEN);
+        shield.set(DataComponents.BASE_COLOR, DyeColor.WHITE);
         shield.set(DataComponents.BANNER_PATTERNS, crest(holder));
         return shield;
     }
@@ -93,9 +94,7 @@ final class MissionKit {
     static BannerPatternLayers crest(LivingEntity holder) {
         HolderLookup.RegistryLookup<BannerPattern> patterns = holder.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
         Holder<BannerPattern> flower = patterns.getOrThrow(BannerPatterns.FLOWER);
-        Holder<BannerPattern> border = patterns.getOrThrow(BannerPatterns.BORDER);
-        return new BannerPatternLayers(List.of(
-                new BannerPatternLayers.Layer(flower, DyeColor.WHITE), new BannerPatternLayers.Layer(border, DyeColor.GREEN)));
+        return new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(flower, DyeColor.YELLOW)));
     }
 
     /** The red book: the prison transfer record, with the reserved prison entrance (Campaign). */

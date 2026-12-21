@@ -52,12 +52,12 @@ for(let x of [-15,15]){
  for(let j=0;j<5;j++)box(x-5+j,24+2*j,18+j,x+5-j,25+2*j,28-j,dark)
  for(let a of [-3,3])post(x+a,1,28,23,trim)
  post(x,34,23,37,'iron_bars');post(x,38,23,38,gold)
- box(x-1,7,28,x+1,17,28,'green_wool');post(x,10,29,14,'white_wool')
- box(x-1,12,29,x+1,12,29,'white_wool')
+ box(x-1,7,28,x+1,17,28,'white_wool');post(x,10,29,14,'yellow_wool')
+ box(x-1,12,29,x+1,12,29,'yellow_wool')
 }
 // Temporary green and white rosette. Verify the rank against episode footage.
-box(-5,9,23,5,19,23,'green_wool')
-for(let [j,line] of ['000111000','010111010','001010100','110010011','111101111','110010011','001010100','010111010','000111000'].entries())for(let a=0;a<9;a++)if(line[a]==='1')post(a-4,18-j,24,18-j,'white_wool')
+box(-5,9,23,5,19,23,'white_wool')
+for(let [j,line] of ['000111000','010111010','001010100','110010011','111101111','110010011','001010100','010111010','000111000'].entries())for(let a=0;a<9;a++)if(line[a]==='1')post(a-4,18-j,24,18-j,'yellow_wool')
 box(-3,1,20,3,6,22,'iron_block');post(0,2,23,2,'cracked_stone_bricks')
 box(19,1,-2,22,5,2,'iron_block')
 for(let x of [-9,9])for(let z of [-9,6]){
@@ -95,7 +95,7 @@ for(let i=-15;i<=15;i+=6){
 }
 for(let i=-15;i<=15;i+=6)for(let x of [-20,20])if(Math.abs(i)>3)post(x,6,i,6,lamp)
 // Hanging standards inside the vault (cloth hung on chains), either side of the lectern.
-for(let x of [-8,8]){post(x,10,-19,13,chain);box(x-1,5,-19,x+1,9,-19,'green_wool');post(x,7,-18,7,'white_wool')}
+for(let x of [-8,8]){post(x,10,-19,13,chain);box(x-1,5,-19,x+1,9,-19,'white_wool');post(x,7,-18,7,'yellow_wool')}
 // Cart tracks along the road and to the gate, a guard desk by the south gate.
 box(-8,1,46,-8,1,150,rail);box(-9,0,46,-9,0,150,'gravel')
 box(5,1,48,8,1,49,wood);post(5,2,48,2,lamp);post(8,2,49,2,'barrel[facing=up]');post(6,1,50,1,'spruce_stairs[facing=south]')

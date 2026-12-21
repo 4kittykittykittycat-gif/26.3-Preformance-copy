@@ -43,6 +43,9 @@ public interface MenuBridge {
     /** maz_35's skin PNG as Base64, once the page has it; "" until then. */
     String missionSkin();
 
+    /** The main menu's difficulty: 0 Easy, 1 Medium, 2 Hard; -1 when the page has none. */
+    int difficulty();
+
     /** A developer command the page queued (the browser check's mission run), or "". Never from a menu. */
     String takeDev();
 }

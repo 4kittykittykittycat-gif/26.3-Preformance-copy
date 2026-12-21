@@ -48,6 +48,9 @@ final class BrowserStore {
                     + "  list: function(path) { return new Promise(function(resolve) {"
                     + "    store.call({type: 'list', path: path}, function(m) { resolve(m.paths); }); }); },\n"
                     + "  pending: function() { return store.pending; },\n"
+                    // The menu's save warning (unstable.ts): where files go, and whether the last batch was kept.
+                    + "  status: function() { return {kind: store.kind || 'unknown', saving: store.saving !== false,"
+                    + "    lastOk: store.lastOk !== false, failed: store.failed.length, pending: store.pending}; },\n"
                     // ADR 0041: a port of the storage worker's own for another worker (singleplayer's
                     // server), whose changes then go straight to it, in the same queue as the page's.
                     + "  connect: function() { var channel = new MessageChannel();"
@@ -74,6 +77,12 @@ final class BrowserStore {
                     + "  store.calls[message.id] = callback; port.postMessage(message); };"
                     + "return store;")
     static native @Nullable JSObject fromPort();
+
+    /** What {@code incariStorage.status()} reports: the backend, and whether this tab's changes are saved at all. */
+    @JSBody(
+            params = {"store", "kind", "saving"},
+            script = "store.kind = kind; store.saving = saving;")
+    static native void setStatus(JSObject store, String kind, boolean saving);
 
     // --- Opening: the stored files ----------------------------------------------------------
 

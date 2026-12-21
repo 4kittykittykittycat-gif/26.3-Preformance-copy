@@ -137,6 +137,7 @@ public final class WebMain {
                 ClassPathResources.ROOT,
                 AssetPack.ROOT,
                 WebStorage.DEFAULT.assetsDirectory()));
+        applyImport();
         LoaderPage.status("Loading game files");
         ClientJar.mount(files);
         LoaderPage.status("Loading textures");
@@ -328,4 +329,36 @@ public final class WebMain {
     /** Whether the page's URL has a query parameter, with or without a value. */
     @JSBody(params = "name", script = "return new URLSearchParams(location.search).has(name);")
     private static native boolean present(String name);
+
+    /**
+     * A settings backup the menu imported (unstable.ts, its save bar): its files go into the game's
+     * folder before the game reads them, then the request is cleared. Only paths in the game folder.
+     */
+    private static void applyImport() {
+        String pending = takePendingImport();
+        if (pending.isEmpty()) {
+            return;
+        }
+        try {
+            com.google.gson.JsonObject files = com.google.gson.JsonParser.parseString(pending).getAsJsonObject();
+            for (String path : files.keySet()) {
+                if (!path.startsWith(WebStorage.DEFAULT.gameDirectory() + "/") || path.contains("..")) {
+                    continue;
+                }
+                Path target = Path.of(path);
+                Path parent = target.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                Files.writeString(target, files.get(path).getAsString(), java.nio.charset.StandardCharsets.UTF_8);
+                System.out.println("[Unstable] Imported " + path);
+            }
+        } catch (RuntimeException | java.io.IOException e) {
+            System.err.println("[Unstable] The settings backup couldn't be imported: " + e);
+        }
+    }
+
+    @org.teavm.jso.JSBody(script = "try { var v = localStorage.getItem('unstable.pendingImport') || '';"
+            + " localStorage.removeItem('unstable.pendingImport'); return v; } catch (e) { return ''; }")
+    private static native String takePendingImport();
 }

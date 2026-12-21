@@ -13,8 +13,11 @@ public final class Campaign {
     /** The prison's entrance, on the second mission's map (reserved; that map isn't built yet). */
     public static final Site PRISON = new Site("unstable-mission-02", -184, 71, 312);
 
-    /** This mission's map, the Law outpost. */
-    public static final String OUTPOST_MAP = "unstable-mission-01";
+    /**
+     * This mission's map, the Law outpost: the gate-fight revision, in a folder of its own so it's
+     * made fresh (the earlier one stays where it was, untouched).
+     */
+    public static final String OUTPOST_MAP = "unstable-mission-01-r2";
 
     private Campaign() {}
 }

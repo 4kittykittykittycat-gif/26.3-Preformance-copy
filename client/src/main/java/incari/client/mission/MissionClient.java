@@ -17,6 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreHolder;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The mission on the player's side: the briefing (Cinema, its subtitles and skip), and each frame
@@ -32,11 +33,10 @@ public final class MissionClient {
     private static final String[] LINES = {
         "They took our friend last night. I followed the guards as far as the bridge. Then I lost \u2019em.",
         "The Law keeps a red book in that vault. It\u2019s got the prison coords written inside.",
-        "Break in, grab the book, and stash it under the oak with the red cloth. I\u2019ll pick it up tonight.",
+        "Two guards out front. Get past them, grab the red book, then take it to the stash under the oak.",
         "Tomorrow, we\u2019re getting our friend back.",
     };
     private static final Vec3 GATE = new Vec3(0.5, 66.5, 42.5);
-    private static final Vec3 LOCK = new Vec3(0.5, 66.5, 23.5);
     private static final Vec3 VAULT_DOOR = new Vec3(0.5, 66.0, 19.5);
     private static final Vec3 BOOK = new Vec3(0.5, 67.2, -3.5);
     private static final Vec3 STASH = new Vec3(116.5, 66.0, 13.6);
@@ -55,6 +55,10 @@ public final class MissionClient {
     private static int framesInWorld;
     private static long fightStarted;
     private static int lastStage = -1;
+    private static long difficultySent;
+    private static long downedAt;
+    private static long bookAt;
+    private static long clearedAt;
 
     private MissionClient() {}
 
@@ -93,8 +97,24 @@ public final class MissionClient {
         }
         int stage = score(level, objective, "stage");
         int down = score(level, objective, "down");
+        int guardsDown = score(level, objective, "guards");
+        boolean questBook = score(level, objective, "book") == 1;
+        // The page's difficulty, to the server once it differs (and again a second later if not taken).
+        int wanted = bridge.difficulty();
+        if (wanted >= 0 && wanted != score(level, objective, "#difficulty") && Util.getMillis() - difficultySent > 1000) {
+            difficultySent = Util.getMillis();
+            player.connection.sendCommand("unstable difficulty " + wanted);
+        }
+        // A death: the result card while the checkpoint is put back.
+        if (player.isDeadOrDying()) {
+            downedAt = Util.getMillis();
+        }
         if (stage != lastStage) {
-            if (stage == Mission.Stage.FIGHT.ordinal()) {
+            if (stage == Mission.Stage.BOOK.ordinal() && lastStage == Mission.Stage.GATE_FIGHT.ordinal()) {
+                clearedAt = Util.getMillis();
+            }
+            if (stage == Mission.Stage.VAULT_FIGHT.ordinal()) {
+                bookAt = Util.getMillis();
                 fightStarted = Util.getMillis();
             }
             if (stage == Mission.Stage.PASSED.ordinal() && passedAt == 0) {
@@ -126,14 +146,15 @@ public final class MissionClient {
                             hud.addProperty("caption", LINES[i]);
                         }
                     }
-                    hud.addProperty("skip", "Space \u2022 Skip");
+                    hud.addProperty("skip", "Hold Space \u2022 Skip");
+                    hud.addProperty("skipHold", CutsceneScreen.holdProgress());
                 }
             }
         } else if (Cinema.active()) {
             finishBriefing(minecraft);
         }
         if (!hud.has("cine")) {
-            objective(minecraft, player, stage, down, hud);
+            objective(minecraft, player, stage, down, guardsDown, hud);
         }
         if (Util.getMillis() < titleUntil) {
             hud.addProperty("title", "THE PRISON BOOK");
@@ -149,14 +170,39 @@ public final class MissionClient {
         }
         // Music: the combat cue over the fight, faded when it's won; nothing paused.
         JsonObject music = new JsonObject();
-        music.addProperty("track", stage == Mission.Stage.FIGHT.ordinal() ? "combat" : "");
+        music.addProperty("track", stage == Mission.Stage.VAULT_FIGHT.ordinal() ? "combat" : "");
         music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
                 * minecraft.options.getSoundSourceOptionInstance(SoundSource.MUSIC).get());
         music.addProperty("paused", minecraft.isPaused());
-        music.addProperty("duck", stage == Mission.Stage.FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
+        music.addProperty("duck", stage == Mission.Stage.VAULT_FIGHT.ordinal() && Util.getMillis() - fightStarted < 1600);
+        // The quest book, kept outside the hotbar, and its toast; the result card after a death.
+        if (questBook) {
+            hud.addProperty("quest", "book");
+        }
+        if (Util.getMillis() - bookAt < 2600) {
+            hud.addProperty("toast", "Prison coordinates found");
+        } else if (Util.getMillis() - clearedAt < 2600) {
+            hud.addProperty("toast", "Gate cleared \u00B7 checkpoint saved");
+        }
+        if (Util.getMillis() - downedAt < 2400) {
+            hud.addProperty("downed", true);
+        }
         hud.add("music", music);
         // For the browser check: the player's height, so a rebound jump key can be seen to work in play.
         hud.addProperty("py", Math.round(player.getY() * 100) / 100.0);
+        // For the browser check (section 4): every slot, the selected one, and the difficulty in force.
+        StringBuilder inv = new StringBuilder();
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            net.minecraft.world.item.ItemStack item = inventory.getItem(i);
+            if (!item.isEmpty()) {
+                inv.append(i).append('=').append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item.getItem()).getPath())
+                        .append('x').append(item.getCount()).append(' ');
+            }
+        }
+        inv.append("sel=").append(inventory.getSelectedSlot());
+        hud.addProperty("inv", inv.toString());
+        hud.addProperty("diff", score(level, objective, "#difficulty"));
         bridge.hud(hud.toString());
     }
 
@@ -269,7 +315,7 @@ public final class MissionClient {
     }
 
     /** The one objective line, its marker and the key prompt. */
-    private static void objective(Minecraft minecraft, LocalPlayer player, int stage, int down, JsonObject hud) {
+    private static void objective(Minecraft minecraft, LocalPlayer player, int stage, int down, int guardsDown, JsonObject hud) {
         Vec3 at = player.position();
         String text;
         String icon;
@@ -283,19 +329,20 @@ public final class MissionClient {
                 text = "Reach the Law Vault";
                 icon = "diamond";
                 color = "gold";
-                target = at.z > 44 ? GATE : LOCK;
+                target = at.z > 44 ? GATE : VAULT_DOOR;
             }
-            case LOCK -> {
-                text = "Break the lock";
-                icon = "lock";
-                color = "gold";
-                target = LOCK;
-                if (at.distanceTo(LOCK) < 4.5) {
-                    prompt = key(minecraft.options.keyAttack) + " \u2022 Break the lock";
+            case GATE_FIGHT -> {
+                text = "Defeat the guards \u00B7 " + Math.max(0, guardsDown) + "/2";
+                icon = "swords";
+                color = "red";
+                // A soldier left behind (the player slipped past): marked, to be chased down.
+                Vec3 soldier = nearestLawSoldier(minecraft, player);
+                if (soldier != null && soldier.distanceTo(at) > 6) {
+                    target = soldier.add(0, 2.2, 0);
                 }
             }
             case BOOK -> {
-                text = "Steal the red book";
+                text = "Take the red book";
                 icon = "book";
                 color = "gold";
                 target = at.z > 21 ? VAULT_DOOR : BOOK;
@@ -303,13 +350,13 @@ public final class MissionClient {
                     prompt = key(minecraft.options.keyUse) + " \u2022 Take book";
                 }
             }
-            case FIGHT -> {
-                text = "Defeat the bandits \u00B7 " + down + "/5";
+            case VAULT_FIGHT -> {
+                text = "Defeat the bandits \u00B7 " + Math.max(0, down) + "/5";
                 icon = "swords";
                 color = "red";
             }
-            case TREE -> {
-                boolean near = at.distanceTo(STASH) < 14;
+            case TREE, STASH -> {
+                boolean near = current == Mission.Stage.STASH || at.distanceTo(STASH) < 14;
                 text = near ? "Hide the book" : "Find the oak with the red cloth";
                 icon = "stash";
                 color = "green";
@@ -348,6 +395,27 @@ public final class MissionClient {
         if (target != null) {
             hud.add("marker", project(minecraft, target, icon, color));
         }
+    }
+
+    /** The nearest standing Law soldier the client can see (only the gate's two are out before the book). */
+    private static @Nullable Vec3 nearestLawSoldier(Minecraft minecraft, LocalPlayer player) {
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            return null;
+        }
+        Vec3 best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof net.minecraft.world.entity.decoration.Mannequin mannequin && mannequin.isAlive()
+                    && "Law Bandit".equals(mannequin.getProfile().name().orElse(""))) {
+                double distance = entity.distanceTo(player);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = entity.position();
+                }
+            }
+        }
+        return best;
     }
 
     /** The target on the screen, as fractions; or, behind or off the screen, an arrow at the edge. */

@@ -50,6 +50,11 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public int difficulty() {
+        return difficultyLevel();
+    }
+
+    @Override
     public String takeDev() {
         return dev();
     }
@@ -94,6 +99,9 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(params = "json", script = "window.__unstable.hud(json);")
     private static native void setHud(String json);
+
+    @JSBody(script = "var d = window.__unstable.difficulty; return typeof d === 'number' ? d : -1;")
+    private static native int difficultyLevel();
 
     @JSBody(script = "return window.__unstable.takeDev() || '';")
     private static native String dev();

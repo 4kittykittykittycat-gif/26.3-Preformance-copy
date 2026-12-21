@@ -36,6 +36,8 @@ export interface UnstableBridge {
   takeDev(): string;
   /** The last HUD state the game sent, for the browser check. */
   lastHud: string;
+  /** The main menu's difficulty, 0 Easy, 1 Medium, 2 Hard: the game reads it each frame. */
+  difficulty: number;
 }
 
 /** One row of a Game Options page, as the game sends it (client `MenuModel.item`). */
@@ -93,7 +95,15 @@ interface Surface {
 }
 
 const XLINK = "http://www.w3.org/1999/xlink";
-const STORE = { skin: "unstable.skin", muted: "unstable.muted", motion: "unstable.motion" };
+const STORE = {
+  skin: "unstable.skin",
+  muted: "unstable.muted",
+  motion: "unstable.motion",
+  difficulty: "unstable.difficulty",
+};
+/** The main menu's difficulty (Playtest-Update section 2): Easy on first launch. */
+const LEVELS = ["Easy", "Medium", "Hard"] as const;
+const LEVEL_COLORS = ["#79f3b3", "#ffcf6c", "#ff857b"] as const;
 
 const CSS = `
 #unstable{position:fixed;inset:0;z-index:20;overflow:hidden;background:#12122c;color:white;font-family:monospace;
@@ -454,6 +464,9 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     '<input hidden type="search" id="u-find" autocomplete="off" aria-label="Search">' +
     '<input type="file" hidden id="u-zip" accept=".zip" multiple><output id="u-notice" role="status"></output></main>';
   document.body.append(root);
+  const saveGuard = installSaveGuard(page);
+  /** A setting of the page's own couldn't be stored: the warning stays until it can. */
+  const notSaved = (): void => saveGuard.pageFailed();
 
   const need = <T extends Element>(s: string): T => {
     const found = $<T>(s);
@@ -531,6 +544,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       receive(JSON.parse(json) as Model);
     },
     wantsModel: false,
+    difficulty: Math.max(0, LEVELS.indexOf((load(STORE.difficulty) ?? "Easy") as (typeof LEVELS)[number])),
     muted,
     skinVersion: 0,
     skinData: "",
@@ -874,6 +888,44 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       rect(10, h - 9, w - 20, 2, hue(0), 0.1)
     );
   }
+  /** Easy, Medium, Hard, round again: saved at once, read by the game, kept across boots. */
+  function cycleLevel(dir = 1): void {
+    bridge.difficulty = (bridge.difficulty + 3 + dir) % 3;
+    if (!store(STORE.difficulty, LEVELS[bridge.difficulty] ?? "Easy")) notSaved();
+    if (!muted) sound("tap");
+    refresh();
+    if (motion)
+      scene.querySelector("#levelValue")?.animate(
+        [
+          { opacity: 0.4, translate: "0 4px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        {
+          duration: 160,
+          easing: "ease-out",
+        },
+      );
+  }
+  /** The Difficulty row: signal bars in the level's colour, the label, the level and an arrow (the design's levelButton). */
+  function levelButton(x: number, y: number, w: number, h: number): string {
+    const i = bridge.difficulty,
+      c = LEVEL_COLORS[i] ?? LEVEL_COLORS[0],
+      name = LEVELS[i] ?? "Easy";
+    let face = tile(w, h);
+    for (let j = 0; j < 3; j++) {
+      const ht = h * (0.16 + j * 0.115);
+      face +=
+        rect(w * 0.072 + j * w * 0.021, h * 0.675 - ht, w * 0.015, ht + 3, "#091526") +
+        rect(w * 0.072 + j * w * 0.021, h * 0.675 - ht, w * 0.015, ht, j <= i ? c : "#546276");
+    }
+    face += text("Difficulty", w * 0.18, h * 0.475, h * 0.278, "white", "left", 1, w * 0.42);
+    face += group(sc(0, 0), text(name, w * 0.769, h * 0.475, h * 0.278, c, "middle", 1, w * 0.237), 'id="levelValue"');
+    face += use("arrow", w * 0.922, h * 0.31, h * 0.024, c);
+    return hot("difficulty", "Difficulty " + name + ". Change difficulty", x - w / 2, y - h / 2, w, h, face, () =>
+      cycleLevel(),
+    );
+  }
+
   function hot(
     id: string,
     desc: string,
@@ -1403,9 +1455,10 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (home) {
       const center = mobile ? cy - 282 * v : cy - 165 * size;
       menu += title(nameW, fx, center) + caption("STORY MODE", fx, center + nameW * 0.219, nameW * 0.8);
-      const start = mobile ? cy + 235 * v : cy + 88 * size;
+      const start = mobile ? cy + 218 * v : cy + 64 * size;
       menu += button("start", "Start your journey", start, "play", startJourney, true);
-      menu += button("settings", "Settings", start + (mobile ? 80 : 108) * size, "settings", () => go("settings"));
+      menu += levelButton(fx, start + (mobile ? 74 : 103) * size, row, (mobile ? 56 : 77) * size);
+      menu += button("settings", "Settings", start + (mobile ? 143 : 199) * size, "settings", () => go("settings"));
     } else {
       const rows: [string, string, string, Action][] = [
         ["audio", "Sound: " + (muted ? "Off" : "On"), muted ? "mute" : "sound", toggleAudio],
@@ -1901,6 +1954,11 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   document.addEventListener("keydown", (e) => {
     if (!visible || optionsKey(e)) return;
     const focus = controlAt(e.target);
+    if (focus?.dataset.act === "difficulty" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      if (!e.repeat) cycleLevel(e.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
     if (e.key === "Escape" && screenName !== "home") {
       e.preventDefault();
       go("home");
@@ -2099,6 +2157,16 @@ interface Hud {
   cine?: boolean;
   /** Black over the picture at a cut, 0..1, while the next place's terrain loads. */
   fade?: number;
+  /** The skip hold's progress, 0..1 (750 ms held). */
+  skipHold?: number;
+  /** The quest item held outside the hotbar ("book"). */
+  quest?: string;
+  /** A short toast under the objective. */
+  toast?: string;
+  /** Just died: the result card while the checkpoint is put back. */
+  downed?: boolean;
+  /** The player's height, for the browser check. */
+  py?: number;
   speaker?: string;
   caption?: string;
   skip?: string;
@@ -2155,6 +2223,174 @@ const HUD_COLORS: Record<string, [string, string]> = {
  * 8 s with a 1.3 s crossfade, the game's real loading stage, Before Dawn playing, Retry and Back if
  * the world didn't open), and the HUD over the game, in the menu's pixel style.
  */
+/** What the game's storage worker reports (BrowserStore: `window.incariStorage`). */
+interface StorageStatus {
+  kind: string;
+  saving: boolean;
+  lastOk: boolean;
+  failed: number;
+  pending: number;
+}
+interface IncariStorage {
+  read(path: string): Promise<string | null>;
+  list(path: string): Promise<string[]>;
+  pending(): number;
+  status?(): StorageStatus;
+}
+
+const SAVE_CSS = `
+#u-save{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;
+ max-width:min(94vw,760px);padding:10px 12px 10px 16px;background:#2a0d18f2;border:2px solid #ff857b;color:#fff;
+ font:600 14px/1.35 monospace;box-shadow:0 6px 0 #0008}
+#u-save[hidden]{display:none}
+#u-save span{flex:1}
+#u-save button{font:700 13px monospace;color:#fff;background:#4a1626;border:2px solid #ff857b;padding:6px 10px;cursor:pointer}
+#u-save button:hover,#u-save button:focus-visible{background:#6a2236;outline:none}
+`;
+
+/**
+ * Playtest-Update section 1: a save that didn't happen is never hidden. The game's storage worker
+ * says where files go and whether the last change was kept; the page's own settings say whether
+ * the browser kept them. Until both are kept, a bar stays at the top of the screen: "Changes not
+ * saved", with Retry and Export (and Import where this launch can't keep anything at all).
+ */
+function installSaveGuard(page: Window): { pageFailed(): void } {
+  const document = page.document;
+  const style = document.createElement("style");
+  style.textContent = SAVE_CSS;
+  document.head.append(style);
+  const bar = document.createElement("div");
+  bar.id = "u-save";
+  bar.hidden = true;
+  bar.setAttribute("role", "alert");
+  bar.innerHTML =
+    '<span></span><button type="button" data-save="retry">Retry</button>' +
+    '<button type="button" data-save="export">Export</button>' +
+    '<button type="button" data-save="import" hidden>Import</button>' +
+    '<input type="file" accept=".json,application/json" hidden>';
+  document.body.append(bar);
+  const label = bar.querySelector("span") ?? document.createElement("span");
+  const importButton = bar.querySelector<HTMLButtonElement>('[data-save="import"]') ?? document.createElement("button");
+  const picker = bar.querySelector("input") ?? document.createElement("input");
+  let pageBroken = false;
+  let quietUntil = 0;
+  const storage = (): IncariStorage | undefined => (page as Window & { incariStorage?: IncariStorage }).incariStorage;
+
+  /** The page's settings, written again: true when the browser takes them. */
+  function pageWritable(): boolean {
+    try {
+      const probe = "unstable.probe";
+      page.localStorage.setItem(probe, String(Date.now()));
+      page.localStorage.removeItem(probe);
+      return true;
+    } catch (error) {
+      console.warn("[Unstable] The browser won't keep the menu's settings:", error);
+      return false;
+    }
+  }
+
+  function check(): void {
+    const status = storage()?.status?.();
+    let message = "";
+    let offerImport = false;
+    if (status && !status.saving && status.kind === "memory") {
+      message =
+        "This launch can't save: the browser gives this page no storage. Export a backup to keep your settings.";
+      offerImport = true;
+    } else if (status && !status.saving) {
+      message = "Changes not saved: the game is open in another tab, which keeps the files. Close it, then Retry.";
+    } else if (status && (!status.lastOk || status.failed > 0)) {
+      message = "Changes not saved: the browser refused the last save. Your changes are kept here until it works.";
+    } else if (pageBroken) {
+      message = "Changes not saved: the browser won't keep the menu's settings. Export a backup to keep them.";
+      offerImport = true;
+    }
+    if (Date.now() < quietUntil && message && !bar.hidden) return;
+    label.textContent = message;
+    importButton.hidden = !offerImport;
+    if (bar.hidden !== !message) {
+      bar.hidden = !message;
+      if (message) console.warn("[Unstable] " + message);
+      else console.log("[Unstable] Saving works");
+    }
+  }
+
+  async function exportBackup(): Promise<void> {
+    const backup: { version: 1; page: Record<string, string>; files: Record<string, string> } = {
+      version: 1,
+      page: {},
+      files: {},
+    };
+    try {
+      for (let i = 0; i < page.localStorage.length; i++) {
+        const key = page.localStorage.key(i);
+        if (key?.startsWith("unstable.") && key !== "unstable.pendingImport")
+          backup.page[key] = page.localStorage.getItem(key) ?? "";
+      }
+    } catch (error) {
+      console.warn("[Unstable] Export: the menu's settings couldn't be read:", error);
+    }
+    const files = storage();
+    if (files) {
+      for (const path of ["/incari/game/options.txt"]) {
+        const text = await files.read(path);
+        if (text !== null) backup.files[path] = text;
+      }
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
+    link.download = "unstable-settings-backup.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+
+  async function importBackup(file: File): Promise<void> {
+    try {
+      const backup = JSON.parse(await file.text()) as {
+        version?: number;
+        page?: Record<string, string>;
+        files?: Record<string, string>;
+      };
+      if (backup.version !== 1) throw new Error("not an Unstable settings backup");
+      for (const [key, value] of Object.entries(backup.page ?? {}))
+        if (key.startsWith("unstable.")) page.localStorage.setItem(key, value);
+      // The game's files go in as it starts, before it reads its options (WebMain.applyImport).
+      page.localStorage.setItem("unstable.pendingImport", JSON.stringify(backup.files ?? {}));
+      page.location.reload();
+    } catch (error) {
+      label.textContent = "That backup couldn't be read: " + String(error);
+      console.warn("[Unstable] Import failed:", error);
+    }
+  }
+
+  bar.addEventListener("click", (e) => {
+    const act = (e.target as HTMLElement).dataset.save;
+    if (act === "retry") {
+      pageBroken = !pageWritable();
+      const status = storage()?.status?.();
+      if (status && !status.saving && status.kind !== "memory") page.location.reload();
+      label.textContent = "Trying again\u2026";
+      quietUntil = Date.now() + 6000;
+    } else if (act === "export") {
+      void exportBackup();
+    } else if (act === "import") {
+      picker.click();
+    }
+  });
+  picker.addEventListener("change", () => {
+    const file = picker.files?.[0];
+    if (file) void importBackup(file);
+    picker.value = "";
+  });
+  page.setInterval(check, 1000);
+  return {
+    pageFailed(): void {
+      pageBroken = true;
+      check();
+    },
+  };
+}
+
 function installMission(
   page: Window,
   picture: (name: string) => Promise<string>,
@@ -2321,6 +2557,23 @@ function installMission(
       s += glyph(o.icon, o.color, 50 * k, 45 * k, 20 * k);
       s += label(o.text, 70 * k, 45 * k, 16 * k, w - 56 * k);
     }
+    // The quest slot: the red book, kept outside the hotbar, under the objective.
+    if (h.quest && !h.cine) {
+      s += panel(24 * k, 76 * k, 46 * k, 46 * k, "#ff857b");
+      s += glyph("book", "red", 47 * k, 99 * k, 22 * k);
+    }
+    if (h.toast && !h.cine) {
+      const w = (h.toast.length * 9.6 + 40) * k;
+      s += panel(W / 2 - w / 2, H * 0.17, w, 38 * k, "#ffd479");
+      s += label(h.toast, W / 2, H * 0.17 + 19 * k, 15 * k, w - 24 * k, "#fff", "middle");
+    }
+    if (h.downed) {
+      // The result card: down, and back to the checkpoint.
+      s += rect(0, 0, W, H, "#3a0610", 0.35);
+      s += panel(W / 2 - 210 * k, H * 0.36, 420 * k, 110 * k, "#ff857b", "#14060be8");
+      s += text("DOWN", W / 2, H * 0.36 + 44 * k, 36 * k, "#ff857b", "middle", 2);
+      s += label("Retrying from the checkpoint", W / 2, H * 0.36 + 82 * k, 15 * k, 380 * k, "#fff", "middle");
+    }
     const m = h.marker;
     if (m && !h.cine) {
       const x = m.x * W,
@@ -2359,7 +2612,43 @@ function installMission(
         );
         s += label(h.caption, W / 2, H * 0.74 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
       }
-      if (h.skip) s += label(h.skip, W - 30 * k - h.skip.length * 9 * k, H * 0.955, 13 * k, W * 0.3, "#d3dbe4");
+      if (h.skip) {
+        // Bottom right: the hint and a ring that fills while the key is held (750 ms skips).
+        const rx = W - 46 * k,
+          ry = H * 0.955,
+          r = 13 * k,
+          p = Math.max(0, Math.min(1, h.skipHold ?? 0));
+        s += label(h.skip, rx - 24 * k - h.skip.length * 9 * k, ry, 13 * k, W * 0.3, "#d3dbe4");
+        s +=
+          '<circle cx="' +
+          rx +
+          '" cy="' +
+          ry +
+          '" r="' +
+          r +
+          '" fill="none" stroke="#ffffff33" stroke-width="' +
+          3 * k +
+          '"/>';
+        if (p > 0)
+          s +=
+            '<circle cx="' +
+            rx +
+            '" cy="' +
+            ry +
+            '" r="' +
+            r +
+            '" fill="none" stroke="#ffd479" stroke-width="' +
+            3 * k +
+            '" stroke-dasharray="' +
+            2 * Math.PI * r * p +
+            " " +
+            2 * Math.PI * r +
+            '" transform="rotate(-90 ' +
+            rx +
+            " " +
+            ry +
+            ')"/>';
+      }
     }
     if (h.title) {
       s +=

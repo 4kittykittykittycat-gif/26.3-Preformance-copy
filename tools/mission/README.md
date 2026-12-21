@@ -1,9 +1,11 @@
 # Mission 01, The Prison Book
 
-Start your journey (main menu) → loading screen (Before Dawn) → an 18-second briefing (maz_35,
-subtitled, Space / Enter / Escape / click skips) → reach the Law vault → break the lock with the axe →
-take the red book (the door slams, Vault Ambush starts in the same tick) → five bandits → the east gate
-rattles open → stash the book in the barrel under the oak → MISSION PASSED → back to the menu.
+Start your journey (main menu, with Difficulty: Easy, Medium or Hard) → loading screen (Before Dawn) →
+an 18-second briefing (maz_35, subtitled; hold Space, Enter, Escape or a mouse button for 750 ms to
+skip) → two Law soldiers at the open front arch (Defeat the guards 0/2) → Take the red book (the
+vault seals, Vault Ambush starts) → five bandits (Defeat the bandits 0/5) → both exits open → stash
+the book in the barrel under the oak → MISSION PASSED → back to the menu. Stages: BRIEF, APPROACH,
+GATE_FIGHT, BOOK, VAULT_FIGHT, TREE, STASH, PASSED.
 
 ## Where things are
 
@@ -21,17 +23,22 @@ rattles open → stash the book in the barrel under the oak → MISSION PASSED �
 
 The rebuild steps: `node build.cjs && node check.cjs && node test.mjs`, then `python3 encode.py`.
 
-## Checkpoints
+## Checkpoints and items
 
-A death never sends you back to the start. You respawn at the current stage's checkpoint with a fresh kit:
+A death never sends you back to the start, and no checkpoint hands out new supplies: each one puts
+back exactly the inventory saved with it (every slot and the selected one).
 
-| Stage | Checkpoint |
-| --- | --- |
-| Reach the vault | The start |
-| Break the lock | In front of the lock |
-| Take the book | Inside the vault, facing the book |
-| Fight | Inside the vault before the pickup. The book goes back on the lectern and the bandits reset |
-| Escape to the oak | Just past the east gate, with the book in slot 9 |
+| Where you die | Back to | Inventory |
+| --- | --- | --- |
+| Before or during the gate fight | Down the street, both soldiers back at their posts | As the mission began |
+| After the gate, before the book | The front court | As both soldiers fell |
+| In the vault | Facing the book, soldiers still down, bandits reset | As the book was touched |
+| On the escape | Just past the east gate, the book kept | As it was |
+
+The kit is given once per fresh mission. The red book is a quest item kept outside the inventory
+(the small book slot under the objective), so picking it up never moves, replaces or drops anything.
+Mission bots drop nothing. A mission played again after it was passed starts fresh; its completion is
+recorded once.
 
 ## The bandits
 
@@ -76,8 +83,10 @@ was decompiled into this project. The bandits above are this client's own implem
 These controls are not shown in any menu. Each command must carry a key that the server makes fresh on every start and passes only to the game client (scoreboard holder `#key`), so typing `/unstable dev ...` into chat does nothing. The page's developer hook adds the key:
 
 - `dev restart`: resets to the briefing
-- `dev lock`: jumps to the vault lock
-- `dev book`: opens the vault and jumps to the lectern
+- `dev gate`: skips the briefing and goes to the street before the arch
+- `dev killguard <0-1>`: defeats one gate soldier
+- `dev bench`: the difficulty benchmark (below)
+- `dev book`: defeats both soldiers and jumps to the lectern
 - `dev kill <0-4>`: defeats one bandit
 - `dev tree`: ends the fight and jumps to the oak
 - `dev die`: kills the player, to test the checkpoints
