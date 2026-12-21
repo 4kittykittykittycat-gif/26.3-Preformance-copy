@@ -189,7 +189,7 @@ shot:build/ci-shots/60-loading.png
 wait:.*\[Unstable\] In a world.*
 # The loading screen stays until the table's terrain is drawn; then the briefing. Its cuts hold on
 # black while each far place loads, so the shots are taken by the briefing's own clock.
-sleep:3000
+sleep:8000
 until:JSON.parse(window.__unstable.lastHud).cine === true
 sleep:2500
 shot:build/ci-shots/61-briefing-table.png

@@ -102,9 +102,9 @@ public final class MissionClient {
         hud.addProperty("ready", stage != Mission.Stage.BRIEF.ordinal() || briefingStarted || briefingDone);
         // The briefing.
         if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone) {
-            boolean drawn = minecraft.levelRenderer.hasRenderedAllSections()
-                    && minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(0)), 0L);
-            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 900)) {
+            // The section the first shot looks at is meshed (the whole queue is never empty in a browser).
+            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(0)), 0L);
+            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 240)) {
                 startBriefing(minecraft, player);
             }
             if (briefingStarted) {
@@ -187,7 +187,7 @@ public final class MissionClient {
         }
         if (Cinema.held()) {
             boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(next)), 0L)
-                    && minecraft.levelRenderer.hasRenderedAllSections();
+                    && Util.getMillis() - holdStarted > 600;
             if (drawn || Util.getMillis() - holdStarted > 4000) {
                 Cinema.resume();
             }
