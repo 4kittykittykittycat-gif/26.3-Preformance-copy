@@ -1544,7 +1544,7 @@ public final class Mission {
         player.inventoryMenu.broadcastChanges();
     }
 
-    /** Fills every empty main slot (the overflow test). */
+    /** Fills every main slot, the reward's stacks to the top (the overflow test). */
     private void devFill() {
         ServerPlayer player = this.player();
         if (player == null) {
@@ -1552,8 +1552,11 @@ public final class Mission {
         }
         Inventory inventory = player.getInventory();
         for (int i = 0; i < Inventory.INVENTORY_SIZE; i++) {
-            if (inventory.getItem(i).isEmpty()) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isEmpty()) {
                 inventory.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+            } else if (stack.is(Items.GOLDEN_APPLE) || stack.is(Items.WIND_CHARGE) || stack.is(Items.ENDER_PEARL)) {
+                stack.setCount(stack.getMaxStackSize()); // no room left to merge the reward into
             }
         }
         player.inventoryMenu.broadcastChanges();
