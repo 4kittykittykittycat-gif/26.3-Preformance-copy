@@ -95,8 +95,8 @@ final class Bandits {
     record Profile(String name, int engaged, int swings, int window, int recovery, int windup, float crit, float strafe) {}
 
     static final Profile HARD = new Profile("Hard", 3, 2, 20, 0, 0, 0.45F, 1.0F);
-    static final Profile MEDIUM = new Profile("Medium", 2, 1, 22, 6, 3, 0.35F, 1.3F);
-    static final Profile EASY = new Profile("Easy", 1, 1, 34, 12, 8, 0.25F, 0.8F);
+    static final Profile MEDIUM = new Profile("Medium", 2, 1, 19, 6, 3, 0.35F, 1.3F);
+    static final Profile EASY = new Profile("Easy", 1, 1, 27, 12, 8, 0.25F, 0.8F);
 
     static Profile profile(int difficulty) {
         return difficulty <= 0 ? EASY : difficulty == 1 ? MEDIUM : HARD;
