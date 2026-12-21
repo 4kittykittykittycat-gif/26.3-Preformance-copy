@@ -1612,9 +1612,8 @@ public final class Mission {
                 squad.bench = true;
                 squad.dealt = 0;
                 Doors.set(level, Doors.VAULT_ARCH, false);
-                if (!mission.kitGiven || mission.startKit == null) {
-                    MissionKit.give(player);
-                }
+                // A fresh kit every run: worn-out armour would make later runs look harder.
+                MissionKit.give(player);
                 player.setHealth(player.getMaxHealth());
                 squad.spawn(level, Set.of());
             }
