@@ -1221,8 +1221,8 @@ public final class Mission {
                 given[0], given[1], given[2], trayed[0], trayed[1], trayed[2]);
         // After the save: the cleared world and the cues.
         this.command(String.format(java.util.Locale.ROOT,
-                "summon minecraft:item_display %.2f %.2f %.2f {item:{id:\"minecraft:written_book\",count:1},"
-                        + "transformation:{left_rotation:[0.7071f,0f,0f,0.7071f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.03f,0f],scale:[0.5f,0.5f,0.5f]},"
+                "summon minecraft:item_display %.2f %.2f %.2f {item:{id:\"minecraft:written_book\",count:1},billboard:\"vertical\","
+                        + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0.35f,0f],scale:[0.6f,0.6f,0.6f]},"
                         + "Tags:[\"unstable_record\",\"unstable_cast\"]}",
                 RECORD.x, RECORD.y, RECORD.z));
         this.command("setblock -51 67 -48 minecraft:red_candle[candles=2]");
@@ -1453,7 +1453,7 @@ public final class Mission {
             }
         }
         if (player != null) {
-            this.teleport(player, new Vec3(-51.5, 65, -44.8), 180.0F, 48.0F);
+            this.teleport(player, new Vec3(-51.5, 65, -43.5), 180.0F, 8.0F);
         }
     }
 
