@@ -45,6 +45,7 @@ public final class MissionClient {
     private static boolean briefingDone;
     private static boolean briefingStarted;
     private static int sentShot;
+    private static boolean leaveNow;
     private static int heldShot;
     private static long holdStarted;
     private static boolean hudWasHidden;
@@ -141,8 +142,9 @@ public final class MissionClient {
             hud.addProperty("passed", true);
             if (!left && Util.getMillis() - passedAt > 9000) {
                 // Saved on the server already; back to the main menu.
+                // Never mid-frame: the rest of this frame still draws the player. The client tick leaves.
                 left = true;
-                minecraft.disconnectFromWorld(Component.literal("Mission passed"));
+                leaveNow = true;
             }
         }
         // Music: the combat cue over the fight, faded when it's won; nothing paused.
@@ -199,6 +201,16 @@ public final class MissionClient {
             return 1.0F;
         }
         return (float) Mth.clamp(1.0 - (t - start) / 0.5, 0.0, 1.0);
+    }
+
+    /** Unstable.tick's hook, between frames: leaves the world once the mission has passed. */
+    public static void tick(Minecraft minecraft) {
+        if (leaveNow) {
+            leaveNow = false;
+            if (minecraft.level != null) {
+                minecraft.disconnectFromWorld(Component.literal("Mission passed"));
+            }
+        }
     }
 
     static void skipBriefing() {

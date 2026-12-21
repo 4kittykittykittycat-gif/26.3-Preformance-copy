@@ -62,6 +62,7 @@ public final class Unstable {
     }
 
     public static void tick(Minecraft minecraft) {
+        incari.client.mission.MissionClient.tick(minecraft);
         MenuBridge menu = bridge;
         if (menu == null || !menu.available()) {
             if (menu != null && !toldMissing) {
