@@ -19,12 +19,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.item.ItemStack;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -148,7 +147,7 @@ public final class CampaignInventoryScreen extends Screen {
             view.addProperty("count", Integer.parseInt(row[2]));
             view.addProperty("glint", !row[3].isEmpty() && !row[1].endsWith("shield"));
             JsonArray lines = new JsonArray();
-            for (String line : row[3].split("\\|")) {
+            for (String line : row[3].split("\\|", -1)) {
                 if (!line.isEmpty()) {
                     lines.add(line);
                 }
@@ -308,6 +307,11 @@ public final class CampaignInventoryScreen extends Screen {
     @Override
     protected void init() {
         int x = this.left(), y = this.top();
+        // The uploaded skin (drag to turn it); the worn armour shows in the slots beside it.
+        net.minecraft.client.gui.components.PlayerSkinWidget avatar = new net.minecraft.client.gui.components.PlayerSkinWidget(
+                66, 96, Minecraft.getInstance().getEntityModels(), incari.client.unstable.LocalSkin::current);
+        avatar.setPosition(x + 11, y + 46);
+        this.addRenderableWidget(avatar);
         this.addRenderableWidget(Button.builder(Component.literal("Items"), b -> this.showDocuments = false).bounds(x + 8, y + 18, 60, 18).build());
         this.addRenderableWidget(Button.builder(Component.literal("Documents"), b -> this.showDocuments = true).bounds(x + 72, y + 18, 70, 18).build());
         Button again = Button.builder(Component.literal("Retry"), b -> {
@@ -592,22 +596,7 @@ public final class CampaignInventoryScreen extends Screen {
     }
 
     private void drawItems(GuiGraphicsExtractor graphics, int x, int y, int mouseX, int mouseY) {
-        // The skin, wearing what's worn.
         graphics.fill(x + 8, y + 44, x + 80, y + 144, 0xFF0B0F18);
-        AvatarRenderState avatar = new AvatarRenderState();
-        avatar.entityType = EntityTypes.PLAYER;
-        avatar.skin = incari.client.unstable.LocalSkin.current();
-        avatar.boundingBoxWidth = 0.6F;
-        avatar.boundingBoxHeight = 1.8F;
-        avatar.bodyRot = 180.0F;
-        avatar.headEquipment = this.stack(39);
-        avatar.chestEquipment = this.stack(38);
-        avatar.legsEquipment = this.stack(37);
-        avatar.feetEquipment = this.stack(36);
-        Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
-        Quaternionf tilt = new Quaternionf().rotateX(0.0F);
-        rotation.mul(tilt);
-        graphics.entity(avatar, 40.0F, new Vector3f(0.0F, 0.9625F, 0.0F), rotation, tilt, x + 8, y + 44, x + 80, y + 144);
         graphics.text(this.font, "Supplies", x + 112, y + 34, 0xFFD3DBE4);
         for (int slot = -9; slot <= 40; slot++) {
             int[] p = this.at(slot);
@@ -619,9 +608,11 @@ public final class CampaignInventoryScreen extends Screen {
             graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0xFF8B8B8B);
             JsonObject entry = this.get(slot);
             if (!CampaignInventory.isEmpty(entry)) {
-                ItemStack stack = CampaignInventory.display(entry.getAsJsonObject("view"));
-                graphics.item(stack, p[0] + 1, p[1] + 1);
-                graphics.itemDecorations(this.font, stack, p[0] + 1, p[1] + 1);
+                this.drawEntry(graphics, entry, p[0] + 1, p[1] + 1);
+            } else if (slot >= 36) {
+                // The armour and offhand places, marked when empty.
+                String[] marks = {"F", "L", "C", "H", "O"};
+                graphics.centeredText(this.font, marks[slot - 36], p[0] + 9, p[1] + 5, 0xFF5A5F6A);
             }
             if (mouseX >= p[0] && mouseX < p[0] + S && mouseY >= p[1] && mouseY < p[1] + S) {
                 graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0x80FFFFFF);
@@ -634,22 +625,71 @@ public final class CampaignInventoryScreen extends Screen {
             graphics.text(this.font, "Supplies tray \u00B7 move these into your inventory", x + 112, y + 134, 0xFFFFD479);
         }
         if (!CampaignInventory.isEmpty(this.carried)) {
-            ItemStack held = CampaignInventory.display(this.carried.getAsJsonObject("view"));
-            graphics.item(held, mouseX - 8, mouseY - 8);
-            graphics.itemDecorations(this.font, held, mouseX - 8, mouseY - 8);
+            this.drawEntry(graphics, this.carried, mouseX - 8, mouseY - 8);
         }
     }
 
-    private ItemStack stack(int slot) {
-        JsonObject entry = this.slots[slot];
-        return CampaignInventory.isEmpty(entry) ? ItemStack.EMPTY : CampaignInventory.display(entry.getAsJsonObject("view"));
+    /**
+     * An item from its view, drawn from the item and block textures: no item stack is made, as the
+     * main menu has no world's data for one (its components aren't bound until a world loads).
+     */
+    private void drawEntry(GuiGraphicsExtractor graphics, JsonObject entry, int x, int y) {
+        JsonObject view = entry.getAsJsonObject("view");
+        Identifier id = Identifier.parse(view.get("id").getAsString());
+        TextureAtlasSprite sprite = sprite(id);
+        if (sprite != null) {
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16);
+        } else {
+            graphics.fill(x + 2, y + 2, x + 14, y + 14, 0xFF4A5060);
+            graphics.centeredText(this.font, id.getPath().substring(0, 1).toUpperCase(java.util.Locale.ROOT), x + 8, y + 4, 0xFFFFFFFF);
+        }
+        if (view.has("glint") && view.get("glint").getAsBoolean()) {
+            graphics.fill(x, y, x + 16, y + 16, 0x337A3CFF);
+        }
+        if (view.has("maxDamage") && view.get("damage").getAsInt() > 0) {
+            int max = Math.max(1, view.get("maxDamage").getAsInt());
+            float left = 1.0F - view.get("damage").getAsInt() / (float) max;
+            int width = Math.round(13.0F * left);
+            int color = 0xFF000000 | net.minecraft.util.Mth.hsvToRgb(left / 3.0F, 1.0F, 1.0F);
+            graphics.fill(x + 2, y + 13, x + 15, y + 15, 0xFF000000);
+            graphics.fill(x + 2, y + 13, x + 2 + width, y + 14, color);
+        }
+        int count = view.get("count").getAsInt();
+        if (count > 1) {
+            String text = String.valueOf(count);
+            graphics.text(this.font, text, x + 17 - this.font.width(text), y + 9, 0xFFFFFFFF, true);
+        }
+    }
+
+    /** The item's texture, else its block's; null when neither is there (a model drawn another way). */
+    private static @Nullable TextureAtlasSprite sprite(Identifier id) {
+        net.minecraft.client.resources.model.sprite.AtlasManager atlases = Minecraft.getInstance().getAtlasManager();
+        String path = id.getPath().equals("shield") ? "shield_base" : id.getPath();
+        for (Identifier[] look : new Identifier[][] {
+            {net.minecraft.data.AtlasIds.ITEMS, id.withPath("item/" + path)},
+            {net.minecraft.data.AtlasIds.BLOCKS, id.withPath("block/" + path)},
+        }) {
+            try {
+                TextureAtlasSprite found = atlases.getAtlasOrThrow(look[0]).getSprite(look[1]);
+                if (found.contents().name().equals(look[1])) {
+                    return found;
+                }
+            } catch (RuntimeException e) {
+                // no such atlas: try the next
+            }
+        }
+        return null;
     }
 
     private List<Component> tooltip(JsonObject entry) {
         JsonObject view = entry.getAsJsonObject("view");
         List<Component> lines = new ArrayList<>();
-        ItemStack stack = CampaignInventory.display(view);
-        lines.add(stack.getHoverName());
+        if (view.has("name")) {
+            lines.add(Component.literal(view.get("name").getAsString()).withStyle(net.minecraft.ChatFormatting.ITALIC));
+        } else {
+            Identifier id = Identifier.parse(view.get("id").getAsString());
+            lines.add(Component.translatable(BuiltInRegistries.ITEM.getValue(id).getDescriptionId()));
+        }
         if (view.has("lines")) {
             for (JsonElement line : view.getAsJsonArray("lines")) {
                 lines.add(Component.literal(line.getAsString()).withStyle(net.minecraft.ChatFormatting.GRAY));
@@ -686,7 +726,7 @@ public final class CampaignInventoryScreen extends Screen {
      * {@code inv drag A B}, {@code inv docs}; tray places are -1, -2...
      */
     public void dev(String command) {
-        String[] part = command.trim().split(" ");
+        String[] part = command.trim().split(" ", -1);
         try {
             switch (part[1]) {
                 case "click", "right", "shift" -> {
