@@ -1226,6 +1226,7 @@ public final class Mission {
                         + "Tags:[\"unstable_record\",\"unstable_cast\"]}",
                 RECORD.x, RECORD.y, RECORD.z));
         this.command("setblock -51 67 -48 minecraft:red_candle[candles=2]");
+        LOGGER.info("[Unstable] The stash now holds the sealed record: {}", findTagged(level, "unstable_record") != null);
         level.playSound(null, BARREL, SoundEvents.BARREL_CLOSE, SoundSource.BLOCKS, 1.0F, 0.9F);
         this.shoutAs("maz_35", "See that stamp on the crate? I know the trader. He can get us through the prison checkpoint.");
         this.shoutAs("maz_35", result.get("receiptFound").getAsBoolean()
@@ -1452,7 +1453,7 @@ public final class Mission {
             }
         }
         if (player != null) {
-            this.teleport(player, new Vec3(-51.5, 65, -44.5), 180.0F, 30.0F);
+            this.teleport(player, new Vec3(-51.5, 65, -44.8), 180.0F, 48.0F);
         }
     }
 
