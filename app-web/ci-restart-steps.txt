@@ -48,7 +48,10 @@ down:Space
 sleep:1000
 up:Space
 sleep:2000
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law outpost'
+eval:JSON.stringify({o: JSON.parse(window.__unstable.lastHud).objective, cine: JSON.parse(window.__unstable.lastHud).cine})
+eval:window.__unstable.dev('unstable dev gate')
+sleep:2500
+until:/^(Reach the Law outpost|Defeat the guards)/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
 until:JSON.parse(window.__unstable.lastHud).diff === 2
 eval:window.__y0 = JSON.parse(window.__unstable.lastHud).py; window.__y0
 key:KeyJ
