@@ -82,17 +82,6 @@ public final class CampaignInventory {
         return entry;
     }
 
-    /** A live item's entry, for a view only (the client in play: the server keeps the file then). */
-    public static JsonObject live(ItemStack stack, Item.TooltipContext context) {
-        JsonObject entry = new JsonObject();
-        JsonObject raw = new JsonObject();
-        raw.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-        raw.addProperty("count", stack.getCount());
-        entry.add("raw", raw);
-        entry.add("view", view(stack, context));
-        return entry;
-    }
-
     private static JsonObject view(ItemStack stack, Item.TooltipContext context) {
         JsonObject view = new JsonObject();
         view.addProperty("id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
@@ -210,6 +199,20 @@ public final class CampaignInventory {
             case 38 -> wear.equals("chest");
             case 39 -> wear.equals("head");
             default -> false;
+        };
+    }
+
+    /** The same rule for a live item: armour slots take only what's worn there. */
+    static boolean wearable(ItemStack stack, int slot) {
+        if (slot < MAIN_END || slot == OFFHAND) {
+            return true;
+        }
+        Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        return equippable != null && equippable.slot() == switch (slot) {
+            case 36 -> EquipmentSlot.FEET;
+            case 37 -> EquipmentSlot.LEGS;
+            case 38 -> EquipmentSlot.CHEST;
+            default -> EquipmentSlot.HEAD;
         };
     }
 

@@ -28,6 +28,8 @@ export interface UnstableBridge {
   skinSlim: boolean;
   /** The mission HUD (client MissionClient), each frame; "{}" for none. */
   hud(json: string): void;
+  /** The menu's picture as a PNG in Base64, for the game's own screens; taken once. */
+  backdrop: string;
   /** maz_35's skin PNG as Base64, for the game. */
   mazSkin: string;
   /** Developer control: queues a game command (the browser check; no menu offers it). */
@@ -99,9 +101,10 @@ const STORE = {
   skin: "unstable.skin",
   muted: "unstable.muted",
   motion: "unstable.motion",
-  difficulty: "unstable.difficulty",
+  // The second key: Medium became the starting level, for everyone once.
+  difficulty: "unstable.difficulty2",
 };
-/** The main menu's difficulty (Playtest-Update section 2): Easy on first launch. */
+/** The main menu's difficulty (Playtest-Update section 2): Medium on first launch. */
 const LEVELS = ["Easy", "Medium", "Hard"] as const;
 const LEVEL_COLORS = ["#79f3b3", "#ffcf6c", "#ff857b"] as const;
 
@@ -545,7 +548,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       receive(JSON.parse(json) as Model);
     },
     wantsModel: false,
-    difficulty: Math.max(0, LEVELS.indexOf((load(STORE.difficulty) ?? "Easy") as (typeof LEVELS)[number])),
+    difficulty: Math.max(0, LEVELS.indexOf((load(STORE.difficulty) ?? "Medium") as (typeof LEVELS)[number])),
     muted,
     skinVersion: 0,
     skinData: "",
@@ -554,6 +557,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       bridge.lastHud = json;
       mission.update(json);
     },
+    backdrop: "",
     mazSkin: "",
     dev(command: string) {
       devQueue.push(command);
@@ -611,11 +615,28 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     .then((url) => {
       worldUrl = url;
       if (visible) world.src = url;
+      return shareBackdrop(url);
     })
     .catch(() => {});
   picture("unstable/logo.webp")
     .then((url) => $<SVGImageElement>("#u-wordmark")?.setAttribute("href", url))
     .catch(() => {});
+
+  /** The home picture for the game: 1280x720, as a PNG (the only kind it reads). */
+  async function shareBackdrop(url: string): Promise<void> {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = 1280;
+    canvas.height = 720;
+    const pen = canvas.getContext("2d");
+    if (!pen) return;
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL("image/png");
+    bridge.backdrop = data.slice(data.indexOf(",") + 1);
+  }
 
   function sound(kind: "enter" | "hover" | "tap" | "start" | "back"): void {
     if (muted || !volume || typeof AudioContext === "undefined") return;
@@ -2207,14 +2228,33 @@ interface Hud {
   caption?: string;
   skip?: string;
   title?: string;
-  passed?: { apples: number; charges: number; pearls: number; tray: number; saved: boolean; next: boolean };
+  passed?: {
+    apples: number;
+    charges: number;
+    pearls: number;
+    tray: number;
+    saved: boolean;
+    next: boolean;
+    replay: boolean;
+  };
   doc?: { title: string; text: string };
   grace?: number;
   missing?: number;
   parry?: boolean;
   prompt?: string;
   objective?: { text: string; icon: string; color: string };
-  marker?: { x: number; y: number; dist: number; icon: string; color: string; edge?: boolean; angle?: number };
+  marker?: {
+    x: number;
+    y: number;
+    dist: number;
+    icon: string;
+    color: string;
+    edge?: boolean;
+    angle?: number;
+    name?: string;
+    fresh?: boolean;
+    turn?: number;
+  };
   music?: { mode: string; epoch: number; parry: number; volume: number; sfx: number; paused: boolean; duck: boolean };
 }
 
@@ -2620,18 +2660,57 @@ function installMission(
     }
     const m = h.marker;
     if (m && !h.cine) {
+      const now = performance.now();
+      const beat = still ? 0 : Math.sin(now / 260);
       const x = m.x * W,
-        y = m.y * H;
+        y = m.y * H + (m.edge ? 0 : beat * 3 * k);
+      const [glow] = HUD_COLORS[m.color] ?? ["#fff"];
+      // The pointer, top middle: always there, turning toward the goal, with its name and distance.
+      const name = (m.name ? m.name + "  " : "") + m.dist + " m";
+      const pw = (name.length * 10 + 74) * k,
+        px = W / 2 - pw / 2;
+      s += panel(px, 22 * k, pw, 46 * k, glow);
+      s += group(
+        "translate(" +
+          (px + 30 * k) +
+          " " +
+          45 * k +
+          ") rotate(" +
+          (m.turn ?? 0) +
+          ") scale(" +
+          k * (m.fresh ? 1.12 + beat * 0.12 : 1) +
+          ")",
+        path("M0 -15L11 11L0 5L-11 11Z", glow, 'stroke="#05060b" stroke-width="2"'),
+      );
+      s += label(name, px + 52 * k, 45 * k, 16 * k, pw - 62 * k);
+      if (m.fresh && !m.edge && !still) {
+        // Just won the gate: rings go out from the marker.
+        const t = (now % 1100) / 1100;
+        s +=
+          '<circle cx="' +
+          x +
+          '" cy="' +
+          y +
+          '" r="' +
+          (18 + t * 46) * k +
+          '" fill="none" stroke="' +
+          glow +
+          '" stroke-width="' +
+          3 * k +
+          '" opacity="' +
+          (1 - t) +
+          '"/>';
+      }
       if (m.edge) {
         const a = ((m.angle ?? 0) * Math.PI) / 180;
         const [light] = HUD_COLORS[m.color] ?? ["#fff"];
         s += group(
           "translate(" + x + " " + y + ") rotate(" + (a * 180) / Math.PI + ")",
-          path("M14 0L-8 -11L-3 0L-8 11Z", light, 'stroke="#05060b" stroke-width="2"'),
+          path("M22 0L-13 -17L-5 0L-13 17Z", light, 'stroke="#05060b" stroke-width="2"'),
         );
       } else {
-        s += glyph(m.icon, m.color, x, y, 26 * k);
-        s += text(m.dist + " m", x, y + 26 * k, 13 * k, "#fff");
+        s += glyph(m.icon, m.color, x, y, 38 * k);
+        s += text(m.dist + " m", x, y + 34 * k, 15 * k, "#fff");
       }
     }
     if (h.prompt && !h.cine) {
@@ -2735,27 +2814,25 @@ function installMission(
     const p = h.passed;
     if (p) {
       s += rect(0, H * 0.26, W, H * 0.42, "#05070d", 0.78);
-      s += text("MISSION PASSED", W / 2, H * 0.34, 46 * k, "#ffd479", "middle", 2);
+      s += text(p.replay ? "REPLAY FINISHED" : "MISSION PASSED", W / 2, H * 0.34, 46 * k, "#ffd479", "middle", 2);
       s += text("The Prison Book", W / 2, H * 0.41, 22 * k, "#fff", "middle");
-      s += label(
-        "+" +
+      if (p.replay) {
+        s += label("Your own inventory is back, just as it was", W / 2, H * 0.48, 16 * k, W * 0.8, "#7cf0a2", "middle");
+      } else {
+        const reward =
+          "+" +
           p.apples +
           " Golden Apples  \u00B7  +" +
           p.charges +
           " Wind Charges  \u00B7  +" +
           p.pearls +
-          " Ender Pearls",
-        W / 2,
-        H * 0.47,
-        16 * k,
-        W * 0.8,
-        "#7cf0a2",
-        "middle",
-      );
-      if (p.tray > 0)
-        s += label(p.tray + " more in your supplies tray", W / 2, H * 0.51, 14 * k, W * 0.6, "#ffd479", "middle");
-      s += label(p.saved ? "Saved" : "Saving\u2026", W / 2, H * 0.55, 13 * k, W * 0.4, "#d3dbe4", "middle");
-      if (p.next) s += text("Mission 02: The Trading Post", W / 2, H * 0.61, 24 * k, "#fff", "middle", 1);
+          " Ender Pearls";
+        s += label(reward, W / 2, H * 0.47, 16 * k, W * 0.8, "#7cf0a2", "middle");
+        if (p.tray > 0)
+          s += label(p.tray + " more in your supplies tray", W / 2, H * 0.51, 14 * k, W * 0.6, "#ffd479", "middle");
+        s += label(p.saved ? "Saved" : "Saving\u2026", W / 2, H * 0.55, 13 * k, W * 0.4, "#d3dbe4", "middle");
+      }
+      if (p.next) s += label("Mission 02 is coming soon", W / 2, H * 0.61, 18 * k, W * 0.6, "#ffd479", "middle");
     }
     next.hidden = !p?.next;
     hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
@@ -2894,15 +2971,15 @@ function installMission(
   next.id = "u-next";
   next.hidden = true;
   next.innerHTML =
-    '<button type="button" data-next="continue">Continue</button>' +
+    '<button type="button" data-next="replay">Play Again</button>' +
     '<button type="button" data-next="inventory">Inventory</button>' +
     '<button type="button" data-next="menu">Main Menu</button>';
   document.body.append(next);
   next.addEventListener("click", (e) => {
     const which = (e.target as HTMLElement).dataset.next;
-    if (which === "menu" || which === "continue") next.hidden = true;
+    if (which === "menu" || which === "replay") next.hidden = true;
     if (which === "menu") act("leave");
-    else if (which === "continue") act("continue");
+    else if (which === "replay") act("replay");
     else if (which === "inventory") act("inventory");
   });
 

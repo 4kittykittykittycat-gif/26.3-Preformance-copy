@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Mon, 21 Dec 2026 16:28:12 -0500
+Subject: [PATCH] gui: The pause menu has no World Options
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+index 1baa56dad6d8303ed6511c2c00317dd6c1328eda..565a04bcbb1eb041b72333e55d052306434115da 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+@@ -131,4 +131,5 @@
+         if (this.minecraft.level != null) {
+-            helper.addChild(this.openScreenButton(OPTIONS, () -> new OptionsScreen(this, this.minecraft.options)));
+-            helper.addChild(this.openScreenButton(WORLD_OPTIONS, () -> new WorldOptionsScreen(this, this.minecraft.level)));
++            // Incari start: no World Options (commands, game mode): Options takes the whole row
++            helper.addChild(Button.builder(OPTIONS, button -> this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options))).width(204).build(), 2);
++            // Incari end
+         }

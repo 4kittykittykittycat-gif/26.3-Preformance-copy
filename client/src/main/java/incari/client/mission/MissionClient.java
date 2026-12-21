@@ -73,7 +73,8 @@ public final class MissionClient {
     private static long graceAt;
     private static long m2At;
     private static long m2DoneAt;
-    private static boolean continueNow;
+    private static boolean replayNow;
+    private static boolean loadoutSent;
     private static int lastReads = -1;
     private static long docAt;
     private static int docShown = -1;
@@ -118,9 +119,9 @@ public final class MissionClient {
             minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         }
         minecraft.gui.toastManager().clear();
-        if (continueNow) {
-            continueNow = false;
-            player.connection.sendCommand("unstable continue");
+        if (replayNow) {
+            replayNow = false;
+            player.connection.sendCommand("unstable replay");
         }
         String dev = bridge.takeDev();
         if (dev.equals("client leave")) {
@@ -147,7 +148,24 @@ public final class MissionClient {
         if (player.isDeadOrDying()) {
             downedAt = Util.getMillis();
         }
+        if (stage == Mission.Stage.BRIEF.ordinal() && !loadoutSent) {
+            loadoutSent = true;
+            sendLoadout(player);
+        }
         if (stage != lastStage) {
+            if (stage == Mission.Stage.BRIEF.ordinal() && lastStage >= 0) {
+                // Again from the start (a replay): the briefing plays anew.
+                briefingDone = false;
+                briefingStarted = false;
+                sentShot = 0;
+                heldShot = 0;
+                passedAt = 0;
+                framesInWorld = 1;
+                worldAt = Util.getMillis();
+                if (minecraft.gui.screen() instanceof MissionCardScreen) {
+                    minecraft.gui.setScreen(null);
+                }
+            }
             if (stage == Mission.Stage.BOOK.ordinal() && lastStage == Mission.Stage.GATE_FIGHT.ordinal()) {
                 clearedAt = Util.getMillis();
             }
@@ -163,7 +181,8 @@ public final class MissionClient {
                 tipAt = Util.getMillis();
             }
             if (stage == Mission.Stage.PASSED.ordinal() && passedAt == 0) {
-                passedAt = Util.getMillis();
+                // Opened already passed: straight to the card.
+                passedAt = Util.getMillis() - (lastStage < 0 ? 9001 : 0);
             }
             if (stage == Mission.Stage.M2_BRIEF.ordinal()) {
                 m2At = Util.getMillis();
@@ -222,13 +241,15 @@ public final class MissionClient {
             passed.addProperty("pearls", Math.max(0, score(level, objective, "rPearls")));
             passed.addProperty("tray", Math.max(0, score(level, objective, "rTray")));
             passed.addProperty("saved", true);
+            boolean replayed = score(level, objective, "rReplay") == 1;
+            passed.addProperty("replay", replayed);
             boolean next = now - passedAt > 9000;
             passed.addProperty("next", next);
             hud.add("passed", passed);
             if (next && minecraft.gui.screen() == null) {
                 minecraft.gui.setScreen(new MissionCardScreen());
             }
-            if (now - passedAt < 9000) {
+            if (now - passedAt < 9000 && !replayed) {
                 boolean found = score(level, objective, "rFound") == 1;
                 double t = (now - passedAt) / 1000.0;
                 if (t > 2.5 && t < 6.0) {
@@ -334,8 +355,8 @@ public final class MissionClient {
         lastLost = lost;
         if (now - bookAt < 2600) {
             hud.addProperty("toast", "Prison coordinates found \u00B7 they\u2019re coming");
-        } else if (now - clearedAt < 2600) {
-            hud.addProperty("toast", "Gate cleared \u00B7 checkpoint saved");
+        } else if (now - clearedAt < 4500) {
+            hud.addProperty("toast", "Gate cleared \u00B7 follow the marker to the vault");
         } else if (now - lostAt < 3200) {
             hud.addProperty("toast", "The book was lost \u00B7 back to the vault");
         } else if (now - tipAt < 6000) {
@@ -366,13 +387,12 @@ public final class MissionClient {
         inv.append("sel=").append(inventory.getSelectedSlot());
         hud.addProperty("inv", inv.toString());
         hud.addProperty("diff", score(level, objective, "#difficulty"));
-        if (minecraft.gui.screen() instanceof CampaignInventoryScreen) {
-            // The Inventory over the game: nothing of the page's on top of it but the music.
-            JsonObject quiet = new JsonObject();
-            quiet.add("music", music);
-            quiet.add("inv", hud.get("inv"));
-            quiet.add("py", hud.get("py"));
-            hud = quiet;
+        net.minecraft.client.gui.screens.Screen open = minecraft.gui.screen();
+        if (open != null && !(open instanceof CutsceneScreen) && !(open instanceof MissionCardScreen)) {
+            // A chest, the inventory or the pause menu is open: nothing of the HUD on top of it.
+            for (String part : new String[] {"marker", "prompt", "doc", "toast", "passed", "caption", "speaker", "title"}) {
+                hud.remove(part);
+            }
         }
         bridge.hud(hud.toString());
     }
@@ -432,9 +452,22 @@ public final class MissionClient {
         }
     }
 
-    /** The mission card's Continue: Mission 02's briefing, with the exact saved loadout. */
-    public static void requestContinue() {
-        continueNow = true;
+    /** The mission card's Play Again: the mission once more, on a copy of the inventory. */
+    public static void requestReplay() {
+        replayNow = true;
+    }
+
+    /** The kit as arranged on the menu, to the server, once, as a new campaign's briefing starts. */
+    private static void sendLoadout(LocalPlayer player) {
+        java.nio.file.Path file = CampaignInventoryScreen.loadoutFile();
+        try {
+            if (java.nio.file.Files.isRegularFile(file)) {
+                player.connection.sendCommand("unstable loadout " + java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8).trim());
+                java.nio.file.Files.deleteIfExists(file);
+            }
+        } catch (java.io.IOException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("Couldn't hand over the kit's arrangement", e);
+        }
     }
 
     /** The mission card's Main Menu: leaves at the next client tick. */
@@ -492,6 +525,7 @@ public final class MissionClient {
         framesInWorld = 0;
         lastStage = -1;
         titleUntil = 0;
+        loadoutSent = false;
     }
 
     /** The one objective line, its marker and the key prompt. */
@@ -502,6 +536,7 @@ public final class MissionClient {
         String color;
         Vec3 target = null;
         String prompt = null;
+        String name = "";
         Mission.Stage[] stages = Mission.Stage.values();
         Mission.Stage current = stage >= 0 && stage < stages.length ? stages[stage] : Mission.Stage.BRIEF;
         switch (current) {
@@ -510,6 +545,7 @@ public final class MissionClient {
                 icon = "diamond";
                 color = "gold";
                 target = at.z > 78 ? GATE : VAULT_ARCH;
+                name = "The Law outpost";
             }
             case GATE_FIGHT -> {
                 text = "Defeat the guards \u00B7 " + Math.max(0, guardsDown) + "/2";
@@ -519,6 +555,7 @@ public final class MissionClient {
                 Vec3 soldier = nearestLawSoldier(minecraft, player);
                 if (soldier != null && soldier.distanceTo(at) > 6) {
                     target = soldier.add(0, 2.2, 0);
+                    name = "Law guard";
                 }
             }
             case BOOK -> {
@@ -526,6 +563,7 @@ public final class MissionClient {
                 icon = "book";
                 color = "gold";
                 target = at.z > 12 ? VAULT_ARCH : CHEST;
+                name = at.z > 12 ? "The vault" : "Vault chest";
                 if (at.distanceTo(CHEST) < 4.5) {
                     prompt = key(minecraft.options.keyUse) + " \u2022 Open the chest";
                 }
@@ -546,6 +584,7 @@ public final class MissionClient {
                 color = "green";
                 boolean inVault = Math.abs(at.x) < 23.5 && at.z > -23.5 && at.z < 11.5;
                 boolean inBack = at.x < -36 && at.z < -34;
+                name = inVault ? "Way out" : inBack ? "Marked barrel" : "Red awning";
                 if (inVault) {
                     target = WEST_WAY;
                 } else if (!inBack) {
@@ -599,6 +638,7 @@ public final class MissionClient {
             icon = "book";
             color = "red";
             target = droppedBook(minecraft);
+            name = "The book";
             prompt = null;
         }
         JsonObject line = new JsonObject();
@@ -610,7 +650,16 @@ public final class MissionClient {
             hud.addProperty("prompt", prompt);
         }
         if (target != null) {
-            hud.add("marker", project(minecraft, target, icon, color));
+            JsonObject marker = project(minecraft, target, icon, color);
+            marker.addProperty("name", name);
+            // Fresh from the gate fight: the marker calls for attention.
+            marker.addProperty("fresh", Util.getMillis() - clearedAt < 8000);
+            // Which way to turn, in degrees (0 ahead, 90 to the right).
+            double yaw = Math.toRadians(player.getYRot());
+            double ahead = -Math.sin(yaw) * (target.x - at.x) + Math.cos(yaw) * (target.z - at.z);
+            double right = -Math.cos(yaw) * (target.x - at.x) - Math.sin(yaw) * (target.z - at.z);
+            marker.addProperty("turn", Math.round(Math.toDegrees(Math.atan2(right, ahead))));
+            hud.add("marker", marker);
         }
     }
 

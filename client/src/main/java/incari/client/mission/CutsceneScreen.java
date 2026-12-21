@@ -1,5 +1,6 @@
 package incari.client.mission;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -64,7 +65,8 @@ final class CutsceneScreen extends Screen {
     @Override
     public boolean keyPressed(final KeyEvent event) {
         int key = event.key();
-        if (key == 32 || key == 257 || key == 256 || key == 335) {
+        if (key == InputConstants.KEY_SPACE || key == InputConstants.KEY_RETURN
+                || key == InputConstants.KEY_NUMPADENTER || key == InputConstants.KEY_ESCAPE) {
             press(key);
         }
         return true;

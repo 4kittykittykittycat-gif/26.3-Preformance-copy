@@ -26,6 +26,8 @@ public final class LocalSkin {
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("unstable", "skins/local");
 
     private static @Nullable PlayerSkin skin;
+    private static @Nullable DynamicTexture texture;
+    private static int serial;
 
     private LocalSkin() {}
 
@@ -43,8 +45,28 @@ public final class LocalSkin {
         return own != null ? own : net.minecraft.client.resources.DefaultPlayerSkin.get(Minecraft.getInstance().getUser().getProfileId());
     }
 
+    /** Goes up with each change of the uploaded skin. */
+    static int serial() {
+        return serial;
+    }
+
+    /** A copy of a skin's 64x64 pixels: the uploaded one's, else the game's own texture's. */
+    static NativeImage pixels(PlayerSkin of) throws java.io.IOException {
+        DynamicTexture own = texture;
+        if (own != null && of.body().texturePath().equals(TEXTURE)) {
+            NativeImage copy = new NativeImage(64, 64, true);
+            copy.copyFrom(own.getPixels());
+            return copy;
+        }
+        try (java.io.InputStream in = Minecraft.getInstance().getResourceManager().open(of.body().texturePath())) {
+            return NativeImage.read(in);
+        }
+    }
+
     /** Takes the uploaded PNG (base64), or "" to go back to the game's own skin. */
     static void update(String base64, boolean slim) {
+        serial++;
+        texture = null;
         if (base64.isEmpty()) {
             skin = null;
             Minecraft.getInstance().getTextureManager().release(TEXTURE);
@@ -54,7 +76,9 @@ public final class LocalSkin {
             NativeImage image = SkinTextureDownloader.processLegacySkin(
                     NativeImage.read(Base64.getDecoder().decode(base64)), "the uploaded skin");
             // Registering again under the same id closes the texture it replaces.
-            Minecraft.getInstance().getTextureManager().register(TEXTURE, new DynamicTexture(TEXTURE::toString, image));
+            DynamicTexture made = new DynamicTexture(TEXTURE::toString, image);
+            Minecraft.getInstance().getTextureManager().register(TEXTURE, made);
+            texture = made;
             skin = PlayerSkin.insecure(
                     new ClientAsset.ResourceTexture(TEXTURE, TEXTURE),
                     null,

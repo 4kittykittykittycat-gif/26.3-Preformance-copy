@@ -139,6 +139,37 @@ final class MissionKit {
         return false;
     }
 
+    /** Marks gear taken from the Law: it's the player's to keep only once the mission is passed. */
+    static ItemStack loot(ItemStack stack) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("unstable_item", "law_loot");
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    static boolean isLoot(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && "law_loot".equals(data.copyTag().getStringOr("unstable_item", ""));
+    }
+
+    /** The mission is passed: the Law's gear is the player's own now, and stacks with the rest. */
+    static void keepLoot(Inventory inventory) {
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!isLoot(stack)) {
+                continue;
+            }
+            ItemStack kept = stack.copy();
+            kept.remove(DataComponents.CUSTOM_DATA);
+            if (kept.getMaxStackSize() > 1) {
+                inventory.setItem(i, ItemStack.EMPTY);
+                Mission.addTo(inventory, kept);
+            } else {
+                inventory.setItem(i, kept);
+            }
+        }
+    }
+
     /** This run's genuine book. */
     static boolean isBook(ItemStack stack, int run) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);

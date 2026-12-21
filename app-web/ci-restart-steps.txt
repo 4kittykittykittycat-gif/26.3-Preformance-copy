@@ -28,14 +28,14 @@ sleep:900
 eval:document.querySelector('[data-act=done]')?.dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:900
 until:!!document.querySelector('[data-act=start]')
-# In play: the campaign reopens where it was (Mission 02 done), the stash still cleared.
+# In play: the campaign reopens where it was (Mission 01 passed), the stash still cleared.
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:20000
-until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Trading Outpost open \u00B7 Oskar trades with you'
+until:(JSON.parse(window.__unstable.lastHud || '{}').passed || {}).next === true
 # The menu's edits came with it (the campaign's inventory is the one the player holds), nothing given twice.
-until:/(^| )8=ender_pearlx4 /.test(JSON.parse(window.__unstable.lastHud).inv) && /paperx1/.test(JSON.parse(window.__unstable.lastHud).inv)
+until:/(^| )8=ender_pearlx4 /.test(JSON.parse(window.__unstable.lastHud).inv)
 eval:JSON.parse(window.__unstable.lastHud).inv
-shot:build/ci-shots/91-mission-02-after-reload.png
+shot:build/ci-shots/91-passed-after-reload.png
 # The stash, changed for good: the sealed record on the barrel (no second book).
 eval:window.__unstable.dev('unstable dev stash')
 sleep:3000
@@ -47,7 +47,8 @@ until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
 down:Space
 sleep:1000
 up:Space
-sleep:2000
+sleep:1200
+assert:!JSON.parse(window.__unstable.lastHud).cine
 eval:JSON.stringify({o: JSON.parse(window.__unstable.lastHud).objective, cine: JSON.parse(window.__unstable.lastHud).cine})
 eval:window.__unstable.dev('unstable dev gate')
 sleep:2500
@@ -59,6 +60,15 @@ sleep:150
 until:JSON.parse(window.__unstable.lastHud).py > window.__y0 + 0.3
 up:KeyJ
 shot:build/ci-shots/92-restart-jump.png
+# The guards' gear, picked up and carried through: the player's own once the mission is passed.
+until:/^Defeat the guards/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev killguard 0')
+eval:window.__unstable.dev('unstable dev killguard 1')
+sleep:2000
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+eval:window.__unstable.dev('unstable dev pickup')
+sleep:1200
+until:/diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud).inv)
 # The reward with a full inventory (a fresh run, developer restart): what doesn't fit waits in the tray.
 eval:window.__unstable.dev('unstable dev book')
 sleep:2500
@@ -79,6 +89,8 @@ sleep:2500
 eval:window.__unstable.dev('unstable dev deliver')
 sleep:2000
 until:JSON.parse(window.__unstable.lastHud).passed && JSON.parse(window.__unstable.lastHud).passed.tray > 0
+until:/diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud).inv)
+eval:JSON.parse(window.__unstable.lastHud).inv
 eval:JSON.stringify(JSON.parse(window.__unstable.lastHud).passed)
 sleep:1500
 shot:build/ci-shots/93-reward-overflow.png

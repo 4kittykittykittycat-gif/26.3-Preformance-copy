@@ -115,6 +115,11 @@ public final class Unstable {
             LocalSkin.update(menu.skinData(), menu.skinSlim());
         }
 
+        String backdrop = menu.takeBackdrop();
+        if (!backdrop.isEmpty()) {
+            Backdrop.update(backdrop);
+        }
+
         if (screen instanceof incari.client.mission.CampaignInventoryScreen inventory) {
             // The browser check's inventory moves (the page's developer hook).
             String dev = menu.takeDev();
@@ -130,13 +135,14 @@ public final class Unstable {
             // In a world, the page's mission card: back to the main menu (saved already, never mid-frame).
             switch (action) {
                 case "leave" -> incari.client.mission.MissionClient.requestLeave();
-                case "continue" -> incari.client.mission.MissionClient.requestContinue();
+                case "replay" -> incari.client.mission.MissionClient.requestReplay();
                 case "inventory" -> {
-                    // A live world owns the inventory: the menu's view only reads.
-                    incari.client.mission.CampaignInventoryScreen inventory = new incari.client.mission.CampaignInventoryScreen(
-                            screen == null ? new incari.client.unstable.UnstableMenuScreen() : screen, StoryWorld.FOLDER, false);
-                    minecraft.gui.setScreen(inventory);
-                    LOGGER.info("[Unstable] Inventory opened in play: {}", inventory.describe());
+                    // In a world, the game's own inventory: every move is live and saved by the world.
+                    net.minecraft.client.player.LocalPlayer player = minecraft.player;
+                    if (player != null) {
+                        minecraft.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(player));
+                        LOGGER.info("[Unstable] Inventory opened in play");
+                    }
                 }
                 default -> {}
             }

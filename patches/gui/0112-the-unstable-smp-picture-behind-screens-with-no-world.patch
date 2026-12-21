@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Mon, 21 Dec 2026 16:28:12 -0500
+Subject: [PATCH] gui: The Unstable SMP picture behind screens with no world
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/screens/Screen.java b/src/main/java/net/minecraft/client/gui/screens/Screen.java
+index bf95d2376e54d4493349ef22d9ff72c2fee3326d..05f2caf3d63d7c070dfcb0f64c4fc7f85ddc1f20 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/Screen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/Screen.java
+@@ -402,2 +402,7 @@
+     protected void extractPanorama(final GuiGraphicsExtractor graphics, final float a) {
++        // Incari start: the main menu's picture behind every screen with no world
++        if (incari.client.unstable.Backdrop.draw(graphics, this.width, this.height)) {
++            return;
++        }
++        // Incari end
+         this.minecraft.gameRenderer.panorama().extractRenderState(graphics, this.width, this.height);

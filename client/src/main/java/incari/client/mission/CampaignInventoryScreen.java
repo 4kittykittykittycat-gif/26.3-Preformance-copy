@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,8 +36,9 @@ import org.slf4j.Logger;
  * the hotbar. Every move is checked (armour only where it's worn, stacks within their size, the
  * item totals unchanged) and written at once as one change with a new revision; a change made
  * elsewhere since this opened is never overwritten. Escape, losing focus or letting go outside a
- * slot puts a held stack back. Before the campaign exists it shows the starting kit, read only; a
- * second tab only reads. Client, render thread; no world open.
+ * slot puts a held stack back. Before the campaign exists it holds the starting kit, which can be
+ * arranged the same way and is given as arranged; a second tab only reads. Client, render thread;
+ * no world open (in a world the game's own inventory is used).
  */
 public final class CampaignInventoryScreen extends Screen {
 
@@ -74,39 +76,12 @@ public final class CampaignInventoryScreen extends Screen {
         this.writable = writable;
         this.file = Minecraft.getInstance().getLevelSource().getBaseDir().resolve(folder).resolve("unstable-mission.json");
         Arrays.fill(this.slots, CampaignInventory.EMPTY);
-        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
-        net.minecraft.client.multiplayer.ClientLevel level = Minecraft.getInstance().level;
-        if (player != null && level != null) {
-            // In play the world's server holds the campaign: this shows the inventory it keeps, read only.
-            this.live(player, level);
-        } else {
-            this.load();
-        }
+        this.load();
     }
 
-    private void live(net.minecraft.client.player.LocalPlayer player, net.minecraft.client.multiplayer.ClientLevel level) {
-        this.preview = false;
-        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
-        net.minecraft.world.item.Item.TooltipContext context = net.minecraft.world.item.Item.TooltipContext.of(level);
-        for (int i = 0; i < Math.min(CampaignInventory.SLOTS, inventory.getContainerSize()); i++) {
-            net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
-            if (!stack.isEmpty()) {
-                this.slots[i] = CampaignInventory.live(stack, context);
-            }
-        }
-        this.selected = inventory.getSelectedSlot();
-        net.minecraft.world.scores.Objective objective = level.getScoreboard().getObjective(Mission.OBJECTIVE);
-        if (objective != null) {
-            net.minecraft.world.scores.ReadOnlyScoreInfo bits = level.getScoreboard().getPlayerScoreInfo(
-                    net.minecraft.world.scores.ScoreHolder.forNameOnly("docs"), objective);
-            int found = bits == null ? 0 : bits.value();
-            for (int i = 0; i < Mission.DOCS.length; i++) {
-                if ((found & (1 << i)) != 0) {
-                    this.documents.add(MissionClient.DOC_TEXT[i]);
-                }
-            }
-        }
-        this.setStatus("In play: changes are saved as you go. Edit it here from the main menu.", 0xFFD3DBE4);
+    /** The starting kit's arrangement, kept until the campaign is made (MissionClient hands it over). */
+    static Path loadoutFile() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("unstable-loadout.txt");
     }
 
     // The file.
@@ -181,6 +156,18 @@ public final class CampaignInventoryScreen extends Screen {
             view.addProperty("id", row[1]);
             view.addProperty("count", Integer.parseInt(row[2]));
             view.addProperty("glint", !row[3].isEmpty() && !row[1].endsWith("shield"));
+            int slot = Integer.parseInt(row[0]);
+            view.addProperty("maxStack", row[1].endsWith("ender_pearl") ? 16 : slot < 2 || slot >= CampaignInventory.MAIN_END ? 1 : 64);
+            String wear = switch (slot) {
+                case 36 -> "feet";
+                case 37 -> "legs";
+                case 38 -> "chest";
+                case 39 -> "head";
+                default -> "";
+            };
+            if (!wear.isEmpty()) {
+                view.addProperty("wear", wear);
+            }
             JsonArray lines = new JsonArray();
             for (String line : row[3].split("\\|", -1)) {
                 if (!line.isEmpty()) {
@@ -194,14 +181,58 @@ public final class CampaignInventoryScreen extends Screen {
             raw.addProperty("count", Integer.parseInt(row[2]));
             entry.add("raw", raw);
             entry.add("view", view);
-            this.slots[Integer.parseInt(row[0])] = entry;
+            this.slots[slot] = entry;
         }
-        this.setStatus("Your starting kit: given once, when you start your journey", 0xFFFFD479);
+        this.arrange();
+        this.setStatus(this.writable ? "Your starting kit. Arrange it how you like." : "Read only: the game is open in another tab", 0xFFFFD479);
+    }
+
+    /** Puts the kit back as it was last arranged; an arrangement that isn't exactly the kit is ignored. */
+    private void arrange() {
+        try {
+            if (!Files.isRegularFile(loadoutFile())) {
+                return;
+            }
+            JsonObject[] next = new JsonObject[CampaignInventory.SLOTS];
+            Arrays.fill(next, CampaignInventory.EMPTY);
+            for (String part : Files.readString(loadoutFile(), StandardCharsets.UTF_8).trim().split(";", -1)) {
+                String[] field = part.split(",", -1);
+                int slot = Integer.parseInt(field[0]);
+                for (JsonObject entry : this.slots) {
+                    if (!CampaignInventory.isEmpty(entry) && id(entry).equals("minecraft:" + field[1])) {
+                        next[slot] = CampaignInventory.withCount(entry, Integer.parseInt(field[2]));
+                    }
+                }
+                if (!CampaignInventory.fits(next[slot], slot)) {
+                    return;
+                }
+            }
+            if (CampaignInventory.totals(next, List.of()).equals(CampaignInventory.totals(this.slots, List.of()))) {
+                this.slots = next;
+            }
+        } catch (Exception e) {
+            LOGGER.warn("Couldn't read the kit's arrangement", e);
+        }
+    }
+
+    private static String id(JsonObject entry) {
+        return entry.getAsJsonObject("view").get("id").getAsString();
+    }
+
+    private void saveArrangement() throws java.io.IOException {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < CampaignInventory.SLOTS; i++) {
+            if (!CampaignInventory.isEmpty(this.slots[i])) {
+                out.append(out.isEmpty() ? "" : ";").append(i).append(',').append(id(this.slots[i]).replace("minecraft:", ""))
+                        .append(',').append(CampaignInventory.count(this.slots[i]));
+            }
+        }
+        Files.writeString(loadoutFile(), out.toString(), StandardCharsets.UTF_8);
     }
 
     /** One committed change: checked, then written whole with the next revision, or refused. */
     private boolean commit() {
-        if (this.preview || !this.writable) {
+        if (!this.writable) {
             return false;
         }
         Map<String, Integer> before = this.beforeSlots.length == 0
@@ -217,6 +248,12 @@ public final class CampaignInventoryScreen extends Screen {
         }
         this.setStatus("Saving\u2026", 0xFFD3DBE4);
         try {
+            if (this.preview) {
+                this.saveArrangement();
+                this.setStatus("Saved. You'll start with it like this.", 0xFF7CF0A2);
+                LOGGER.info("[Unstable] Kit arranged: {}", this.describe());
+                return true;
+            }
             JsonObject json = JsonParser.parseString(Files.readString(this.file, StandardCharsets.UTF_8)).getAsJsonObject();
             JsonObject current = json.getAsJsonObject("inventory");
             if (current == null || current.get("revision").getAsInt() != this.revision) {
@@ -344,12 +381,12 @@ public final class CampaignInventoryScreen extends Screen {
         int x = this.left(), y = this.top();
         // The uploaded skin (drag to turn it); the worn armour shows in the slots beside it.
         net.minecraft.client.gui.components.PlayerSkinWidget avatar = this.avatar = new net.minecraft.client.gui.components.PlayerSkinWidget(
-                66, 96, Minecraft.getInstance().getEntityModels(), incari.client.unstable.LocalSkin::current);
+                66, 96, Minecraft.getInstance().getEntityModels(), this::avatarSkin);
         avatar.setPosition(x + 11, y + 46);
         this.addRenderableWidget(avatar);
-        this.addRenderableWidget(Button.builder(Component.literal("Items"), b -> this.showDocuments = false).bounds(x + 8, y + 18, 60, 18).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Documents"), b -> this.showDocuments = true).bounds(x + 72, y + 18, 70, 18).build());
-        Button again = Button.builder(Component.literal("Retry"), b -> {
+        this.addRenderableWidget(styled(Component.literal("Items"), b -> this.showDocuments = false).bounds(x + 8, y + 18, 60, 18).build());
+        this.addRenderableWidget(styled(Component.literal("Documents"), b -> this.showDocuments = true).bounds(x + 72, y + 18, 70, 18).build());
+        Button again = styled(Component.literal("Retry"), b -> {
                     this.beforeSlots = this.slots.clone();
                     this.beforeTray = new ArrayList<>(this.tray);
                     this.commit();
@@ -360,8 +397,66 @@ public final class CampaignInventoryScreen extends Screen {
                 .build();
         again.visible = false;
         this.retry = this.addRenderableWidget(again);
-        this.addRenderableWidget(Button.builder(Component.literal("Export"), b -> this.export()).bounds(x + 62, y + H - 26, 50, 18).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Done"), b -> this.onClose()).bounds(x + W - 78, y + H - 26, 70, 18).build());
+        this.addRenderableWidget(styled(Component.literal("Export"), b -> this.export()).bounds(x + 62, y + H - 26, 50, 18).build());
+        this.addRenderableWidget(styled(Component.literal("Done"), b -> this.onClose()).bounds(x + W - 78, y + H - 26, 70, 18).build());
+    }
+
+    private static Styled.Builder styled(Component label, Button.OnPress press) {
+        return new Styled.Builder(label, press);
+    }
+
+    /** A button in the main menu's colours. */
+    private static final class Styled extends Button {
+
+        Styled(int x, int y, int width, int height, Component label, Button.OnPress press) {
+            super(x, y, width, height, label, press, DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected void extractContents(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+            boolean lit = this.isHoveredOrFocused();
+            int x = this.getX(), y = this.getY(), r = x + this.getWidth(), b = y + this.getHeight();
+            graphics.fill(x, y + 1, r, b + 1, 0xFF05060B);
+            graphics.fill(x, y, r, b, lit ? 0xFFFFD479 : 0xFF6C7BB8);
+            graphics.fill(x + 1, y + 1, r - 1, b - 1, lit ? 0xFF34406E : 0xFF1C2440);
+            graphics.fill(x + 1, y + 1, r - 1, y + 2, 0x40FFFFFF);
+            graphics.centeredText(Minecraft.getInstance().font, this.getMessage(), x + this.getWidth() / 2, y + (this.getHeight() - 8) / 2, 0xFFFFFFFF);
+        }
+
+        /** As the game's own builder, for the few calls used here. */
+        private static final class Builder {
+            private final Component label;
+            private final Button.OnPress press;
+            private int x;
+            private int y;
+            private int width;
+            private int height;
+
+            Builder(Component label, Button.OnPress press) {
+                this.label = label;
+                this.press = press;
+            }
+
+            Builder bounds(int x, int y, int width, int height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                return this;
+            }
+
+            Button build() {
+                return new Styled(this.x, this.y, this.width, this.height, this.label, this.press);
+            }
+        }
+    }
+
+    private net.minecraft.world.entity.player.PlayerSkin avatarSkin() {
+        List<String> worn = new ArrayList<>();
+        for (int slot = 39; slot >= 36; slot--) {
+            worn.add(CampaignInventory.isEmpty(this.slots[slot]) ? "" : id(this.slots[slot]));
+        }
+        return incari.client.unstable.ArmoredSkin.of(worn);
     }
 
     private void export() {
@@ -378,7 +473,7 @@ public final class CampaignInventoryScreen extends Screen {
     // Moves.
 
     private boolean editable() {
-        return this.writable && !this.preview && !this.showDocuments;
+        return this.writable && !this.showDocuments;
     }
 
     private void take(int slot, int count) {
@@ -513,10 +608,16 @@ public final class CampaignInventoryScreen extends Screen {
             return true;
         }
         int slot = this.slotAt(event.x(), event.y());
-        if (!this.editable() || slot == Integer.MIN_VALUE) {
+        if (!this.editable() || (event.button() != InputConstants.MOUSE_BUTTON_LEFT && event.button() != InputConstants.MOUSE_BUTTON_RIGHT)) {
             return false;
         }
-        boolean right = event.button() == 1;
+        if (slot == Integer.MIN_VALUE) {
+            // Outside every slot: a held stack goes back.
+            this.cancel();
+            return false;
+        }
+        // The game's button numbers: 1 left, 2 middle, 3 right (InputConstants).
+        boolean right = event.button() == InputConstants.MOUSE_BUTTON_RIGHT;
         if (CampaignInventory.isEmpty(this.carried)) {
             JsonObject entry = this.get(slot);
             if (CampaignInventory.isEmpty(entry)) {
@@ -572,12 +673,11 @@ public final class CampaignInventoryScreen extends Screen {
             return true;
         }
         int key = event.key();
-        if (this.editable() && key >= 49 && key <= 57 && CampaignInventory.isEmpty(this.carried)) {
+        if (this.editable() && key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9 && CampaignInventory.isEmpty(this.carried)) {
             // 1-9 over a slot: swap with that hotbar place.
             Minecraft minecraft = Minecraft.getInstance();
-            double scale = (double) minecraft.getWindow().getGuiScaledWidth() / minecraft.getWindow().getScreenWidth();
-            int slot = this.slotAt(minecraft.mouseHandler.xpos() * scale, minecraft.mouseHandler.ypos() * scale);
-            int hotbar = key - 49;
+            int slot = this.slotAt(minecraft.mouseHandler.getScaledXPos(minecraft.getWindow()), minecraft.mouseHandler.getScaledYPos(minecraft.getWindow()));
+            int hotbar = key - InputConstants.KEY_1;
             if (slot != Integer.MIN_VALUE && slot != hotbar) {
                 JsonObject a = this.get(slot), b = this.slots[hotbar];
                 if (CampaignInventory.fits(b, slot) && (slot >= 0 || CampaignInventory.isEmpty(b))) {
@@ -616,7 +716,7 @@ public final class CampaignInventoryScreen extends Screen {
         }
         super.extractRenderState(graphics, mouseX, mouseY, a);
         int x = this.left(), y = this.top();
-        graphics.text(this.font, this.preview ? "Inventory \u00B7 preview" : "Inventory", x + 8, y + 6, 0xFFFFFFFF);
+        graphics.text(this.font, this.preview ? "Inventory \u00B7 starting kit" : "Inventory", x + 8, y + 6, 0xFFFFFFFF);
         if (this.showDocuments) {
             this.drawDocuments(graphics, x, y);
         } else {
@@ -631,7 +731,11 @@ public final class CampaignInventoryScreen extends Screen {
 
     @Override
     public void extractBackground(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
-        super.extractBackground(graphics, mouseX, mouseY, a);
+        // The main menu's own picture, a little darker, instead of the game's gray.
+        if (!incari.client.unstable.Backdrop.draw(graphics, this.width, this.height)) {
+            graphics.fillGradient(0, 0, this.width, this.height, 0xFF1D2350, 0xFF0A0C1E);
+        }
+        graphics.fill(0, 0, this.width, this.height, 0x59050814);
         int x = this.left(), y = this.top();
         graphics.fill(x - 2, y - 2, x + W + 2, y + H + 2, 0xFF05060B);
         graphics.fill(x, y, x + W, y + H, 0xF0141A26);
@@ -649,22 +753,26 @@ public final class CampaignInventoryScreen extends Screen {
                 continue;
             }
             boolean chosen = slot == this.selected;
-            graphics.fill(p[0], p[1], p[0] + S, p[1] + S, chosen ? 0xFFFFD479 : 0xFF373B46);
-            graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0xFF8B8B8B);
+            graphics.fill(p[0], p[1], p[0] + S, p[1] + S, chosen ? 0xFFFFD479 : 0xFF4A5684);
+            graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0xFF222B4A);
             JsonObject entry = this.get(slot);
             if (!CampaignInventory.isEmpty(entry)) {
                 this.drawEntry(graphics, entry, p[0] + 1, p[1] + 1);
             } else if (slot >= 36) {
                 // The armour and offhand places, marked when empty.
                 String[] marks = {"F", "L", "C", "H", "O"};
-                graphics.centeredText(this.font, marks[slot - 36], p[0] + 9, p[1] + 5, 0xFF5A5F6A);
+                graphics.centeredText(this.font, marks[slot - 36], p[0] + 9, p[1] + 5, 0xFF59648F);
             }
             if (mouseX >= p[0] && mouseX < p[0] + S && mouseY >= p[1] && mouseY < p[1] + S) {
-                graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0x80FFFFFF);
+                graphics.fill(p[0] + 1, p[1] + 1, p[0] + S - 1, p[1] + S - 1, 0x40FFFFFF);
                 if (!CampaignInventory.isEmpty(entry) && CampaignInventory.isEmpty(this.carried)) {
                     graphics.setComponentTooltipForNextFrame(this.font, this.tooltip(entry), mouseX, mouseY);
                 }
             }
+        }
+        if (this.tray.isEmpty() && this.writable) {
+            graphics.text(this.font, "Shift-click moves a stack", x + 112, y + 134, 0xFF8B96C0);
+            graphics.text(this.font, "Right-click splits it", x + 112, y + 144, 0xFF8B96C0);
         }
         if (!this.tray.isEmpty()) {
             graphics.text(this.font, "Supplies tray \u00B7 move these into your inventory", x + 112, y + 134, 0xFFFFD479);
@@ -681,15 +789,23 @@ public final class CampaignInventoryScreen extends Screen {
     private void drawEntry(GuiGraphicsExtractor graphics, JsonObject entry, int x, int y) {
         JsonObject view = entry.getAsJsonObject("view");
         Identifier id = Identifier.parse(view.get("id").getAsString());
-        TextureAtlasSprite sprite = sprite(id);
-        if (sprite != null) {
+        boolean isShield = id.getPath().equals("shield");
+        TextureAtlasSprite sprite = isShield ? null : sprite(id);
+        if (isShield) {
+            // The Law's shield, front on: its frame, the white field and the yellow flower.
+            shield(graphics, "shield_base", x, y, 0xFFFFFFFF);
+            shield(graphics, "base", x, y, 0xFFF9FFFE);
+            shield(graphics, "flower", x, y, 0xFFFED83D);
+        } else if (sprite != null) {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16);
+            if (view.has("glint") && view.get("glint").getAsBoolean()) {
+                // Enchanted: a slow violet sheen on the item itself.
+                double pulse = 0.5 + 0.5 * Math.sin(net.minecraft.util.Util.getMillis() / 700.0 + x * 0.05);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16, (int) (0x30 + 0x58 * pulse) << 24 | 0xB060FF);
+            }
         } else {
             graphics.fill(x + 2, y + 2, x + 14, y + 14, 0xFF4A5060);
             graphics.centeredText(this.font, id.getPath().substring(0, 1).toUpperCase(java.util.Locale.ROOT), x + 8, y + 4, 0xFFFFFFFF);
-        }
-        if (view.has("glint") && view.get("glint").getAsBoolean()) {
-            graphics.fill(x, y, x + 16, y + 16, 0x337A3CFF);
         }
         if (view.has("maxDamage") && view.get("damage").getAsInt() > 0) {
             int max = Math.max(1, view.get("maxDamage").getAsInt());
@@ -706,10 +822,15 @@ public final class CampaignInventoryScreen extends Screen {
         }
     }
 
+    private static void shield(GuiGraphicsExtractor graphics, String layer, int x, int y, int color) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace("textures/entity/shield/" + layer + ".png"),
+                x + 4, y, 1.0F, 1.0F, 9, 16, 12, 22, 64, 64, color);
+    }
+
     /** The item's texture, else its block's; null when neither is there (a model drawn another way). */
     private static @Nullable TextureAtlasSprite sprite(Identifier id) {
         net.minecraft.client.resources.model.sprite.AtlasManager atlases = Minecraft.getInstance().getAtlasManager();
-        String path = id.getPath().equals("shield") ? "shield_base" : id.getPath();
+        String path = id.getPath();
         for (Identifier[] look : new Identifier[][] {
             {net.minecraft.data.AtlasIds.ITEMS, id.withPath("item/" + path)},
             {net.minecraft.data.AtlasIds.BLOCKS, id.withPath("block/" + path)},
@@ -795,7 +916,7 @@ public final class CampaignInventoryScreen extends Screen {
                 case "click", "right", "shift" -> {
                     int[] p = this.at(Integer.parseInt(part[2]));
                     if (p.length == 2) {
-                        int button = part[1].equals("right") ? 1 : 0;
+                        int button = part[1].equals("right") ? InputConstants.MOUSE_BUTTON_RIGHT : InputConstants.MOUSE_BUTTON_LEFT;
                         int modifiers = part[1].equals("shift") ? 1 : 0;
                         MouseButtonEvent event = new MouseButtonEvent(p[0] + 9, p[1] + 9,
                                 new net.minecraft.client.input.MouseButtonInfo(button, modifiers));
@@ -806,8 +927,8 @@ public final class CampaignInventoryScreen extends Screen {
                 case "drag" -> {
                     int[] from = this.at(Integer.parseInt(part[2])), to = this.at(Integer.parseInt(part[3]));
                     if (from.length == 2 && to.length == 2) {
-                        this.mouseClicked(new MouseButtonEvent(from[0] + 9, from[1] + 9, new net.minecraft.client.input.MouseButtonInfo(0, 0)), false);
-                        this.mouseReleased(new MouseButtonEvent(to[0] + 9, to[1] + 9, new net.minecraft.client.input.MouseButtonInfo(0, 0)));
+                        this.mouseClicked(new MouseButtonEvent(from[0] + 9, from[1] + 9, new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false);
+                        this.mouseReleased(new MouseButtonEvent(to[0] + 9, to[1] + 9, new net.minecraft.client.input.MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)));
                     }
                 }
                 case "key" -> {

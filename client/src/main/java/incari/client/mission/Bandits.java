@@ -199,6 +199,60 @@ final class Bandits {
         }
     }
 
+    /** Leaves one living body for each ID still standing: extras and those already down are removed. */
+    void tidy(ServerLevel level, Set<Integer> gone) {
+        boolean[] seen = new boolean[this.kind.count()];
+        List<Entity> remove = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (!entity.isAlive() || !entity.entityTags().contains(this.kind.tag())) {
+                continue;
+            }
+            for (int id = 0; id < seen.length; id++) {
+                if (entity.entityTags().contains(this.kind.tag() + "_" + id)) {
+                    if (seen[id] || gone.contains(id)) {
+                        remove.add(entity);
+                    }
+                    seen[id] = true;
+                }
+            }
+        }
+        remove.forEach(Entity::discard);
+    }
+
+    /** What the fallen one was wearing and carrying, dropped where it fell (marked: kept only if the mission is passed). */
+    int dropLoot(ServerLevel level, int id) {
+        Brain brain = this.brains[id];
+        Mannequin body = brain == null ? null : brain.body;
+        if (brain == null || body == null) {
+            return 0;
+        }
+        List<ItemStack> loot = new ArrayList<>();
+        loot.add(sword(brain));
+        for (EquipmentSlot slot : new EquipmentSlot[] {
+            EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+        }) {
+            loot.add(body.getItemBySlot(slot).copy());
+        }
+        loot.add(new ItemStack(Items.DIAMOND_PICKAXE));
+        loot.add(new ItemStack(Items.GOLDEN_APPLE, Math.max(0, brain.gaps)));
+        loot.add(new ItemStack(Items.COOKED_BEEF, Math.max(0, brain.steak)));
+        RandomSource random = level.getRandom();
+        int dropped = 0;
+        for (ItemStack stack : loot) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(
+                    level, body.getX(), body.getY() + 0.8, body.getZ(), MissionKit.loot(stack));
+            item.setDeltaMovement((random.nextDouble() - 0.5) * 0.25, 0.22, (random.nextDouble() - 0.5) * 0.25);
+            item.setPickUpDelay(15);
+            item.setUnlimitedLifetime();
+            level.addFreshEntity(item);
+            dropped++;
+        }
+        return dropped;
+    }
+
     /** Moves and fights; returns the IDs of bandits that fell this tick. */
     List<Integer> tick(ServerLevel level, ServerPlayer player, Set<Integer> down) {
         this.tick++;
@@ -230,6 +284,7 @@ final class Bandits {
                         this.brains[id].sword = alive[id].getMainHandItem().copy();
                     }
                 }
+                this.brains[id].body = alive[id];
             }
         }
         this.chooseEngaged(alive, player);
@@ -897,6 +952,8 @@ final class Bandits {
         int mines;
         int eats;
         @Nullable ItemStack sword;
+        /** The body last seen alive (its gear is what drops). */
+        @Nullable Mannequin body;
         @Nullable Vec3 last;
         List<BlockPos> path = List.of();
         int next;

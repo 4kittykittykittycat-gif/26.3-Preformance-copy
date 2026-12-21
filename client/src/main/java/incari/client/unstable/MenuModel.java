@@ -470,7 +470,7 @@ final class MenuModel {
         }
         if (wanted(only, "ctrl")) {
             p = page(out, "ctrl", Component.translatable("controls.title"), "clownpierce-castle");
-            Page.Tab tab = p.tab("Controls")
+            p.tab("Controls")
                     .add(nav("options.mouse_settings", "mouse", "mouse"))
                     .add(nav("controls.keybinds", "keys", "keys"))
                     .add(option(options.toggleCrouch()))
@@ -480,7 +480,6 @@ final class MenuModel {
                     .add(option(options.autoJump()))
                     .add(option(options.sprintWindow()))
                     .add(option(options.quitShortcuts()));
-            tab.add(option(options.operatorItemsTab()));
         }
         if (wanted(only, "mouse")) {
             p = page(out, "mouse", Component.translatable("options.mouse_settings.title"), "clownpierce-castle");

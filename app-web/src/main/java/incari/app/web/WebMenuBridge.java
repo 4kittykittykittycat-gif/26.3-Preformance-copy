@@ -60,6 +60,11 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public String takeBackdrop() {
+        return backdrop();
+    }
+
+    @Override
     public boolean canSave() {
         return storageSaves();
     }
@@ -113,6 +118,9 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(script = "return window.__unstable.takeDev() || '';")
     private static native String dev();
+
+    @JSBody(script = "var u = window.__unstable; var b = u.backdrop || ''; if (b) u.backdrop = ''; return b;")
+    private static native String backdrop();
 
     @JSBody(script = "return window.__unstable.mazSkin || '';")
     private static native String mazSkin();

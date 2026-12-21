@@ -49,6 +49,11 @@ public interface MenuBridge {
     /** A developer command the page queued (the browser check's mission run), or "". Never from a menu. */
     String takeDev();
 
+    /** The menu's picture as a PNG in Base64, once, when the page has it; "" otherwise. */
+    default String takeBackdrop() {
+        return "";
+    }
+
     /** Whether this tab keeps what's written (false in a second tab, which only reads). */
     default boolean canSave() {
         return true;
