@@ -305,7 +305,7 @@ public final class Mission {
      * back-left awning, and back at maz_35.
      */
     private static final Vec3[] BRIEF_ANCHORS = {
-        START, new Vec3(0.5, 65, 98.5), new Vec3(0.5, 65, 25.5), new Vec3(-45.5, 65, -19.5), START
+        START, new Vec3(0.5, 65, 98.5), new Vec3(0.5, 65, 25.5), new Vec3(-50.5, 65, -27.5), START
     };
 
     private void briefingShot(int shot) {
@@ -1401,7 +1401,7 @@ public final class Mission {
         }
         ServerPlayer player = this.player();
         if (player != null) {
-            this.teleport(player, new Vec3(0.5, 65, -5.5), 180.0F, 25.0F);
+            this.teleport(player, new Vec3(0.5, 65, -5.5), 180.0F, 4.0F);
         }
     }
 

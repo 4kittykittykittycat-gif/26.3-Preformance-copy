@@ -2716,19 +2716,18 @@ function installMission(
     if (h.doc && !h.cine) {
       // A document, read without pausing: a card at the right.
       const w = Math.min(W * 0.34, 420 * k);
-      s += panel(W - w - 24 * k, H * 0.24, w, 150 * k, "#e8d7a8", "#1a160ee8");
-      s += text(h.doc.title.toUpperCase(), W - w - 4 * k, H * 0.24 + 26 * k, 13 * k, "#ffd479", "left", 2);
-      const words = h.doc.text.split(" ");
-      let line = "",
-        row = 0;
-      for (const word of words) {
-        if ((line + " " + word).length * 8.4 * k > w - 40 * k) {
-          s += text(line, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left");
+      const lines: string[] = [];
+      let line = "";
+      for (const word of h.doc.text.split(" ")) {
+        if (line && (line + " " + word).length * 9.6 * k > w - 44 * k) {
+          lines.push(line);
           line = word;
-          row++;
         } else line = line ? line + " " + word : word;
       }
-      if (line) s += text(line, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left");
+      if (line) lines.push(line);
+      s += panel(W - w - 24 * k, H * 0.24, w, (72 + lines.length * 22) * k, "#e8d7a8", "#1a160ee8");
+      s += text(h.doc.title.toUpperCase(), W - w - 4 * k, H * 0.24 + 26 * k, 13 * k, "#ffd479", "left", 2);
+      lines.forEach((l, row) => (s += text(l, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left")));
     }
     if (h.grace !== undefined && !h.cine)
       s += text(String(Math.max(1, h.grace)), W / 2, H * 0.32, 64 * k, "#ff6a52", "middle", 2);

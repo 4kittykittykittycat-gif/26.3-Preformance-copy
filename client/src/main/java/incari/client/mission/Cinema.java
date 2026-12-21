@@ -25,7 +25,7 @@ public final class Cinema {
         new Shot(0.0, 4.4, new Vec3(7.5, 69.5, 161.0), new Vec3(4.5, 68.8, 156.0), new Vec3(0.5, 66.5, 136.0), new Vec3(0.5, 68.0, 118.0)),
         new Shot(4.4, 8.8, new Vec3(0.5, 69.5, 106.0), new Vec3(0.5, 68.6, 96.0), new Vec3(0.5, 68.5, 76.0), new Vec3(0.5, 68.0, 72.0)),
         new Shot(8.8, 13.2, new Vec3(3.5, 68.4, -1.0), new Vec3(1.5, 67.6, -4.5), new Vec3(0.5, 66.6, -8.5), new Vec3(0.5, 66.4, -8.5)),
-        new Shot(13.2, 16.8, new Vec3(-55.5, 70.0, -16.5), new Vec3(-55.0, 69.0, -21.0), new Vec3(-54.0, 67.8, -31.0), new Vec3(-54.0, 67.4, -32.0)),
+        new Shot(13.2, 16.8, new Vec3(-50.0, 68.6, -19.0), new Vec3(-51.0, 68.2, -23.5), new Vec3(-52.0, 69.6, -33.0), new Vec3(-52.0, 69.0, -34.5)),
         new Shot(16.8, 17.6, new Vec3(4.5, 67.8, 164.0), new Vec3(4.0, 67.7, 164.6), MAZ, MAZ),
     };
     /** How many shots the server anchors (the settle isn't one). */
