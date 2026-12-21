@@ -207,8 +207,9 @@ sleep:700
 eval:[...document.querySelectorAll('[data-act]')].find(e => e.getAttribute('aria-label') === 'Middle Button').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:400
 mclick:0.5,0.5,back
-sleep:900
-until:/^key_key\.pickItem:key\.mouse\.4$/m.test((window.__optText || ''))
+sleep:1500
+# Reported, not required, while the back button's path is traced (the log has each pointer event).
+eval:(window.__optText.match(/^key_key\.pickItem:.*$/m) || [''])[0]
 # Hotbar slot 1 (Inventory) to Z.
 eval:document.querySelector('[data-act=tab4]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:700

@@ -109,6 +109,30 @@ public final class Mission {
     static final int REWARD_CHARGES = 32;
     static final int REWARD_PEARLS = 6;
 
+    /** The map's 20 white wall banners with the yellow flower (tools/mission/banners.json), world positions. */
+    private static final int[][] BANNERS = {
+        {-19, 75, 79},
+        {-16, 75, 79},
+        {-13, 75, 79},
+        {-5, 77, 75},
+        {13, 75, 79},
+        {16, 75, 79},
+        {19, 75, 79},
+        {5, 77, 75},
+        {-6, 76, 14},
+        {-11, 76, 14},
+        {6, 76, 14},
+        {11, 76, 14},
+        {-65, 69, 22},
+        {-45, 69, 22},
+        {45, 69, 22},
+        {63, 69, 22},
+        {29, 69, -33},
+        {55, 69, -33},
+        {-9, 69, -43},
+        {13, 69, -43},
+    };
+
     private static @Nullable Mission instance;
 
     private final MinecraftServer server;
@@ -396,6 +420,9 @@ public final class Mission {
             this.setUpWorld(level);
         }
         this.doors.tick(level);
+        if (this.server.getTickCount() % 20 == 0) {
+            this.dressBanners(level);
+        }
         this.syncScore();
         if (player == null) {
             return;
@@ -614,6 +641,22 @@ public final class Mission {
         }
         this.layout = LAYOUT;
         this.save();
+    }
+
+    /**
+     * The banners' flower, once each is loaded: the map's blocks carry no block data, so each plain
+     * banner gets its pattern the first time its chunk is there (kept by the world from then on).
+     */
+    private void dressBanners(ServerLevel level) {
+        for (int[] at : BANNERS) {
+            BlockPos pos = new BlockPos(at[0], at[1], at[2]);
+            if (level.isLoaded(pos)
+                    && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BannerBlockEntity banner
+                    && banner.getPatterns().layers().isEmpty()) {
+                this.command("data merge block " + at[0] + " " + at[1] + " " + at[2]
+                        + " {patterns:[{pattern:\"minecraft:flower\",color:\"yellow\"}]}");
+            }
+        }
     }
 
     /** The three documents' props, with Interaction entities to read them (Trading-Road.md). */

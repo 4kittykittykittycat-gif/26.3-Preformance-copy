@@ -138,6 +138,8 @@ final class MenuModel {
             case "mouse" -> {
                 String id = this.capturing;
                 this.capturing = null;
+                this.dirty = true;
+                LOGGER.info("[Unstable] Mouse button {} for '{}'", event.get("button").getAsInt(), id);
                 if (id != null) {
                     bind(id, InputConstants.Type.MOUSE.getOrCreate(event.get("button").getAsInt()));
                 }

@@ -1763,11 +1763,22 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     "pointerdown",
     (e) => {
       // pointerdown, not mousedown: a cancelled pointerdown (the menu's own) stops mousedown firing.
+      if (capture || e.button > 2)
+        console.log(
+          "[Unstable] Pointer down: button " + e.button + " (" + e.pointerType + "), binding '" + capture + "'",
+        );
       if (!visible || !capture || e.pointerType !== "mouse") return;
       e.preventDefault();
       e.stopPropagation();
       send({ t: "mouse", button: [0, 2, 1][e.button] ?? e.button });
       capture = "";
+    },
+    true,
+  );
+  page.addEventListener(
+    "mousedown",
+    (e) => {
+      if (e.button > 2) console.log("[Unstable] Mouse down: button " + e.button + ", binding '" + capture + "'");
     },
     true,
   );
@@ -2688,7 +2699,15 @@ function installMission(
     if (h.caption && !h.cine) {
       const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);
       s += panel(W / 2 - w / 2, H * 0.78, w, 70 * k, "#ffd479", "#0b0d16d9");
-      s += text((h.speaker ?? "").toUpperCase(), W / 2 - w / 2 + 22 * k, H * 0.78 + 20 * k, 12 * k, "#ffd479", "left", 2);
+      s += text(
+        (h.speaker ?? "").toUpperCase(),
+        W / 2 - w / 2 + 22 * k,
+        H * 0.78 + 20 * k,
+        12 * k,
+        "#ffd479",
+        "left",
+        2,
+      );
       s += label(h.caption, W / 2, H * 0.78 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
     }
     if (h.doc && !h.cine) {
@@ -2708,7 +2727,8 @@ function installMission(
       }
       if (line) s += text(line, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left");
     }
-    if (h.grace !== undefined && !h.cine) s += text(String(Math.max(1, h.grace)), W / 2, H * 0.32, 64 * k, "#ff6a52", "middle", 2);
+    if (h.grace !== undefined && !h.cine)
+      s += text(String(Math.max(1, h.grace)), W / 2, H * 0.32, 64 * k, "#ff6a52", "middle", 2);
     if (h.parry) s += text("PERFECT PARRY", W / 2, H * 0.62, 22 * k, "#ffd479", "middle", 3);
     const p = h.passed;
     if (p) {
@@ -2716,7 +2736,13 @@ function installMission(
       s += text("MISSION PASSED", W / 2, H * 0.34, 46 * k, "#ffd479", "middle", 2);
       s += text("The Prison Book", W / 2, H * 0.41, 22 * k, "#fff", "middle");
       s += label(
-        "+" + p.apples + " Golden Apples  \u00B7  +" + p.charges + " Wind Charges  \u00B7  +" + p.pearls + " Ender Pearls",
+        "+" +
+          p.apples +
+          " Golden Apples  \u00B7  +" +
+          p.charges +
+          " Wind Charges  \u00B7  +" +
+          p.pearls +
+          " Ender Pearls",
         W / 2,
         H * 0.47,
         16 * k,
