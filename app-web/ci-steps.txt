@@ -498,15 +498,16 @@ sleep:3000
 until:!document.getElementById('unstable').hidden
 sleep:1500
 shot:build/ci-shots/88-menu-after.png
+until:document.getElementById('u-next').hidden
 # The campaign's inventory in the menu: moves checked and saved at once (a split, a drag, a swap, shift to the grid).
 eval:document.querySelector('[data-act=inventory]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Inventory opened: .*ender_pearlx8.*
 sleep:1200
 shot:build/ci-shots/89-inventory.png
-eval:window.__unstable.dev('inv right 3')
+eval:window.__unstable.dev('inv right 6')
 sleep:300
 eval:window.__unstable.dev('inv click 20')
-wait:.*\[Unstable\] Inventory saved, revision .*3=ender_pearlx4 .*20=ender_pearlx4.*
+wait:.*\[Unstable\] Inventory saved, revision .*6=ender_pearlx4 .*20=ender_pearlx4.*
 eval:window.__unstable.dev('inv drag 20 21')
 wait:.*\[Unstable\] Inventory saved, revision .*21=ender_pearlx4.*
 eval:window.__unstable.dev('inv key 21 9')

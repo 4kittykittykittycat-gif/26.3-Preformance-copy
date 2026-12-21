@@ -3043,7 +3043,11 @@ function installMission(
       hud.hidden = !h.ready;
       music(h.music);
       if (h.ready) drawHud(h);
-      else hudSvg.innerHTML = "";
+      else {
+        // No world: nothing of the mission stays up, its card's buttons included.
+        hudSvg.innerHTML = "";
+        next.hidden = true;
+      }
     },
   };
 }
