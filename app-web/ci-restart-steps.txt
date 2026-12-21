@@ -6,7 +6,7 @@ until:!document.getElementById('unstable').hidden
 eval:window.__optText = ''; setInterval(() => window.incariStorage.read('/incari/game/options.txt').then(t => { window.__optText = t || ''; }), 250); 'polling'
 sleep:1000
 eval:(window.__optText || '').match(/^(key_key\.jump|key_key\.hotbar\.1|key_key\.pickItem|fov|soundCategory_master):.*$/gm)
-until:/^key_key\.jump:key\.keyboard\.j$/m.test(window.__optText || '') && /^key_key\.pickItem:key\.mouse\.4$/m.test(window.__optText || '') && /^key_key\.hotbar\.1:key\.keyboard\.z$/m.test(window.__optText || '')
+until:/^key_key\.jump:key\.keyboard\.j$/m.test(window.__optText || '') && /^key_key\.pickItem:key\.mouse\.4$/m.test(window.__optText || '') && /^key_key\.hotbar\.1:key\.keyboard\.z$/m.test(window.__optText || '') && /^fov:0\.075/m.test(window.__optText || '') && /^soundCategory_master:0\.9[0-9]*$/m.test(window.__optText || '')
 until:window.__unstable.difficulty === 2 && [...document.querySelectorAll('[data-act]')].some(e => e.getAttribute('aria-label') === 'Difficulty Hard. Change difficulty')
 shot:build/ci-shots/90-restart-menu.png
 eval:document.querySelector('[data-act=settings]').dispatchEvent(new MouseEvent('click', {bubbles: true}))

@@ -239,7 +239,7 @@ sleep:600
 eval:document.querySelector('[data-act=done]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:1200
 until:/^soundCategory_master:0\.9[0-9]*$/m.test((window.__optText || ''))
-until:/^fov:0\.0(4|5|6)/m.test((window.__optText || ''))
+until:/^fov:0\.075/m.test((window.__optText || ''))
 eval:(window.__optText || '').match(/^(key_key\.jump|key_key\.hotbar\.1|key_key\.pickItem|fov|soundCategory_master):.*$/gm)
 
 # Difficulty (Playtest-Update section 2): Easy on first launch; a click cycles Easy, Medium, Hard,
