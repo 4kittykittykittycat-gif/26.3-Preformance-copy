@@ -156,7 +156,9 @@ public final class BrowserCheck {
      *   <li>{@code down:<code>} and {@code up:<code>}: hold a key, and let it go
      *   <li>{@code assert:<expression>}: fail unless a JavaScript expression is true (a promise's
      *       value counts)
-     *   <li>{@code waitfor:<expression>}: wait up to ten seconds for an expression to be true
+     *   <li>{@code waitfor:<expression>}: wait up to 30 seconds for an expression to be true
+     *   <li>{@code keyuntil:<code> <expression>}: press a key every second and a half until an
+     *       expression is true, for up to a minute (a conversation, say)
      *   <li>{@code holds:<expression>} and {@code until:<expression>}: {@code assert} and
      *       {@code waitfor} without counting as a click, so the page stays without user
      *       activation (the audio unlock); every other step that evaluates counts as one
@@ -295,9 +297,26 @@ public final class BrowserCheck {
                 System.out.println("==> Holds: " + value);
                 yield true;
             }
+            case "keyuntil" -> {
+                // Slow machines draw a few frames a second: press, let the page show it, then look.
+                String[] parts = value.split(" ", 2);
+                String code = Keys.chord(parts[0]).getFirst();
+                long until = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(60));
+                String result = devTools.evaluate(parts[1], false);
+                while (!result.equals("true") && System.nanoTime() < until) {
+                    state.press(devTools, code);
+                    state.release(devTools, code);
+                    if (!console.idle(1500, deadline)) {
+                        yield false;
+                    }
+                    result = devTools.evaluate(parts[1], false);
+                }
+                System.out.println("==> " + (result.equals("true") ? "Holds: " : "Failed: ") + parts[1]);
+                yield result.equals("true");
+            }
             case "waitfor", "until" -> {
                 boolean gesture = kind.equals("waitfor");
-                long until = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(10));
+                long until = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(30));
                 String result = devTools.evaluate(value, gesture);
                 while (!result.equals("true") && System.nanoTime() < until) {
                     if (!console.idle(100, deadline)) {

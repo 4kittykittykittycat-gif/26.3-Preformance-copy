@@ -73,42 +73,14 @@ rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Mabel'
 sleep:1500
 shot:build/ci-shots/94a-talk.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94a-offer.png
 click:0.358,0.6875
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94a-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/golden_applex([2-9][0-9]|1[0-9][0-9])/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
@@ -120,42 +92,14 @@ rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Kairo'
 sleep:1500
 shot:build/ci-shots/94b-talk.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94b-offer.png
 key:Enter
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94b-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/38=netherite_chestplatex1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
@@ -167,42 +111,14 @@ rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Vesper'
 sleep:1500
 shot:build/ci-shots/94c-talk.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94c-offer.png
 key:Enter
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94c-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/ender_pearlx16/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
@@ -223,34 +139,14 @@ sleep:250
 key:Space
 sleep:250
 shot:build/ci-shots/94d-you.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94d-offer.png
 key:Enter
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94d-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/36=diamond_bootsx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /39=diamond_helmetx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
@@ -262,42 +158,14 @@ rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Brona'
 sleep:1500
 shot:build/ci-shots/94e-talk.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94e-offer.png
 key:Enter
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94e-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/netherite_swordx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
@@ -309,42 +177,14 @@ rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Nyx'
 sleep:1500
 shot:build/ci-shots/94f-talk.png
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-key:Space
-sleep:250
-until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94f-offer.png
 key:Enter
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94f-thanks.png
-key:Space
-sleep:200
-key:Space
-sleep:900
-until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:(JSON.parse(window.__unstable.lastHud || '{}').inv.match(/splash_potion/g) || []).length === 10
 until:(JSON.parse(window.__unstable.lastHud || '{}').passed || {}).name === 'The Market Run'
