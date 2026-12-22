@@ -1,0 +1,18 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Mon, 21 Dec 2026 20:35:01 -0500
+Subject: [PATCH] gui: The pause menu opens the Unstable SMP missions card
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+index 565a04bcbb1eb041b72333e55d052306434115da..387b587e2a6cad228e70833f3a419526aacc5352 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/PauseScreen.java
+@@ -107,2 +107,7 @@
+         helper.addChild(this.openScreenButton(STATS, () -> new StatsScreen(this, this.minecraft.player.getStats())));
++        // Incari start: the Unstable SMP missions: times, replays and the way out of one
++        if (incari.client.mission.MissionClient.hasCard()) {
++            helper.addChild(Button.builder(Component.literal("Missions"), button -> incari.client.mission.MissionClient.openCard()).width(204).build(), 2);
++        }
++        // Incari end
+         LinearLayout iconButtonRow = LinearLayout.horizontal().spacing(4);

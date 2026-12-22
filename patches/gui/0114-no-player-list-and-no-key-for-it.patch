@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Mon, 21 Dec 2026 20:35:01 -0500
+Subject: [PATCH] gui: No player list, and no key for it
+
+
+diff --git a/src/main/java/net/minecraft/client/Options.java b/src/main/java/net/minecraft/client/Options.java
+index 4213b649e6b55f0308015ec7de8a4dd7fa480b18..dc9fab2db904e8a2cfe2e2cda9aa357a48b550be 100644
+--- a/src/main/java/net/minecraft/client/Options.java
++++ b/src/main/java/net/minecraft/client/Options.java
+@@ -781,3 +781,3 @@
+                 this.keyChat,
+-                this.keyPlayerList,
++                // Incari: no player list, so no key for it
+                 this.keyPickItem,
+diff --git a/src/main/java/net/minecraft/client/gui/Hud.java b/src/main/java/net/minecraft/client/gui/Hud.java
+index 4f48d5f660e4119c562486419c94646eebbdadb1..d1b45a5bdb3e544ed993e26239e44328a0b06ff7 100644
+--- a/src/main/java/net/minecraft/client/gui/Hud.java
++++ b/src/main/java/net/minecraft/client/gui/Hud.java
+@@ -432,3 +432,4 @@
+         Objective displayObjective = scoreboard.getDisplayObjective(DisplaySlot.LIST);
+-        if (!this.minecraft.options.keyPlayerList.isDown()
++        // Incari: no player list: the world is the player's own
++        if (true || !this.minecraft.options.keyPlayerList.isDown()
+             || this.minecraft.isLocalServer() && this.minecraft.player.connection.getListedOnlinePlayers().size() <= 1 && displayObjective == null) {

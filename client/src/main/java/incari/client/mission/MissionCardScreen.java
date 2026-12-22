@@ -10,8 +10,12 @@ import net.minecraft.network.chat.Component;
  */
 final class MissionCardScreen extends Screen {
 
-    MissionCardScreen() {
+    /** Opened from the pause menu: Escape goes back to the game. */
+    private final boolean closes;
+
+    MissionCardScreen(boolean closes) {
         super(Component.literal("Mission passed"));
+        this.closes = closes;
     }
 
     @Override
@@ -21,7 +25,7 @@ final class MissionCardScreen extends Screen {
 
     @Override
     public boolean shouldCloseOnEsc() {
-        return false;
+        return this.closes;
     }
 
     @Override

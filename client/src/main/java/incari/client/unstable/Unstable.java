@@ -134,8 +134,6 @@ public final class Unstable {
         if (!atMenu) {
             // In a world, the page's mission card: back to the main menu (saved already, never mid-frame).
             switch (action) {
-                case "leave" -> incari.client.mission.MissionClient.requestLeave();
-                case "replay" -> incari.client.mission.MissionClient.requestReplay();
                 case "inventory" -> {
                     // In a world, the game's own inventory: every move is live and saved by the world.
                     net.minecraft.client.player.LocalPlayer player = minecraft.player;
@@ -144,7 +142,7 @@ public final class Unstable {
                         LOGGER.info("[Unstable] Inventory opened in play");
                     }
                 }
-                default -> {}
+                default -> incari.client.mission.MissionClient.cardAction(action);
             }
             return;
         }

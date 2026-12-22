@@ -219,7 +219,13 @@ final class Bandits {
         remove.forEach(Entity::discard);
     }
 
-    /** What the fallen one was wearing and carrying, dropped where it fell (marked: kept only if the mission is passed). */
+    /** On the guards' gear while it lies on the ground: all of it has to be picked up. */
+    static final String LOOT = "unstable_loot";
+
+    /**
+     * What a fallen guard was wearing and carrying, dropped where it fell. The gear is marked as the
+     * Law's (Market Street trades for it); the food is plain food and stacks with the player's own.
+     */
     int dropLoot(ServerLevel level, int id) {
         Brain brain = this.brains[id];
         Mannequin body = brain == null ? null : brain.body;
@@ -243,7 +249,8 @@ final class Bandits {
                 continue;
             }
             net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(
-                    level, body.getX(), body.getY() + 0.8, body.getZ(), MissionKit.loot(stack));
+                    level, body.getX(), body.getY() + 0.8, body.getZ(), stack.getMaxStackSize() > 1 ? stack : MissionKit.lawGear(stack));
+            item.addTag(LOOT);
             item.setDeltaMovement((random.nextDouble() - 0.5) * 0.25, 0.22, (random.nextDouble() - 0.5) * 0.25);
             item.setPickUpDelay(15);
             item.setUnlimitedLifetime();

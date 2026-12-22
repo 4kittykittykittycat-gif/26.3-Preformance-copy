@@ -30,8 +30,6 @@ export interface UnstableBridge {
   hud(json: string): void;
   /** The menu's picture as a PNG in Base64, for the game's own screens; taken once. */
   backdrop: string;
-  /** maz_35's skin PNG as Base64, for the game. */
-  mazSkin: string;
   /** Developer control: queues a game command (the browser check; no menu offers it). */
   dev(command: string): void;
   /** The game takes the queued command, or "". */
@@ -558,7 +556,6 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       mission.update(json);
     },
     backdrop: "",
-    mazSkin: "",
     dev(command: string) {
       devQueue.push(command);
     },
@@ -600,17 +597,6 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     () => startJourney(),
     (action: string) => ask(action),
   );
-  picture("unstable/mission/maz_35.png")
-    .then(async (url) => {
-      const blob = await (await page.fetch(url)).blob();
-      const data = await new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.readAsDataURL(blob);
-      });
-      bridge.mazSkin = data.slice(data.indexOf(",") + 1);
-    })
-    .catch(() => {});
   picture("unstable/world.webp")
     .then((url) => {
       worldUrl = url;
@@ -2246,10 +2232,24 @@ interface Hud {
     charges: number;
     pearls: number;
     tray: number;
-    saved: boolean;
     next: boolean;
     replay: boolean;
+    title: string;
+    name: string;
+    /** Each line and its colour. */
+    lines: [string, string][];
+    /** Each button's action and words. */
+    buttons: [string, string][];
   };
+  /** Which mission this is, for the next loading screen. */
+  mission?: number;
+  /** The caption once it's all typed out: its panel is sized for this. */
+  whole?: string;
+  /** What a click or a key does in a conversation. */
+  hint?: string;
+  /** A replay's running time, and the time to beat. */
+  clock?: string;
+  clockBest?: string;
   doc?: { title: string; text: string };
   grace?: number;
   missing?: number;
@@ -2522,6 +2522,13 @@ function installMission(
   let stage = "Preparing the world";
   let place = "";
   let lastHud = "";
+  // The mission last played, so the loading screen names the right one.
+  let seen = 1;
+  try {
+    seen = Number(localStorage.getItem("unstable.mission") ?? "1") || 1;
+  } catch {
+    // No storage: Mission 01's name.
+  }
 
   // Music: Before Dawn over the loading screen, the vault cue over the fight. Both follow the
   // game's master and music levels and the menu's sound switch.
@@ -2589,8 +2596,9 @@ function installMission(
     const W = page.innerWidth,
       H = page.innerHeight,
       k = Math.min(W / 1440, H / 810);
-    let s = text("MISSION 01", W * 0.06, H * 0.64, 15 * k, "#ffdd97", "left", 3);
-    s += text("The Prison Book", W * 0.06, H * 0.71, 64 * k, "#fff", "left", 1, W * 0.8);
+    const second = seen === 2;
+    let s = text(second ? "MISSION 02" : "MISSION 01", W * 0.06, H * 0.64, 15 * k, "#ffdd97", "left", 3);
+    s += text(second ? "The Market Run" : "The Prison Book", W * 0.06, H * 0.71, 64 * k, "#fff", "left", 1, W * 0.8);
     s += text(stage.toUpperCase(), W * 0.06, H * 0.88, 13 * k, "#afd7d0", "left", 3, W * 0.5);
     s += label(place, W * 0.94 - Math.min(W * 0.4, place.length * 13 * k), H * 0.88, 15 * k, W * 0.4, "#fff");
     loadSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
@@ -2646,6 +2654,28 @@ function installMission(
           path(HUD_ICONS[name] ?? "", light, 'fill-rule="evenodd"'),
       );
     };
+    /** Someone's words, on one line or two, with their name over them. */
+    const caption = (said: Hud, y: number): string => {
+      const whole = said.whole ?? said.caption ?? "";
+      const most = Math.floor((W * 0.72) / (9.2 * k));
+      let first = whole;
+      if (whole.length > most) {
+        // Two lines, broken near the middle.
+        const middle = whole.lastIndexOf(" ", Math.max(most >> 1, Math.ceil(whole.length / 2) + 4));
+        first = whole.slice(0, middle > 0 ? middle : most);
+      }
+      const typed = said.caption ?? "";
+      const lines =
+        first.length === whole.length ? [typed] : [typed.slice(0, first.length), typed.slice(first.length).trimStart()];
+      const longest = Math.max(first.length, whole.length - first.length);
+      const w = Math.min(W * 0.86, (longest * 9.2 + 60) * k);
+      let out = panel(W / 2 - w / 2, y, w, (lines.length === 1 ? 70 : 94) * k, "#ffd479", "#0b0d16e6");
+      out += text((said.speaker ?? "").toUpperCase(), W / 2 - w / 2 + 22 * k, y + 20 * k, 12 * k, "#ffd479", "left", 2);
+      lines.forEach((l, row) => {
+        if (l) out += label(l, W / 2 - w / 2 + 24 * k, y + (46 + row * 24) * k, 15 * k, w - 40 * k, "#fff", "left");
+      });
+      return out;
+    };
     if (h.objective && !h.cine) {
       const o = h.objective,
         [light] = HUD_COLORS[o.color] ?? ["#fff"];
@@ -2658,6 +2688,14 @@ function installMission(
     if (h.quest && !h.cine) {
       s += panel(24 * k, 76 * k, 46 * k, 46 * k, "#ff857b");
       s += glyph("book", "red", 47 * k, 99 * k, 22 * k);
+    }
+    if (h.clock && !h.cine) {
+      // A replay against the clock.
+      const w = 190 * k,
+        x = W - w - 24 * k;
+      s += panel(x, 22 * k, w, 62 * k, "#8ff3ea");
+      s += label(h.clock, x + w / 2, 45 * k, 22 * k, w - 24 * k, "#fff", "middle");
+      s += label(h.clockBest ?? "", x + w / 2, 69 * k, 12 * k, w - 20 * k, "#8ff3ea", "middle");
     }
     if (h.toast && !h.cine) {
       const w = (h.toast.length * 9.6 + 40) * k;
@@ -2734,20 +2772,8 @@ function installMission(
     if (h.cine) {
       if (h.fade) s += rect(0, 0, W, H, "#000", Math.min(1, h.fade));
       s += rect(0, 0, W, H * 0.09, "#000", 0.85) + rect(0, H * 0.91, W, H * 0.09, "#000", 0.85);
-      if (h.caption) {
-        const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);
-        s += panel(W / 2 - w / 2, H * 0.74, w, 70 * k, "#ffd479", "#0b0d16d9");
-        s += text(
-          (h.speaker ?? "").toUpperCase(),
-          W / 2 - w / 2 + 22 * k,
-          H * 0.74 + 20 * k,
-          12 * k,
-          "#ffd479",
-          "left",
-          2,
-        );
-        s += label(h.caption, W / 2, H * 0.74 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
-      }
+      if (h.caption !== undefined) s += caption(h, H * 0.72);
+      if (h.hint) s += label(h.hint, W - (h.hint.length * 9.4 + 30) * k, H * 0.955, 14 * k, W * 0.3, "#d3dbe4");
       if (h.skip) {
         // Bottom right: the hint and a ring that fills while the key is held (750 ms skips).
         const rx = W - 46 * k,
@@ -2791,20 +2817,7 @@ function installMission(
         text(h.title, W / 2, H * 0.3, 40 * k, "#fff", "middle", 2) +
         rect(W / 2 - 180 * k, H * 0.3 + 34 * k, 360 * k, 3 * k, "#ffd479", 0.8);
     }
-    if (h.caption && !h.cine) {
-      const w = Math.min(W * 0.8, (h.caption.length * 9.2 + 60) * k);
-      s += panel(W / 2 - w / 2, H * 0.78, w, 70 * k, "#ffd479", "#0b0d16d9");
-      s += text(
-        (h.speaker ?? "").toUpperCase(),
-        W / 2 - w / 2 + 22 * k,
-        H * 0.78 + 20 * k,
-        12 * k,
-        "#ffd479",
-        "left",
-        2,
-      );
-      s += label(h.caption, W / 2, H * 0.78 + 46 * k, 15 * k, w - 40 * k, "#fff", "middle");
-    }
+    if (h.caption && !h.cine) s += caption(h, H * 0.76);
     if (h.doc && !h.cine) {
       // A document, read without pausing: a card at the right.
       const w = Math.min(W * 0.34, 420 * k);
@@ -2826,26 +2839,25 @@ function installMission(
     if (h.parry) s += text("PERFECT PARRY", W / 2, H * 0.62, 22 * k, "#ffd479", "middle", 3);
     const p = h.passed;
     if (p) {
-      s += rect(0, H * 0.26, W, H * 0.42, "#05070d", 0.78);
-      s += text(p.replay ? "REPLAY FINISHED" : "MISSION PASSED", W / 2, H * 0.34, 46 * k, "#ffd479", "middle", 2);
-      s += text("The Prison Book", W / 2, H * 0.41, 22 * k, "#fff", "middle");
-      if (p.replay) {
-        s += label("Your own inventory is back, just as it was", W / 2, H * 0.48, 16 * k, W * 0.8, "#7cf0a2", "middle");
-      } else {
-        const reward =
-          "+" +
-          p.apples +
-          " Golden Apples  \u00B7  +" +
-          p.charges +
-          " Wind Charges  \u00B7  +" +
-          p.pearls +
-          " Ender Pearls";
-        s += label(reward, W / 2, H * 0.47, 16 * k, W * 0.8, "#7cf0a2", "middle");
-        if (p.tray > 0)
-          s += label(p.tray + " more in your supplies tray", W / 2, H * 0.51, 14 * k, W * 0.6, "#ffd479", "middle");
-        s += label(p.saved ? "Saved" : "Saving\u2026", W / 2, H * 0.55, 13 * k, W * 0.4, "#d3dbe4", "middle");
-      }
-      if (p.next) s += label("Mission 02 is coming soon", W / 2, H * 0.61, 18 * k, W * 0.6, "#ffd479", "middle");
+      s += rect(0, H * 0.24, W, H * 0.46, "#05070d", 0.8);
+      s += text(p.title, W / 2, H * 0.32, 46 * k, "#ffd479", "middle", 2);
+      s += text(p.name, W / 2, H * 0.39, 20 * k, "#fff", "middle");
+      p.lines.forEach(([line, color], row) => {
+        s += label(line, W / 2, H * (0.455 + row * 0.044), 15.5 * k, W * 0.86, color, "middle");
+      });
+    }
+    const wanted = p?.next ? JSON.stringify(p.buttons) : "";
+    if (wanted !== shownButtons) {
+      shownButtons = wanted;
+      next.replaceChildren(
+        ...(p?.next ? p.buttons : []).map(([action, words]) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.dataset.next = action;
+          button.textContent = words;
+          return button;
+        }),
+      );
     }
     next.hidden = !p?.next;
     hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
@@ -2983,17 +2995,13 @@ function installMission(
   const next = document.createElement("div");
   next.id = "u-next";
   next.hidden = true;
-  next.innerHTML =
-    '<button type="button" data-next="replay">Play Again</button>' +
-    '<button type="button" data-next="inventory">Inventory</button>' +
-    '<button type="button" data-next="menu">Main Menu</button>';
+  let shownButtons = "";
   document.body.append(next);
   next.addEventListener("click", (e) => {
     const which = (e.target as HTMLElement).dataset.next;
-    if (which === "menu" || which === "replay") next.hidden = true;
-    if (which === "menu") act("leave");
-    else if (which === "replay") act("replay");
-    else if (which === "inventory") act("inventory");
+    if (!which) return;
+    if (which !== "inventory") next.hidden = true;
+    act(which === "menu" ? "leave" : which);
   });
 
   return {
@@ -3040,6 +3048,14 @@ function installMission(
         drawLoad();
       }
       if (h.ready && loading) hideLoad();
+      if (h.mission && h.mission !== seen) {
+        seen = h.mission;
+        try {
+          localStorage.setItem("unstable.mission", String(seen));
+        } catch {
+          // No storage: only the loading screen's name.
+        }
+      }
       hud.hidden = !h.ready;
       music(h.music);
       if (h.ready) drawHud(h);

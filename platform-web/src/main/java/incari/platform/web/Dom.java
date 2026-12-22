@@ -428,10 +428,13 @@ final class Dom {
      */
     @JSBody(
             params = {"canvas", "enter"},
+            // The whole page, not the canvas alone: the menu, the mission's HUD and its cutscenes are
+            // drawn by the page over the game, and only what's inside the fullscreen element shows.
             script = "function refused() { var s = canvas.__incariSink;"
                     + "  if (s) s('fullscreen', '', '', document.fullscreenElement ? 1 : 0, 0, 0, 0, 0, 0); }"
                     + "try { var p = null;"
-                    + "  if (enter) { if (canvas.requestFullscreen) p = canvas.requestFullscreen(); }"
+                    + "  if (enter) { var page = document.documentElement;"
+                    + "    if (page.requestFullscreen) p = page.requestFullscreen(); }"
                     + "  else if (document.fullscreenElement) { p = document.exitFullscreen(); }"
                     + "  if (p && p.catch) p.catch(refused); else if (!p) refused(); } catch (e) { refused(); }")
     static native void requestFullscreen(JSObject canvas, boolean enter);

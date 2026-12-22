@@ -4,6 +4,7 @@ import incari.classlib.concurrent.Waits;
 import incari.classlib.resources.ClassPathResources;
 import incari.client.datafix.DataFixing;
 import incari.client.memory.LightCopies;
+import incari.client.mission.CityMap;
 import incari.client.net.PacketHandoff;
 import incari.client.net.PlatformEventLoopGroupHolder;
 import incari.client.singleplayer.ChannelLink;
@@ -48,9 +49,12 @@ final class GameWorkerMain {
         LibraryDefaults.apply();
         // A background pool task that blocks gives the pool up, as on the page.
         Waits.beforeWait(WebPlatform::beforeWait);
-        WebFileSystem files = WebFileSystem.installDetached(List.of(ClassPathResources.ROOT));
+        WebFileSystem files = WebFileSystem.installDetached(List.of(ClassPathResources.ROOT, CityMap.ROOT));
         int mounted = mountClientJar(files, !"all".equals(option(query, "workerjar")));
         System.out.println("[Incari] Worker (" + role + "): " + mounted + " of the client jar's resources mounted");
+        if (role.equals("server")) {
+            mountCity(files);
+        }
         Platforms.install(new WorkerPlatform(WebStorage.DEFAULT, files));
         PlatformEventLoopGroupHolder.useLocalEventLoops();
         // The page's defaults for what the server's code reads as well (WebMain).
@@ -93,6 +97,16 @@ final class GameWorkerMain {
         ArrayBuffer jar = WorkerPlatform.cachedZip(CACHED_JAR, ClientJar.URL);
         return files.mountZip(
                 ClassPathResources.ROOT, jar, serverOnly ? GameWorkerMain::serverResource : GameWorkerMain::resource);
+    }
+
+    /** Capital City's tiles (Mission 02), beside the page: mounted packed, each inflated when its ground is first made. */
+    private static void mountCity(WebFileSystem files) {
+        try {
+            ArrayBuffer city = WorkerPlatform.cachedZip(".incari-cache/none", "unstable/mission/city.zip");
+            System.out.println("[Unstable] Capital City: " + files.mountZip(CityMap.ROOT, city, name -> true) + " files mounted");
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[Unstable] Capital City couldn't be mounted: " + e);
+        }
     }
 
     /** Every resource of the jar: not a class, not its signature. */

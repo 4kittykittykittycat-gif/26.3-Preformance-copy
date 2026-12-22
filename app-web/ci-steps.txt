@@ -326,6 +326,14 @@ up:KeyJ
 eval:window.__jumped = true; window.__kit = JSON.parse(window.__unstable.lastHud).inv; window.__kit
 until:/^0=diamond_sword/.test(JSON.parse(window.__unstable.lastHud).inv) && / 8=ender_pearlx6 /.test(JSON.parse(window.__unstable.lastHud).inv) && /36=diamond_boots|39=diamond_helmet/.test(JSON.parse(window.__unstable.lastHud).inv)
 eval:JSON.parse(window.__unstable.lastHud).music.mode
+# Full screen from the game's own key: the whole page, so the objective and the cutscenes stay on top.
+key:F11
+sleep:1500
+until:document.fullscreenElement === document.documentElement && document.fullscreenElement.contains(document.getElementById('u-hud'))
+shot:build/ci-shots/64a-full-screen.png
+key:F11
+sleep:1200
+until:!document.fullscreenElement
 # The pause menu: Options, no World Options.
 key:Escape
 sleep:1500
@@ -355,14 +363,17 @@ sleep:800
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the guards \u00B7 1/2'
 eval:window.__unstable.dev('unstable dev killguard 1')
 sleep:1200
+until:/^Pick up the guards.* gear/.test((JSON.parse(window.__unstable.lastHud).objective || {}).text)
+shot:build/ci-shots/68-loot.png
+# The guards' gear: all of it has to be picked up; their food stacks with the player's own. It's
+# part of the checkpoint from there on.
+eval:window.__unstable.dev('unstable dev pickup')
+sleep:2500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+eval:window.__loot = JSON.parse(window.__unstable.lastHud).inv; window.__loot
+until:/diamond_pickaxex1/.test(window.__loot) && (window.__loot.match(/golden_apple/g) || []).length === 1 && (window.__loot.match(/cooked_beef/g) || []).length === 1
 until:JSON.parse(window.__unstable.lastHud).marker && JSON.parse(window.__unstable.lastHud).marker.name === 'The vault' && JSON.parse(window.__unstable.lastHud).marker.fresh === true
 shot:build/ci-shots/69-gate-cleared.png
-# The guards' gear on the ground, picked up; nothing of it survives a failed run (below).
-eval:window.__unstable.dev('unstable dev pickup')
-sleep:1200
-until:/diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud).inv) && JSON.parse(window.__unstable.lastHud).inv !== window.__kit
-eval:JSON.parse(window.__unstable.lastHud).inv
 # Past the edge: thrown back, not teleported.
 eval:window.__unstable.dev('unstable dev edge')
 wait:.*\[Unstable\] Thrown back from the edge at .*
@@ -408,7 +419,7 @@ until:/^Get the book back/.test((JSON.parse(window.__unstable.lastHud).objective
 shot:build/ci-shots/75-book-missing.png
 sleep:6000
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
-until:JSON.parse(window.__unstable.lastHud).inv === window.__kit
+until:JSON.parse(window.__unstable.lastHud).inv === window.__loot
 shot:build/ci-shots/76-vault-retry.png
 # A death in the vault: the same checkpoint.
 eval:window.__unstable.dev('unstable dev take')
@@ -417,7 +428,7 @@ until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat t
 eval:window.__unstable.dev('unstable dev die')
 sleep:3000
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
-until:JSON.parse(window.__unstable.lastHud).inv === window.__kit
+until:JSON.parse(window.__unstable.lastHud).inv === window.__loot
 eval:window.__unstable.dev('unstable dev take')
 sleep:4000
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
@@ -450,7 +461,7 @@ shot:build/ci-shots/81-passed.png
 sleep:9500
 until:JSON.parse(window.__unstable.lastHud).passed.next === true && !document.getElementById('u-next').hidden
 shot:build/ci-shots/82-mission-02-card.png
-assert:!document.querySelector('[data-next=continue]')
+until:!!document.querySelector('[data-next=continue]')
 eval:document.querySelector('[data-next=inventory]').click()
 wait:.*\[Unstable\] Inventory opened in play.*
 sleep:1200
@@ -471,8 +482,9 @@ sleep:1200
 assert:!JSON.parse(window.__unstable.lastHud).cine
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Reach the Law outpost'
 eval:window.__unstable.dev('unstable dev book')
-sleep:2500
+sleep:4500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
+shot:build/ci-shots/83b-replay-clock.png
 eval:window.__unstable.dev('unstable dev take')
 sleep:4500
 until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Defeat the bandits \u00B7 0/5'
@@ -491,7 +503,8 @@ wait:.*\[Unstable\] Replay finished.*
 sleep:1500
 until:JSON.parse(window.__unstable.lastHud).passed && JSON.parse(window.__unstable.lastHud).passed.replay === true
 until:JSON.parse(window.__unstable.lastHud).inv === window.__m01inv
-sleep:9000
+sleep:3000
+until:!!document.querySelector('[data-next=continue]') && !document.getElementById('u-next').hidden
 shot:build/ci-shots/84-replay-finished.png
 eval:window.__unstable.dev('client leave')
 sleep:3000
@@ -504,10 +517,10 @@ eval:document.querySelector('[data-act=inventory]').dispatchEvent(new MouseEvent
 wait:.*\[Unstable\] Inventory opened: .*ender_pearlx8.*
 sleep:1200
 shot:build/ci-shots/89-inventory.png
-eval:window.__unstable.dev('inv right 6')
+eval:window.__unstable.dev('inv right 8')
 sleep:300
 eval:window.__unstable.dev('inv click 20')
-wait:.*\[Unstable\] Inventory saved, revision .*6=ender_pearlx4 .*20=ender_pearlx4.*
+wait:.*\[Unstable\] Inventory saved, revision .*8=ender_pearlx4 .*20=ender_pearlx4.*
 eval:window.__unstable.dev('inv drag 20 21')
 wait:.*\[Unstable\] Inventory saved, revision .*21=ender_pearlx4.*
 eval:window.__unstable.dev('inv key 21 9')

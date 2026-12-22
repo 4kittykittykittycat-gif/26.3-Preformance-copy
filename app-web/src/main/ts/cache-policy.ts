@@ -52,7 +52,7 @@ const PAGE_FILES = new Set([
   "unstable/mission/Last-Crossing-delivered.ogg",
   "unstable/mission/Last-Crossing-parry.ogg",
   "unstable/mission/harbor.webp",
-  "unstable/mission/maz_35.png",
+  "unstable/mission/city.zip",
   "build.json",
   "asset-index.json",
 ]);

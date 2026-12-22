@@ -45,11 +45,6 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
-    public String missionSkin() {
-        return mazSkin();
-    }
-
-    @Override
     public int difficulty() {
         return difficultyLevel();
     }
@@ -121,9 +116,6 @@ final class WebMenuBridge implements MenuBridge {
 
     @JSBody(script = "var u = window.__unstable; var b = u.backdrop || ''; if (b) u.backdrop = ''; return b;")
     private static native String backdrop();
-
-    @JSBody(script = "return window.__unstable.mazSkin || '';")
-    private static native String mazSkin();
 
     @JSBody(script = "return !!window.__unstable.muted;")
     private static native boolean isMuted();

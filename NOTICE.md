@@ -31,3 +31,7 @@ distributes no builds, and why you should never share one.
 
 Development tools (Vineflower, Error Prone, NullAway, ESLint, Prettier, TypeScript and the other
 Gradle and npm dependencies) are used to build and check the code and aren't part of a build.
+
+## Capital City
+
+The city in Mission 02 was built by cosmic_gamerYT; six of its houses are refitted as shops (`tools/city`).

@@ -40,6 +40,350 @@ shot:build/ci-shots/91-passed-after-reload.png
 eval:window.__unstable.dev('unstable dev stash')
 sleep:3000
 shot:build/ci-shots/91b-stash-after-reload.png
+# Mission 02, The Market Run: on from the card, the opening over the city, then six trades down
+# Market Street, each a scene of its own; nothing in the chat.
+eval:document.querySelector('[data-next=continue]').click()
+wait:.*\[Unstable\] Mission 02: M2_BRIEF.*
+sleep:6000
+until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
+wait:.*\[Unstable\] City: .* people out.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Capital City') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:2500
+shot:build/ci-shots/93a-city-opening.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Market Street') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:2500
+shot:build/ci-shots/93b-market-street.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Potions last') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/93c-potion-shop.png
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Trade for golden apples at The Golden Orchard'
+sleep:4000
+shot:build/ci-shots/93d-city-start.png
+wait:.*\[Unstable\] City: (7[0-9]|80) people out.*
+eval:window.__unstable.dev('unstable dev shop 0')
+sleep:3500
+shot:build/ci-shots/94a-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Mabel'
+sleep:1500
+shot:build/ci-shots/94a-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94a-offer.png
+click:0.358,0.6875
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94a-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:/golden_applex([2-9][0-9]|1[0-9][0-9])/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:window.__unstable.dev('unstable dev shop 1')
+sleep:3500
+shot:build/ci-shots/94b-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Kairo'
+sleep:1500
+shot:build/ci-shots/94b-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94b-offer.png
+key:Enter
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94b-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:/38=netherite_chestplatex1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:window.__unstable.dev('unstable dev shop 2')
+sleep:3500
+shot:build/ci-shots/94c-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Vesper'
+sleep:1500
+shot:build/ci-shots/94c-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94c-offer.png
+key:Enter
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94c-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:/ender_pearlx16/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:window.__unstable.dev('unstable dev shop 3')
+sleep:3500
+shot:build/ci-shots/94d-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Twitchy Pete'
+sleep:1500
+shot:build/ci-shots/94d-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+shot:build/ci-shots/94d-you.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94d-offer.png
+key:Enter
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94d-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:/36=diamond_bootsx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /39=diamond_helmetx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:window.__unstable.dev('unstable dev shop 4')
+sleep:3500
+shot:build/ci-shots/94e-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Brona'
+sleep:1500
+shot:build/ci-shots/94e-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94e-offer.png
+key:Enter
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94e-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:/netherite_swordx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:window.__unstable.dev('unstable dev shop 5')
+sleep:3500
+shot:build/ci-shots/94f-shop.png
+rclick:0.5,0.5
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Nyx'
+sleep:1500
+shot:build/ci-shots/94f-talk.png
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+key:Space
+sleep:250
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
+sleep:300
+shot:build/ci-shots/94f-offer.png
+key:Enter
+until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
+sleep:900
+shot:build/ci-shots/94f-thanks.png
+key:Space
+sleep:200
+key:Space
+sleep:900
+until:!JSON.parse(window.__unstable.lastHud || '{}').talk
+eval:JSON.parse(window.__unstable.lastHud || '{}').inv
+until:(JSON.parse(window.__unstable.lastHud || '{}').inv.match(/splash_potion/g) || []).length === 10
+until:(JSON.parse(window.__unstable.lastHud || '{}').passed || {}).name === 'The Market Run'
+sleep:1500
+shot:build/ci-shots/95-mission-02-passed.png
+sleep:9000
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Explore Capital City'
+shot:build/ci-shots/95b-free-roam.png
+# A chest or a barrel in the city stays shut; two blows at someone bring the Law, fifty strong.
+eval:window.__city = JSON.parse(window.__unstable.lastHud || '{}').inv
+eval:window.__unstable.dev('unstable dev hit')
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Do that again')
+shot:build/ci-shots/96-warning.png
+eval:window.__unstable.dev('unstable dev hit')
+wait:.*\[Unstable\] The Law is called: 50 soldiers.*
+sleep:2500
+shot:build/ci-shots/96b-wanted.png
+sleep:4000
+key:F5
+sleep:1500
+shot:build/ci-shots/96c-soldiers.png
+key:F5
+key:F5
+wait:.*\[Unstable\] The Law got its way and left.*
+sleep:5000
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Explore Capital City'
+until:JSON.parse(window.__unstable.lastHud || '{}').inv.replace(/sel=.*/, '') === window.__city.replace(/sel=.*/, '')
+shot:build/ci-shots/96d-after-the-law.png
+wait:.*\[Unstable\] City: (7[0-9]|80) people out.*
+# The pause menu's Missions card; a replay from the city, left halfway: back in the city with everything.
+key:Escape
+sleep:1500
+shot:build/ci-shots/97-pause.png
+click:0.5,0.5
+sleep:1200
+shot:build/ci-shots/97b-missions.png
+key:Escape
+sleep:800
+eval:window.__unstable.dev('unstable replay')
+wait:.*\[Unstable\] Replay started.*
+sleep:5000
+until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
+down:Space
+sleep:1100
+up:Space
+sleep:1500
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Reach the Law outpost' && !!JSON.parse(window.__unstable.lastHud || '{}').clock
+eval:window.__unstable.dev('unstable quitreplay')
+wait:.*\[Unstable\] Replay left.*
+sleep:5000
+until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Explore Capital City'
+until:JSON.parse(window.__unstable.lastHud || '{}').inv.replace(/sel=.*/, '') === window.__city.replace(/sel=.*/, '')
+shot:build/ci-shots/97c-back-in-the-city.png
 # Then a fresh run (developer restart) on Hard; J jumps.
 eval:window.__unstable.dev('unstable dev restart')
 sleep:4000
@@ -65,9 +409,9 @@ until:/^Defeat the guards/.test((JSON.parse(window.__unstable.lastHud).objective
 eval:window.__unstable.dev('unstable dev killguard 0')
 eval:window.__unstable.dev('unstable dev killguard 1')
 sleep:2000
-until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
 eval:window.__unstable.dev('unstable dev pickup')
-sleep:1200
+sleep:2500
+until:(JSON.parse(window.__unstable.lastHud).objective || {}).text === 'Take the book from the vault chest'
 until:/diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud).inv)
 # The reward with a full inventory (a fresh run, developer restart): what doesn't fit waits in the tray.
 eval:window.__unstable.dev('unstable dev book')
@@ -94,8 +438,3 @@ eval:JSON.parse(window.__unstable.lastHud).inv
 eval:JSON.stringify(JSON.parse(window.__unstable.lastHud).passed)
 sleep:1500
 shot:build/ci-shots/93-reward-overflow.png
-# The difficulty benchmark: delivered damage over equal time against the still, armoured player,
-# five runs per difficulty for each group (section 2); the log has every run and the medians.
-eval:window.__unstable.dev('unstable dev bench')
-wait:.*\[Unstable\] Bench done.*
-shot:build/ci-shots/93-after-bench.png

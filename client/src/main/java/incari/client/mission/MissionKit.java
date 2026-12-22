@@ -116,58 +116,39 @@ final class MissionKit {
         return book;
     }
 
-    /** The checkpoint pass from Oskar (Mission 02's first exchange). */
-    static ItemStack pass() {
-        ItemStack pass = new ItemStack(Items.PAPER);
-        pass.set(DataComponents.CUSTOM_NAME, Component.literal("Checkpoint Pass").withStyle(Style.EMPTY.withItalic(false).withColor(TextColor.fromRgb(0xFFD479))));
-        pass.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
-                Component.literal("Signed by Oskar, trader at the south bridge").withStyle(Style.EMPTY.withItalic(true).withColor(TextColor.fromRgb(0xA0A0A0))))));
+    /**
+     * Marks gear taken from the Law's guards: Market Street's traders ask for exactly these pieces
+     * (Mission 02). Food is never marked, so it stacks with the player's own.
+     */
+    static ItemStack lawGear(ItemStack stack) {
         CompoundTag tag = new CompoundTag();
-        tag.putString("unstable_item", "checkpoint_pass");
-        pass.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        return pass;
-    }
-
-    static boolean hasPass(ServerPlayer player) {
-        Inventory inventory = player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            CustomData data = inventory.getItem(i).get(DataComponents.CUSTOM_DATA);
-            if (data != null && "checkpoint_pass".equals(data.copyTag().getStringOr("unstable_item", ""))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Marks gear taken from the Law: it's the player's to keep only once the mission is passed. */
-    static ItemStack loot(ItemStack stack) {
-        CompoundTag tag = new CompoundTag();
-        tag.putString("unstable_item", "law_loot");
+        tag.putString("unstable_item", "law_gear");
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        stack.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+                Component.literal("Law issue").withStyle(Style.EMPTY.withItalic(false).withColor(TextColor.fromRgb(0xFFD479))))));
         return stack;
     }
 
-    static boolean isLoot(ItemStack stack) {
+    static boolean isLawGear(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && "law_loot".equals(data.copyTag().getStringOr("unstable_item", ""));
+        if (data == null) {
+            return false;
+        }
+        // "law_loot" is build 54 to 56's mark for the same gear.
+        String mark = data.copyTag().getStringOr("unstable_item", "");
+        return mark.equals("law_gear") || mark.equals("law_loot");
     }
 
-    /** The mission is passed: the Law's gear is the player's own now, and stacks with the rest. */
-    static void keepLoot(Inventory inventory) {
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            ItemStack stack = inventory.getItem(i);
-            if (!isLoot(stack)) {
-                continue;
-            }
-            ItemStack kept = stack.copy();
-            kept.remove(DataComponents.CUSTOM_DATA);
-            if (kept.getMaxStackSize() > 1) {
-                inventory.setItem(i, ItemStack.EMPTY);
-                Mission.addTo(inventory, kept);
-            } else {
-                inventory.setItem(i, kept);
-            }
+    /** A guard's piece as it drops: what {@link #equipBandit} wears, marked. */
+    static ItemStack lawPiece(LivingEntity holder, Item item) {
+        HolderLookup.RegistryLookup<Enchantment> enchantments = enchantments(holder);
+        if (item == Items.SHIELD) {
+            return lawGear(shield(holder));
         }
+        if (item == Items.DIAMOND_PICKAXE) {
+            return lawGear(new ItemStack(item));
+        }
+        return lawGear(enchanted(item, enchantments, item == Items.DIAMOND_SWORD ? Enchantments.SHARPNESS : Enchantments.PROTECTION, 1));
     }
 
     /** This run's genuine book. */

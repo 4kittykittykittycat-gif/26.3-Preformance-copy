@@ -1,0 +1,17 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Mon, 21 Dec 2026 20:35:00 -0500
+Subject: [PATCH] blocks: Containers in the Unstable SMP campaign stay shut
+
+
+diff --git a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
+index 37b3c4c2ce3bff53ccf4c1dc0707649055376a5b..ad128146f47b255040fd2ad215f0af8b0f221895 100644
+--- a/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
++++ b/src/main/java/net/minecraft/server/level/ServerPlayerGameMode.java
+@@ -407,3 +407,5 @@
+             boolean haveSomethingInOurHands = !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty();
+-            boolean suppressUsingBlock = player.isSecondaryUseActive() && haveSomethingInOurHands;
++            // Incari: in the Unstable SMP campaign chests, barrels and the like are only there to look at
++            boolean suppressUsingBlock = player.isSecondaryUseActive() && haveSomethingInOurHands
++                || incari.client.mission.Mission.sealed(player, pos, state);
+             ItemStack usedItemStack = itemStack.copy();

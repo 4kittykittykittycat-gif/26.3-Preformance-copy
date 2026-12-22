@@ -40,9 +40,6 @@ public interface MenuBridge {
     /** The mission HUD the page draws over the game, as JSON (incari.client.mission.MissionClient); "{}" for none. */
     void hud(String json);
 
-    /** maz_35's skin PNG as Base64, once the page has it; "" until then. */
-    String missionSkin();
-
     /** The main menu's difficulty: 0 Easy, 1 Medium, 2 Hard; -1 when the page has none. */
     int difficulty();
 

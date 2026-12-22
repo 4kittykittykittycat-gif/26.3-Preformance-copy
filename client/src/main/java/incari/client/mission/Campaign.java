@@ -10,8 +10,8 @@ public final class Campaign {
     /** A place on one of the campaign's maps. */
     public record Site(String map, int x, int y, int z) {}
 
-    /** Mission 02 (The Trading Post) is on hold: nothing leads to it while this is false. */
-    static final boolean MISSION_02_OPEN = false;
+    /** Mission 02 (The Market Run, in Capital City): nothing leads to it while this is false. */
+    static final boolean MISSION_02_OPEN = true;
 
     /** The prison coordinates printed in the red book (START-HERE.txt), kept for a later mission. */
     public static final Site PRISON = new Site("prison", 64353, 74, -42942);

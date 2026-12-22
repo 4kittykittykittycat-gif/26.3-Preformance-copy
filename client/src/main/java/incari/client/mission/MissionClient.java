@@ -28,20 +28,11 @@ import org.jspecify.annotations.Nullable;
  */
 public final class MissionClient {
 
-    /** The storyboard's four lines (START-HERE.txt), by when they show. */
-    private static final double[][] LINE_TIMES = {{0.3, 4.3}, {4.7, 8.7}, {9.1, 13.1}, {13.5, 16.7}};
-    private static final String[] LINES = {
-        "The Law took our friend last night. I lost them at the bridge.",
-        "Two guards at the gate. Take them out.",
-        "Grab the book from the vault chest. It\u2019s got the prison coords.",
-        "Back left, under the red awning. Leave it in the marked barrel.",
-    };
     /** The three documents' titles and text (Trading-Road.md), in Mission.DOCS's order. */
     static final String[][] DOC_TEXT = {
         {"Night Watch", "The east road washed out. Send every prison cart over the south bridge. Two guards stay at the gate."},
         {"Seizure Receipt", "Six pearls. Thirty-two wind charges. Sixteen golden apples. Taken from a trader at the bridge. No payment recorded."},
         {"A folded note", "If you found my shipment, keep it. Bring me the receipt when the market opens. I want to know who signed it."},
-        {"Trader's Ledger", "Crate seven: six pearls, thirty-two wind charges, sixteen golden apples. Lost at the south bridge, seized by the Law. Never paid for."},
     };
     private static final Vec3 GATE = new Vec3(0.5, 67.0, 74.5);
     private static final Vec3 VAULT_ARCH = new Vec3(0.5, 66.0, 13.5);
@@ -49,7 +40,6 @@ public final class MissionClient {
     private static final Vec3 WEST_WAY = new Vec3(-25.5, 66.0, -5.5);
     private static final Vec3 BACK_DOOR = new Vec3(-51.5, 66.0, -33.5);
     private static final Vec3 BARREL = new Vec3(-51.5, 67.2, -46.5);
-    private static final Vec3 TRADER = new Vec3(7.5, 67.4, 186.5);
 
     private static boolean shown;
     private static boolean briefingDone;
@@ -71,9 +61,23 @@ public final class MissionClient {
     private static long bookAt;
     private static long clearedAt;
     private static long graceAt;
-    private static long m2At;
     private static long m2DoneAt;
-    private static boolean replayNow;
+    private static long lootAt;
+    /** The server's text state (Mission.syncWire), as last read. */
+    private static @Nullable Component wireSeen;
+    private static JsonObject wire = new JsonObject();
+    /** The caption showing: lines said in play, one after another. */
+    private static final java.util.ArrayDeque<String[]> saying = new java.util.ArrayDeque<>();
+    private static int lastSaid = -1;
+    private static long sayingSince;
+    private static int lastTalk = -1;
+    /** A briefing has played in this world: the loading screen is long gone. */
+    private static boolean lastBriefed;
+    private static long lawAt;
+    private static boolean lawWas;
+    /** The missions card, opened from the pause menu. */
+    private static boolean cardOpen;
+    private static String ask = "";
     private static boolean loadoutSent;
     private static int lastReads = -1;
     private static long docAt;
@@ -119,10 +123,11 @@ public final class MissionClient {
             minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
         }
         minecraft.gui.toastManager().clear();
-        if (replayNow) {
-            replayNow = false;
-            player.connection.sendCommand("unstable replay");
+        if (!ask.isEmpty()) {
+            player.connection.sendCommand("unstable " + ask);
+            ask = "";
         }
+        readWire(objective);
         String dev = bridge.takeDev();
         if (dev.equals("client leave")) {
             leaveNow = true; // the browser check's way back to the menu outside a mission card
@@ -130,9 +135,6 @@ public final class MissionClient {
             // "unstable dev lock" goes out as "unstable dev <key> lock", the key from the server.
             String sent = dev.startsWith("unstable dev ") ? "unstable dev " + score(level, objective, "#key") + dev.substring("unstable dev".length()) : dev;
             player.connection.sendCommand(sent);
-        }
-        if (!MissionSkins.hasMaz()) {
-            MissionSkins.setMaz(bridge.missionSkin());
         }
         int stage = score(level, objective, "stage");
         int down = score(level, objective, "down");
@@ -153,8 +155,8 @@ public final class MissionClient {
             sendLoadout(player);
         }
         if (stage != lastStage) {
-            if (stage == Mission.Stage.BRIEF.ordinal() && lastStage >= 0) {
-                // Again from the start (a replay): the briefing plays anew.
+            if ((stage == Mission.Stage.BRIEF.ordinal() || stage == Mission.Stage.M2_BRIEF.ordinal()) && lastStage >= 0) {
+                // A replay, or on to Mission 02: a briefing plays anew.
                 briefingDone = false;
                 briefingStarted = false;
                 sentShot = 0;
@@ -162,11 +164,16 @@ public final class MissionClient {
                 passedAt = 0;
                 framesInWorld = 1;
                 worldAt = Util.getMillis();
-                if (minecraft.gui.screen() instanceof MissionCardScreen) {
-                    minecraft.gui.setScreen(null);
-                }
+                closeCard(minecraft);
             }
-            if (stage == Mission.Stage.BOOK.ordinal() && lastStage == Mission.Stage.GATE_FIGHT.ordinal()) {
+            if (stage == Mission.Stage.M2_CITY.ordinal() || stage == Mission.Stage.M2_DONE.ordinal()) {
+                passedAt = 0;
+                closeCard(minecraft);
+            }
+            if (stage == Mission.Stage.LOOT.ordinal() && lastStage >= 0) {
+                lootAt = Util.getMillis();
+            }
+            if (stage == Mission.Stage.BOOK.ordinal() && lastStage == Mission.Stage.LOOT.ordinal()) {
                 clearedAt = Util.getMillis();
             }
             if (stage == Mission.Stage.GRACE.ordinal()) {
@@ -184,13 +191,7 @@ public final class MissionClient {
                 // Opened already passed: straight to the card.
                 passedAt = Util.getMillis() - (lastStage < 0 ? 9001 : 0);
             }
-            if (stage == Mission.Stage.M2_BRIEF.ordinal()) {
-                m2At = Util.getMillis();
-                if (minecraft.gui.screen() instanceof MissionCardScreen) {
-                    minecraft.gui.setScreen(null);
-                }
-            }
-            if (stage == Mission.Stage.M2_DONE.ordinal() && lastStage == Mission.Stage.M2_TRADE.ordinal()) {
+            if (stage == Mission.Stage.M2_DONE.ordinal() && lastStage == Mission.Stage.M2_CITY.ordinal()) {
                 m2DoneAt = Util.getMillis();
             }
             lastStage = stage;
@@ -198,13 +199,26 @@ public final class MissionClient {
 
         JsonObject hud = new JsonObject();
         // The loading screen stays up until the briefing can start on drawn terrain.
-        hud.addProperty("ready", stage != Mission.Stage.BRIEF.ordinal() || briefingStarted || briefingDone);
+        boolean briefing = stage == Mission.Stage.BRIEF.ordinal() || stage == Mission.Stage.M2_BRIEF.ordinal();
+        boolean city = stage >= Mission.Stage.M2_BRIEF.ordinal();
+        lastBriefed |= !briefing;
+        hud.addProperty("mission", city ? 2 : 1);
+        hud.addProperty("ready", !briefing || briefingStarted || briefingDone || lastBriefed);
+        if (briefing && !briefingDone && !briefingStarted) {
+            hud.addProperty("cine", true); // under black until the first shot's ground is drawn
+            hud.addProperty("fade", 1.0F);
+        }
         // The briefing.
-        if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone) {
+        if (briefing && !briefingDone) {
+            Cinema.Script next = city ? Cinema.CITY : Cinema.OUTPOST;
             // The section the first shot looks at is meshed (the whole queue is never empty in a browser).
-            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(0)), 0L);
-            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null && (drawn || framesInWorld > 240 || Util.getMillis() - worldAt > 15000)) {
-                startBriefing(minecraft, player);
+            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(next.shots()[0].lookFrom()), 0L)
+                    && player.position().distanceTo(city ? City.START : Mission.START) < 400;
+            // The city is dense: it gets a moment more to come in.
+            long waited = Util.getMillis() - worldAt;
+            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null
+                    && (city ? (drawn && waited > 4000) || waited > 20_000 : drawn || framesInWorld > 240 || waited > 15000)) {
+                startBriefing(minecraft, player, next);
             }
             if (briefingStarted) {
                 if (Cinema.done()) {
@@ -213,10 +227,11 @@ public final class MissionClient {
                     hud.addProperty("cine", true);
                     hud.addProperty("fade", cut(minecraft, player));
                     double t = Cinema.time();
-                    for (int i = 0; i < LINES.length; i++) {
-                        if (t >= LINE_TIMES[i][0] && t < LINE_TIMES[i][1]) {
+                    Cinema.Script playing = Cinema.script();
+                    for (int i = 0; i < playing.lines().length; i++) {
+                        if (t >= playing.times()[i][0] && t < playing.times()[i][1]) {
                             hud.addProperty("speaker", "maz_35");
-                            hud.addProperty("caption", LINES[i]);
+                            hud.addProperty("caption", playing.lines()[i]);
                         }
                     }
                     hud.addProperty("skip", "Hold Space \u2022 Skip");
@@ -226,58 +241,17 @@ public final class MissionClient {
         } else if (Cinema.active()) {
             finishBriefing(minecraft);
         }
+        lastBriefed |= hud.has("cine") && briefingStarted;
+        talk(minecraft, hud);
         if (!hud.has("cine")) {
             objective(minecraft, player, stage, down, guardsDown, missing, hud);
         }
         if (Util.getMillis() < titleUntil) {
-            hud.addProperty("title", "THE PRISON BOOK");
+            hud.addProperty("title", Cinema.script().title());
         }
         long now = Util.getMillis();
-        if (stage == Mission.Stage.PASSED.ordinal()) {
-            // The receipt's actual quantities, and what's next.
-            JsonObject passed = new JsonObject();
-            passed.addProperty("apples", Math.max(0, score(level, objective, "rApples")));
-            passed.addProperty("charges", Math.max(0, score(level, objective, "rCharges")));
-            passed.addProperty("pearls", Math.max(0, score(level, objective, "rPearls")));
-            passed.addProperty("tray", Math.max(0, score(level, objective, "rTray")));
-            passed.addProperty("saved", true);
-            boolean replayed = score(level, objective, "rReplay") == 1;
-            passed.addProperty("replay", replayed);
-            boolean next = now - passedAt > 9000;
-            passed.addProperty("next", next);
-            hud.add("passed", passed);
-            if (next && minecraft.gui.screen() == null) {
-                minecraft.gui.setScreen(new MissionCardScreen());
-            }
-            if (now - passedAt < 9000 && !replayed) {
-                boolean found = score(level, objective, "rFound") == 1;
-                double t = (now - passedAt) / 1000.0;
-                if (t > 2.5 && t < 6.0) {
-                    hud.addProperty("speaker", "maz_35");
-                    hud.addProperty("caption", "See that stamp on the crate? I know the trader. He can get us through the prison checkpoint.");
-                } else if (t >= 6.0 && t < 9.0) {
-                    hud.addProperty("speaker", "maz_35");
-                    hud.addProperty("caption", found ? "And you found the seizure receipt yourself. That\u2019s his shipment, all right."
-                            : "I copied the seizure receipt off their board. It\u2019s in your documents.");
-                }
-            }
-        }
-        if (stage == Mission.Stage.M2_BRIEF.ordinal()) {
-            double t = (now - m2At) / 1000.0;
-            if (t < 4.5) {
-                hud.addProperty("speaker", "maz_35");
-                hud.addProperty("caption", "The trader keeps a stall past the bridge. That stamp was his.");
-            } else if (t < 9.0) {
-                hud.addProperty("speaker", "maz_35");
-                hud.addProperty("caption", "Show him what we found. If anyone can get us through the prison checkpoint, it\u2019s him.");
-            }
-            if (t < 3.0) {
-                hud.addProperty("title", "Mission 02: The Trading Post");
-            }
-        }
-        if (stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 6000) {
-            hud.addProperty("title", "Trading Outpost unlocked");
-        }
+        captions(hud, now);
+        card(minecraft, level, objective, stage, hud, now);
         // Music (Last Crossing): one mix per moment; the page keeps all four stems on one clock.
         int attemptNow = score(level, objective, "attempt");
         if (attemptNow != lastAttempt) {
@@ -292,7 +266,7 @@ public final class MissionClient {
             parryAt = now;
         }
         lastParries = parries;
-        boolean combat = stage == Mission.Stage.GATE_FIGHT.ordinal() || stage == Mission.Stage.VAULT_FIGHT.ordinal();
+        boolean combat = stage == Mission.Stage.GATE_FIGHT.ordinal() || stage == Mission.Stage.VAULT_FIGHT.ordinal() || lawCount() > 0;
         float health = player.getHealth() / Math.max(1.0F, player.getMaxHealth());
         if (!combat) {
             danger = false;
@@ -310,16 +284,16 @@ public final class MissionClient {
         }
         String mode = switch (Mission.Stage.values()[Math.max(0, Math.min(stage, Mission.Stage.values().length - 1))]) {
             case BRIEF -> "";
-            case APPROACH, BOOK -> "road";
+            case APPROACH, LOOT, BOOK -> "road";
             case GATE_FIGHT -> danger ? "danger" : "gate";
             case GRACE -> "warning";
             case VAULT_FIGHT -> danger ? "danger" : "fight";
             case STASH -> "escape";
             case PASSED -> "delivered";
-            case M2_BRIEF, M2_MEET, M2_TRADE, M2_DONE -> "road";
+            case M2_BRIEF, M2_CITY, M2_DONE -> lawCount() > 0 ? danger ? "danger" : "fight" : "road";
         };
         JsonObject music = new JsonObject();
-        music.addProperty("mode", hud.has("cine") ? "" : mode);
+        music.addProperty("mode", hud.has("cine") && !hud.has("talk") ? "" : mode);
         music.addProperty("epoch", musicEpoch);
         music.addProperty("parry", parryEvents);
         music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
@@ -356,7 +330,11 @@ public final class MissionClient {
         if (now - bookAt < 2600) {
             hud.addProperty("toast", "Prison coordinates found \u00B7 they\u2019re coming");
         } else if (now - clearedAt < 4500) {
-            hud.addProperty("toast", "Gate cleared \u00B7 follow the marker to the vault");
+            hud.addProperty("toast", "Got it all \u00B7 follow the marker to the vault");
+        } else if (now - lootAt < 4500) {
+            hud.addProperty("toast", "Guards down \u00B7 pick up everything they dropped");
+        } else if (now - lawAt < 4200) {
+            hud.addProperty("toast", "WANTED \u00B7 fifty soldiers are coming for you");
         } else if (now - lostAt < 3200) {
             hud.addProperty("toast", "The book was lost \u00B7 back to the vault");
         } else if (now - tipAt < 6000) {
@@ -388,9 +366,9 @@ public final class MissionClient {
         hud.addProperty("inv", inv.toString());
         hud.addProperty("diff", score(level, objective, "#difficulty"));
         net.minecraft.client.gui.screens.Screen open = minecraft.gui.screen();
-        if (open != null && !(open instanceof CutsceneScreen) && !(open instanceof MissionCardScreen)) {
+        if (open != null && !(open instanceof CutsceneScreen) && !(open instanceof MissionCardScreen) && !(open instanceof TalkScreen)) {
             // A chest, the inventory or the pause menu is open: nothing of the HUD on top of it.
-            for (String part : new String[] {"marker", "prompt", "doc", "toast", "passed", "caption", "speaker", "title"}) {
+            for (String part : new String[] {"marker", "prompt", "doc", "toast", "passed", "caption", "speaker", "title", "clock"}) {
                 hud.remove(part);
             }
         }
@@ -452,9 +430,244 @@ public final class MissionClient {
         }
     }
 
-    /** The mission card's Play Again: the mission once more, on a copy of the inventory. */
-    public static void requestReplay() {
-        replayNow = true;
+    // What the server says in words.
+
+    private static void readWire(Objective objective) {
+        Component text = objective.getDisplayName();
+        if (text.equals(wireSeen)) {
+            return;
+        }
+        wireSeen = text;
+        String json = text.getString();
+        if (!json.startsWith("{")) {
+            return;
+        }
+        try {
+            wire = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+        } catch (RuntimeException e) {
+            com.mojang.logging.LogUtils.getLogger().warn("[Unstable] The mission's state can't be read", e);
+            return;
+        }
+        int newest = lastSaid;
+        for (com.google.gson.JsonElement element : wire.getAsJsonArray("say")) {
+            JsonObject line = element.getAsJsonObject();
+            int number = line.get("n").getAsInt();
+            if (number > lastSaid && lastSaid >= 0) {
+                saying.add(new String[] {line.get("who").getAsString(), line.get("text").getAsString()});
+            }
+            newest = Math.max(newest, number);
+        }
+        lastSaid = Math.max(0, newest);
+    }
+
+    private static JsonObject part(String name) {
+        return wire.has(name) ? wire.getAsJsonObject(name) : new JsonObject();
+    }
+
+    private static int number(JsonObject from, String name) {
+        return from.has(name) ? from.get(name).getAsInt() : 0;
+    }
+
+    private static boolean flag(JsonObject from, String name) {
+        return from.has(name) && from.get(name).getAsBoolean();
+    }
+
+    private static int lawCount() {
+        return number(part("city"), "law");
+    }
+
+    /** Lines said in play: one at a time, long enough to read, where the briefings show theirs. */
+    private static void captions(JsonObject hud, long now) {
+        boolean law = lawCount() > 0;
+        if (law && !lawWas) {
+            lawAt = now;
+        }
+        lawWas = law;
+        String[] line = saying.peek();
+        if (line == null || hud.has("cine")) {
+            return;
+        }
+        if (sayingSince == 0) {
+            sayingSince = now;
+        }
+        if (now - sayingSince > 1700 + line[1].length() * 45L) {
+            saying.poll();
+            sayingSince = 0;
+            return;
+        }
+        hud.addProperty("speaker", line[0]);
+        hud.addProperty("caption", line[1]);
+    }
+
+    /** A trader was spoken to: the scene opens, and draws itself through the page. */
+    private static void talk(Minecraft minecraft, JsonObject hud) {
+        JsonObject city = part("city");
+        int talk = number(city, "talk");
+        if (talk > 0 && talk != lastTalk) {
+            if (minecraft.gui.screen() == null) {
+                minecraft.gui.setScreen(new TalkScreen(number(city, "shop"), number(city, "kind") == 1));
+                lastTalk = talk;
+            }
+        }
+        if (minecraft.gui.screen() instanceof TalkScreen scene) {
+            if (minecraft.player != null && minecraft.player.isDeadOrDying()) {
+                scene.onClose();
+                return;
+            }
+            scene.write(hud, number(city, "done"));
+        }
+    }
+
+    // The missions card.
+
+    static String clock(int ticks) {
+        int tenths = ticks / 2;
+        return String.format(java.util.Locale.ROOT, "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
+    }
+
+    private static void line(com.google.gson.JsonArray lines, String text, String color) {
+        com.google.gson.JsonArray line = new com.google.gson.JsonArray();
+        line.add(text);
+        line.add(color);
+        lines.add(line);
+    }
+
+    private static void button(com.google.gson.JsonArray buttons, String action, String label) {
+        com.google.gson.JsonArray button = new com.google.gson.JsonArray();
+        button.add(action);
+        button.add(label);
+        buttons.add(button);
+    }
+
+    /** The result card (a mission passed, a replay finished) and the missions card from the pause menu. */
+    private static void card(Minecraft minecraft, ClientLevel level, Objective objective, int stage, JsonObject hud, long now) {
+        JsonObject run = part("run");
+        boolean replaying = flag(run, "replay");
+        if (replaying && run.has("start") && !hud.has("cine")) {
+            hud.addProperty("clock", clock((int) Math.max(0, level.getGameTime() - run.get("start").getAsLong())));
+            int best = number(run, "best");
+            hud.addProperty("clockBest", best > 0 ? "Best " + clock(best) : "No best time yet");
+        }
+        boolean passedOne = stage == Mission.Stage.PASSED.ordinal();
+        boolean passedTwo = stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 9000;
+        if (cardOpen && !(minecraft.gui.screen() instanceof MissionCardScreen)) {
+            cardOpen = false;
+        }
+        if (!passedOne && !passedTwo && !cardOpen) {
+            return;
+        }
+        JsonObject passed = new JsonObject();
+        com.google.gson.JsonArray lines = new com.google.gson.JsonArray();
+        com.google.gson.JsonArray buttons = new com.google.gson.JsonArray();
+        int best = number(run, "best");
+        String level2 = new String[] {"Easy", "Medium", "Hard"}[Mth.clamp(score(level, objective, "#difficulty"), 0, 2)];
+        boolean next = true;
+        if (cardOpen && !passedOne) {
+            int done = Integer.bitCount(number(part("city"), "done"));
+            passed.addProperty("title", "MISSIONS");
+            if (replaying) {
+                passed.addProperty("name", "Replaying The Prison Book");
+                line(lines, "Leave now and your own inventory comes straight back", "#7cf0a2");
+                button(buttons, "resume", "Keep Playing");
+                button(buttons, "quitreplay", "Quit Replay");
+            } else {
+                passed.addProperty("name", stage >= Mission.Stage.M2_DONE.ordinal() ? "Capital City is yours to explore" : "The Market Run \u00B7 " + done + "/" + Deals.SHOPS.length + " trades");
+                line(lines, "01  The Prison Book  \u00B7  passed" + (best > 0 ? "  \u00B7  best on " + level2 + " " + clock(best) : ""), "#ffffff");
+                line(lines, "02  The Market Run  \u00B7  " + (done == Deals.SHOPS.length ? "passed" : done + "/" + Deals.SHOPS.length + " trades"), "#ffffff");
+                button(buttons, "resume", "Keep Playing");
+                button(buttons, "replay", "Replay Mission 01");
+            }
+            button(buttons, "menu", "Main Menu");
+        } else if (passedTwo) {
+            next = false;
+            passed.addProperty("title", "MISSION PASSED");
+            passed.addProperty("name", "The Market Run");
+            line(lines, "Netherite chestplate \u00B7 Netherite sword \u00B7 Protection IV all round", "#7cf0a2");
+            line(lines, "Capital City is open: look around as long as you like", "#ffd479");
+            if (now - m2DoneAt > 4000) {
+                hud.addProperty("speaker", "maz_35");
+                hud.addProperty("caption", "Now you look like trouble. Next stop, the prison.");
+            }
+        } else {
+            boolean replayed = score(level, objective, "rReplay") == 1;
+            next = now - passedAt > (replayed ? 1500 : 9000);
+            passed.addProperty("replay", replayed);
+            passed.addProperty("title", replayed ? "REPLAY FINISHED" : "MISSION PASSED");
+            passed.addProperty("name", "The Prison Book");
+            int apples = Math.max(0, score(level, objective, "rApples")), charges = Math.max(0, score(level, objective, "rCharges"));
+            int pearls = Math.max(0, score(level, objective, "rPearls")), tray = Math.max(0, score(level, objective, "rTray"));
+            passed.addProperty("apples", apples);
+            passed.addProperty("charges", charges);
+            passed.addProperty("pearls", pearls);
+            passed.addProperty("tray", tray);
+            int time = number(run, "time");
+            if (time > 0) {
+                int falls = number(run, "falls");
+                line(lines, level2 + "  \u00B7  " + clock(time) + "  \u00B7  " + (falls == 0 ? "no deaths" : falls == 1 ? "1 death" : falls + " deaths"), "#ffffff");
+                line(lines, flag(run, "record") ? "New best time!" : "Best on " + level2 + ": " + clock(best), flag(run, "record") ? "#ffd479" : "#d3dbe4");
+            }
+            if (replayed) {
+                line(lines, "Your own inventory is back, just as it was", "#7cf0a2");
+            } else {
+                line(lines, "+" + apples + " Golden Apples  \u00B7  +" + charges + " Wind Charges  \u00B7  +" + pearls + " Ender Pearls", "#7cf0a2");
+                if (tray > 0) {
+                    line(lines, tray + " more in your supplies tray", "#ffd479");
+                }
+            }
+            button(buttons, "continue", flag(run, "back") ? "Back to the City" : "Start Mission 02");
+            button(buttons, "replay", replayed ? "Try Again" : "Replay Mission 01");
+            button(buttons, "inventory", "Inventory");
+            button(buttons, "menu", "Main Menu");
+            if (next && minecraft.gui.screen() == null) {
+                minecraft.gui.setScreen(new MissionCardScreen(false));
+            }
+            if (!next && !replayed) {
+                double t = (now - passedAt) / 1000.0;
+                if (t > 2.5 && t < 6.0) {
+                    hud.addProperty("speaker", "maz_35");
+                    hud.addProperty("caption", "Hold on to those guards\u2019 gear. I know a city where people pay well for it.");
+                } else if (t >= 6.0) {
+                    hud.addProperty("speaker", "maz_35");
+                    hud.addProperty("caption", "Capital City. You\u2019ll need better armor before we go near that prison.");
+                }
+            }
+        }
+        passed.addProperty("next", next);
+        passed.add("lines", lines);
+        passed.add("buttons", buttons);
+        hud.add("passed", passed);
+    }
+
+    private static void closeCard(Minecraft minecraft) {
+        cardOpen = false;
+        if (minecraft.gui.screen() instanceof MissionCardScreen) {
+            minecraft.gui.setScreen(null);
+        }
+    }
+
+    /** Whether the pause menu offers the missions card: once Mission 01 is passed, or during a replay. */
+    public static boolean hasCard() {
+        return shown && (flag(part("run"), "replay") || lastStage >= Mission.Stage.PASSED.ordinal());
+    }
+
+    /** The pause menu's Missions button. */
+    public static void openCard() {
+        cardOpen = true;
+        Minecraft.getInstance().gui.setScreen(new MissionCardScreen(true));
+    }
+
+    /** A button of the page's card. */
+    public static void cardAction(String action) {
+        switch (action) {
+            case "leave" -> requestLeave();
+            case "replay", "quitreplay", "continue" -> {
+                closeCard(Minecraft.getInstance());
+                passedAt = Util.getMillis();
+                ask = action;
+            }
+            case "resume" -> closeCard(Minecraft.getInstance());
+            default -> {}
+        }
     }
 
     /** The kit as arranged on the menu, to the server, once, as a new campaign's briefing starts. */
@@ -482,14 +695,16 @@ public final class MissionClient {
         }
     }
 
-    private static void startBriefing(Minecraft minecraft, LocalPlayer player) {
+    private static void startBriefing(Minecraft minecraft, LocalPlayer player, Cinema.Script script) {
         briefingStarted = true;
         hudWasHidden = minecraft.gui.hud.isHidden();
         if (!hudWasHidden) {
             minecraft.gui.hud.toggle();
         }
-        Cinema.settleTo(player.getEyePosition(), 180.0F, 0.0F);
-        Cinema.start();
+        // The settle ends where play begins, wherever the unseen player stands meanwhile.
+        Vec3 begins = script == Cinema.CITY ? City.START : Mission.START;
+        Cinema.settleTo(begins.add(0, player.getEyeHeight(), 0), 180.0F, 0.0F);
+        Cinema.start(script);
         minecraft.gui.setScreen(new CutsceneScreen());
     }
 
@@ -525,6 +740,17 @@ public final class MissionClient {
         framesInWorld = 0;
         lastStage = -1;
         titleUntil = 0;
+        wireSeen = null;
+        wire = new JsonObject();
+        saying.clear();
+        sayingSince = 0;
+        lastSaid = -1;
+        lastTalk = -1;
+        lastBriefed = false;
+        cardOpen = false;
+        ask = "";
+        lawWas = false;
+        Cinema.talkOver();
         loadoutSent = false;
     }
 
@@ -557,6 +783,14 @@ public final class MissionClient {
                     target = soldier.add(0, 2.2, 0);
                     name = "Law guard";
                 }
+            }
+            case LOOT -> {
+                int left = number(wire, "loot");
+                text = "Pick up the guards\u2019 gear \u00B7 " + left + " left";
+                icon = "stash";
+                color = "gold";
+                target = nearestItem(minecraft, player);
+                name = "Dropped gear";
             }
             case BOOK -> {
                 text = "Take the book from the vault chest";
@@ -601,30 +835,36 @@ public final class MissionClient {
                 icon = "stash";
                 color = "green";
             }
-            case M2_BRIEF -> {
-                text = "Mission 02 \u00B7 The Trading Post";
-                icon = "diamond";
-                color = "gold";
-            }
-            case M2_MEET -> {
-                text = "Meet the trader at the bridge market";
-                icon = "diamond";
-                color = "gold";
-                target = TRADER;
-            }
-            case M2_TRADE -> {
-                text = "Trade with Oskar for a checkpoint pass";
-                icon = "stash";
-                color = "gold";
-                target = TRADER;
-                if (at.distanceTo(TRADER) < 4.5) {
-                    prompt = key(minecraft.options.keyUse) + " \u2022 Trade";
+            case M2_CITY, M2_DONE -> {
+                JsonObject city = part("city");
+                int done = number(city, "done"), law = lawCount();
+                int shop = 0;
+                while (shop < Deals.SHOPS.length && (done & 1 << shop) != 0) {
+                    shop++;
                 }
-            }
-            case M2_DONE -> {
-                text = "Trading Outpost open \u00B7 Oskar trades with you";
-                icon = "stash";
-                color = "green";
+                if (law > 0) {
+                    text = "The Law is after you \u00B7 " + law + " soldiers";
+                    icon = "swords";
+                    color = "red";
+                } else if (shop < Deals.SHOPS.length) {
+                    Deals.Shop next = Deals.SHOPS[shop];
+                    text = next.goal();
+                    icon = shop == Deals.SMITH ? "swords" : "diamond";
+                    color = "gold";
+                    double near = at.distanceTo(next.at());
+                    boolean onStreet = at.z < CityMap.CITY + 1045 && Math.abs(at.x - next.door().x) > 6;
+                    target = near < 9 ? next.at().add(0, 2.4, 0) : onStreet ? new Vec3(next.door().x, 43, CityMap.CITY + 1040.5) : next.door();
+                    name = near < 14 ? next.name() : next.shop();
+                } else {
+                    text = "Explore Capital City";
+                    icon = "diamond";
+                    color = "green";
+                }
+                for (Deals.Shop any : Deals.SHOPS) {
+                    if (law == 0 && at.distanceTo(any.at()) < 5.0) {
+                        prompt = key(minecraft.options.keyUse) + " \u2022 Talk to " + any.name();
+                    }
+                }
             }
             default -> {
                 text = "";
@@ -661,6 +901,23 @@ public final class MissionClient {
             marker.addProperty("turn", Math.round(Math.toDegrees(Math.atan2(right, ahead))));
             hud.add("marker", marker);
         }
+    }
+
+    /** The nearest thing lying on the ground. */
+    private static @Nullable Vec3 nearestItem(Minecraft minecraft, LocalPlayer player) {
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            return null;
+        }
+        Vec3 best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.Entity entity : level.entitiesForRendering()) {
+            if (entity instanceof net.minecraft.world.entity.item.ItemEntity && entity.distanceTo(player) < bestDistance) {
+                bestDistance = entity.distanceTo(player);
+                best = entity.position().add(0, 0.6, 0);
+            }
+        }
+        return best;
     }
 
     /** Where the dropped quest book lies, if the client can see it. */
