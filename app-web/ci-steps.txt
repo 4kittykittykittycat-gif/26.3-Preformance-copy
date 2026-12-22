@@ -334,12 +334,12 @@ shot:build/ci-shots/64a-full-screen.png
 key:F11
 sleep:1200
 until:!document.fullscreenElement
-# The pause menu: Options, no World Options.
-key:Escape
-sleep:1500
+# Leaving full screen lets the mouse go, so the pause menu is up already: Options, no World Options.
+until:JSON.parse(window.__unstable.lastHud).music.paused === true
 shot:build/ci-shots/64b-pause-menu.png
 key:Escape
 sleep:800
+until:JSON.parse(window.__unstable.lastHud).music.paused === false
 # The gate: the sentry sees the player and calls the patroller; the parry tip.
 eval:window.__unstable.dev('unstable dev gate')
 sleep:2500
