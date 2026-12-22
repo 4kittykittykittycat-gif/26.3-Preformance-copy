@@ -61,9 +61,10 @@ until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === '
 sleep:4000
 shot:build/ci-shots/93d-city-start.png
 wait:.*\[Unstable\] City: (7[0-9]|80) people out.*
-# The page was reloaded: the first click only takes the mouse.
-move:0.5,0.2
-click:0.5,0.2
+# The page was reloaded: the first click only takes the mouse. (Moving it turns the view, so it
+# goes to the middle before each teleport sets where to look.)
+move:0.5,0.5
+click:0.5,0.5
 sleep:800
 eval:window.__unstable.dev('unstable dev shop 0')
 sleep:7000
@@ -110,6 +111,8 @@ sleep:900
 until:!JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/golden_applex([2-9][0-9]|1[0-9][0-9])/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+move:0.5,0.5
+sleep:300
 eval:window.__unstable.dev('unstable dev shop 1')
 sleep:3500
 shot:build/ci-shots/94b-shop.png
@@ -155,6 +158,8 @@ sleep:900
 until:!JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/38=netherite_chestplatex1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+move:0.5,0.5
+sleep:300
 eval:window.__unstable.dev('unstable dev shop 2')
 sleep:3500
 shot:build/ci-shots/94c-shop.png
@@ -200,6 +205,8 @@ sleep:900
 until:!JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/ender_pearlx16/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+move:0.5,0.5
+sleep:300
 eval:window.__unstable.dev('unstable dev shop 3')
 sleep:3500
 shot:build/ci-shots/94d-shop.png
@@ -246,6 +253,8 @@ sleep:900
 until:!JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/36=diamond_bootsx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /39=diamond_helmetx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+move:0.5,0.5
+sleep:300
 eval:window.__unstable.dev('unstable dev shop 4')
 sleep:3500
 shot:build/ci-shots/94e-shop.png
@@ -291,6 +300,8 @@ sleep:900
 until:!JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
 until:/netherite_swordx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+move:0.5,0.5
+sleep:300
 eval:window.__unstable.dev('unstable dev shop 5')
 sleep:3500
 shot:build/ci-shots/94f-shop.png
