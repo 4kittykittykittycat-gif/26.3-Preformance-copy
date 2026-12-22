@@ -481,6 +481,11 @@ public final class MissionClient {
         boolean law = lawCount() > 0;
         if (law && !lawWas) {
             lawAt = now;
+            // The captain's order cuts in on whatever was being said.
+            while (saying.size() > 1) {
+                saying.poll();
+                sayingSince = 0;
+            }
         }
         lawWas = law;
         String[] line = saying.peek();
@@ -643,6 +648,11 @@ public final class MissionClient {
         if (minecraft.gui.screen() instanceof MissionCardScreen) {
             minecraft.gui.setScreen(null);
         }
+    }
+
+    /** Whether a mission's world is open. */
+    public static boolean inMission() {
+        return shown;
     }
 
     /** Whether the pause menu offers the missions card: once Mission 01 is passed, or during a replay. */

@@ -20,7 +20,7 @@ def gid(entry):
     if text in ("cave_air", "void_air"):
         text = "air"
     name = text.split("[")[0]
-    if name in ("spawner", "structure_void", "light", "suspicious_gravel"):
+    if name in ("spawner", "structure_void", "suspicious_gravel"):
         text = {"spawner": "stone", "suspicious_gravel": "gravel"}.get(name, "air")
     if name in ("lava",):
         text = "orange_concrete"

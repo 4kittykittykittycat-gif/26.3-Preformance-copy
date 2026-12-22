@@ -251,8 +251,19 @@ def potions(e):
     e.fill(778, 41, 1046, 780, 41, 1046, "stone_brick_stairs[facing=south,half=bottom,shape=straight]")
 
 
+def lights(e):
+    """Unseen light in the rooms, so the traders' faces read."""
+    air = {e.id("air"), e.id("cave_air")}
+    for y, spots in ((43, ((607, 1057), (613, 1057), (610, 1054), (754, 1055), (749, 1055), (759, 1055), (681, 1055), (675, 1060), (687, 1058))),
+                     (44, ((657, 1059), (657, 1055), (653, 1057), (662, 1057), (657, 1051), (779, 1058), (774, 1058), (784, 1058), (779, 1054), (779, 1050))),
+                     (43, ((729, 1055), (733, 1058)))):
+        for x, z in spots:
+            if int(e.blocks[y, z, x]) in air:
+                e.set(x, y, z, "light[level=14,waterlogged=false]")
+
+
 def build(blocks, palette):
     e = Edit(blocks, palette)
-    for shop in (grocer, armory, pearls, alley, smith, potions):
+    for shop in (grocer, armory, pearls, alley, smith, potions, lights):
         shop(e)
     return e

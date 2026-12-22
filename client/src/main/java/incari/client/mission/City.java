@@ -35,7 +35,7 @@ final class City implements CityPerson.Watcher {
     static final Vec3 START = new Vec3(CityMap.CITY + 560.5, 41, CityMap.CITY + 1116.5);
     /** Where the player stands, out of the picture, during each shot of the opening (Cinema.CITY). */
     static final Vec3[] ANCHORS = {
-        START, new Vec3(CityMap.CITY + 594.5, 41, CityMap.CITY + 1027.5), new Vec3(CityMap.CITY + 779.5, 41, CityMap.CITY + 1024.5), START
+        new Vec3(CityMap.CITY + 556.5, 41, CityMap.CITY + 1060.5), new Vec3(CityMap.CITY + 594.5, 41, CityMap.CITY + 1027.5), new Vec3(CityMap.CITY + 779.5, 41, CityMap.CITY + 1024.5), START
     };
     /** Blows within this many ticks count together. */
     private static final int TEMPER = 160;
@@ -90,6 +90,7 @@ final class City implements CityPerson.Watcher {
         this.here = true;
         this.mission.command("worldborder center " + (CityMap.ORIGIN + CityMap.WIDTH / 2) + " " + (CityMap.ORIGIN + CityMap.DEPTH / 2));
         this.mission.command("worldborder set " + (CityMap.WIDTH - 12));
+        this.mission.command("time set 3200"); // a bright morning
         this.checkpoint();
     }
 
@@ -101,6 +102,7 @@ final class City implements CityPerson.Watcher {
         }
         this.mission.command("worldborder center 0 0");
         this.mission.command("worldborder set 500");
+        this.mission.command("time set 23200");
         this.mission.command("spawnpoint @a 0 65 110 180");
     }
 
@@ -253,20 +255,22 @@ final class City implements CityPerson.Watcher {
         switch (shop) {
             case Deals.GROCER -> {
                 this.sign(tag, 610.5, 45.05, 1048.9, 180, 3.0F, "#FFD75A", "The Golden Orchard");
-                this.sign(tag, 610.5, 43.1, 1059.9, 180, 1.4F, "#FFF2C0", "20 Golden Apples");
-                for (int i = 0; i < 3; i++) {
-                    this.goods(tag, 609.5 + i, 42.45, 1056.5, 0.8F, plain("golden_apple"));
-                }
-                this.goods(tag, 607.5, 42.35, 1056.5, 0.6F, plain("apple"));
-                this.goods(tag, 613.5, 42.35, 1056.5, 0.6F, plain("golden_carrot"));
-                this.goods(tag, 605.5, 42.35, 1050.5, 0.6F, plain("apple"));
-                this.goods(tag, 606.5, 42.35, 1050.5, 0.6F, plain("carrot"));
-                this.goods(tag, 614.5, 42.35, 1050.5, 0.6F, plain("golden_apple"));
-                this.goods(tag, 615.5, 42.35, 1050.5, 0.6F, plain("potato"));
+                this.sign(tag, 610.5, 44.1, 1059.9, 180, 1.4F, "#FFF2C0", "Golden Apples");
+                this.goods(tag, 608.9, 42.24, 1056.5, 0.45F, plain("golden_apple"));
+                this.goods(tag, 609.4, 42.24, 1056.3, 0.45F, plain("golden_apple"));
+                this.goods(tag, 611.6, 42.24, 1056.3, 0.45F, plain("golden_apple"));
+                this.goods(tag, 612.1, 42.24, 1056.5, 0.45F, plain("golden_apple"));
+                this.goods(tag, 607.5, 42.24, 1056.5, 0.45F, plain("apple"));
+                this.goods(tag, 613.5, 42.24, 1056.5, 0.45F, plain("golden_carrot"));
+                this.goods(tag, 605.5, 42.28, 1050.5, 0.55F, plain("apple"));
+                this.goods(tag, 606.5, 42.28, 1050.5, 0.55F, plain("carrot"));
+                this.goods(tag, 614.5, 42.28, 1050.5, 0.55F, plain("golden_apple"));
+                this.goods(tag, 615.5, 42.28, 1050.5, 0.55F, plain("potato"));
             }
             case Deals.ARMORY -> {
                 this.sign(tag, 657.5, 47.0, 1048.9, 180, 3.0F, "#8FF3EA", "Rib & Plate");
-                this.goods(tag, 657.5, 43.75, 1058.5, 1.2F, trimmed("netherite_chestplate"));
+                this.goods(tag, 655.4, 43.35, 1058.5, 0.75F, trimmed("netherite_chestplate"));
+                this.goods(tag, 659.6, 43.3, 1058.5, 0.6F, plain("netherite_ingot"));
                 this.stand(tag, 653.5, 42.5, 1055.5, -60, "netherite", true);
                 this.stand(tag, 663.5, 42.5, 1055.5, 60, "diamond", false);
                 this.stand(tag, 653.5, 42.5, 1059.5, -90, "iron", false);
@@ -274,29 +278,30 @@ final class City implements CityPerson.Watcher {
             }
             case Deals.PEARLS -> {
                 this.sign(tag, 681.5, 46.0, 1048.9, 180, 3.0F, "#D7A6FF", "Pearl & Void");
-                for (int i = 0; i < 3; i++) {
-                    this.goods(tag, 680.5 + i, 42.5, 1057.5, 0.75F, plain(i == 1 ? "ender_eye" : "ender_pearl"));
-                }
-                this.goods(tag, 678.5, 42.4, 1057.5, 0.6F, plain("chorus_fruit"));
-                this.goods(tag, 684.5, 42.4, 1057.5, 0.6F, plain("ender_pearl"));
+                this.goods(tag, 679.9, 42.26, 1057.5, 0.5F, plain("ender_pearl"));
+                this.goods(tag, 680.4, 42.26, 1057.3, 0.5F, plain("ender_pearl"));
+                this.goods(tag, 682.7, 42.26, 1057.4, 0.5F, plain("ender_eye"));
+                this.goods(tag, 678.5, 42.26, 1057.5, 0.5F, plain("chorus_fruit"));
+                this.goods(tag, 684.5, 42.26, 1057.5, 0.5F, plain("ender_pearl"));
             }
             case Deals.ALLEY -> {
-                this.sign(tag, 732.5, 43.4, 1060.9, 180, 1.3F, "#B9B48A", "totally normal guy");
+                this.sign(tag, 731.5, 43.3, 1060.9, 180, 1.2F, "#B9B48A", "totally normal guy");
                 this.goods(tag, 734.5, 41.45, 1059.5, 0.7F, plain("diamond_helmet"));
-                this.goods(tag, 727.5, 43.4, 1060.5, 0.6F, plain("rotten_flesh"));
+                this.goods(tag, 727.5, 43.3, 1060.5, 0.5F, plain("rotten_flesh"));
             }
             case Deals.SMITH -> {
                 this.sign(tag, 754.5, 44.95, 1049.9, 180, 3.0F, "#FFA15A", "Hammer & Ash");
-                this.goods(tag, 754.5, 42.6, 1056.5, 1.0F, plain("netherite_sword"));
-                this.goods(tag, 752.5, 42.5, 1056.5, 0.7F, plain("iron_axe"));
-                this.goods(tag, 756.5, 42.5, 1056.5, 0.7F, plain("diamond_sword"));
+                this.goods(tag, 756.5, 42.4, 1056.5, 0.75F, plain("netherite_sword"));
+                this.goods(tag, 752.5, 42.35, 1056.5, 0.6F, plain("iron_axe"));
+                this.goods(tag, 750.5, 42.35, 1056.5, 0.6F, plain("diamond_sword"));
                 this.goods(tag, 750.5, 42.4, 1050.5, 0.7F, plain("iron_sword"));
             }
             default -> {
                 this.sign(tag, 779.5, 46.0, 1045.9, 180, 2.8F, "#FF9CF5", "The Bubbling Cauldron");
-                String[] bottles = {"strong_healing", "strong_strength", "strong_swiftness", "strong_healing", "long_fire_resistance"};
+                String[] bottles = {"strong_healing", "strong_strength", "strong_swiftness", "strong_healing", "long_fire_resistance", "strong_strength"};
+                double[] along = {774.8, 776.2, 777.8, 781.2, 782.6, 783.8};
                 for (int i = 0; i < bottles.length; i++) {
-                    this.goods(tag, 775.5 + i * 2, 43.45, 1057.5, 0.7F, bottle(bottles[i]));
+                    this.goods(tag, along[i], 43.27, 1057.5, 0.5F, bottle(bottles[i]));
                 }
             }
         }

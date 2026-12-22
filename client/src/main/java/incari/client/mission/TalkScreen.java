@@ -38,10 +38,18 @@ final class TalkScreen extends Screen {
     private Phase phase = Phase.TALK;
     private boolean told;
     private String problem = "";
+    /** Whether the game's own HUD was off already (F1). */
+    private final boolean hudWasHidden;
 
     TalkScreen(int shop, boolean chat) {
         super(Component.literal(Deals.SHOPS[shop].name()));
         this.shop = shop;
+        // No hotbar, hand or crosshair in the picture, as in the briefings.
+        var hud = Minecraft.getInstance().gui.hud;
+        this.hudWasHidden = hud.isHidden();
+        if (!this.hudWasHidden) {
+            hud.toggle();
+        }
         this.who = Deals.SHOPS[shop];
         LocalPlayer player = Minecraft.getInstance().player;
         List<ItemStack> all = new ArrayList<>();
@@ -86,10 +94,12 @@ final class TalkScreen extends Screen {
         Vec3 side = new Vec3(ahead.z, 0, -ahead.x);
         LocalPlayer player = Minecraft.getInstance().player;
         if (mine && player != null) {
-            Cinema.talk(there.add(ahead.scale(1.25)).add(side.scale(-1.0)).add(0, 1.75, 0), player.getEyePosition().add(0, -0.12, 0));
+            Cinema.talk(there.add(ahead.scale(0.75)).add(side.scale(this.shop == Deals.ALLEY ? 0.9 : -0.9)).add(0, 1.9, 0), player.getEyePosition().add(0, -0.18, 0));
         } else {
             double turn = next % 2 == 0 ? 0.85 : -0.7;
-            Cinema.talk(there.add(ahead.scale(2.45)).add(side.scale(turn)).add(0, 1.72, 0), there.add(0, 1.5, 0));
+            // In front of the player's own body, however close they stand.
+            double back = player == null ? 2.3 : Mth.clamp(player.position().distanceTo(there) - 0.75, 1.6, 2.3);
+            Cinema.talk(there.add(ahead.scale(back)).add(side.scale(turn)).add(0, 1.86, 0), there.add(0, 1.52, 0));
         }
     }
 
@@ -270,6 +280,10 @@ final class TalkScreen extends Screen {
     public void removed() {
         super.removed();
         Cinema.talkOver();
+        var hud = Minecraft.getInstance().gui.hud;
+        if (hud.isHidden() != this.hudWasHidden) {
+            hud.toggle();
+        }
         LocalPlayer player = Minecraft.getInstance().player;
         if (!this.told && player != null) {
             this.told = true;
