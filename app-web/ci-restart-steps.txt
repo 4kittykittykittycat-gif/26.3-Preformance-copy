@@ -76,7 +76,7 @@ shot:build/ci-shots/94a-talk.png
 keyuntil:Space JSON.parse(window.__unstable.lastHud || '{}').talk === 'OFFER'
 sleep:300
 shot:build/ci-shots/94a-offer.png
-click:0.358,0.6875
+click:0.406,0.655
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 shot:build/ci-shots/94a-thanks.png
