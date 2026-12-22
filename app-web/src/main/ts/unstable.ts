@@ -168,6 +168,9 @@ const DEFS = `
 
 // The design's bitmap lettering: each glyph is rows of bits, as hex pairs.
 const GLYPHS: Record<string, string> = {
+  "\u00B7": "00000004000000",
+  "\u2022": "00000e0e0e0000",
+  "\u2019": "04040800000000",
   A: "0e11111f111111",
   B: "1e11111e11111e",
   C: "0f10101010100f",

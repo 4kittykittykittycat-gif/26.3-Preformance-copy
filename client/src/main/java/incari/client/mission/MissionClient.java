@@ -212,12 +212,11 @@ public final class MissionClient {
         if (briefing && !briefingDone) {
             Cinema.Script next = city ? Cinema.CITY : Cinema.OUTPOST;
             // The section the first shot looks at is meshed (the whole queue is never empty in a browser).
-            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(next.shots()[0].lookFrom()), 0L)
-                    && player.position().distanceTo(city ? City.START : Mission.START) < 400;
+            boolean drawn = drawn(minecraft, next, 0) && player.position().distanceTo(city ? City.START : Mission.START) < 400;
             // The city is dense: it gets a moment more to come in.
             long waited = Util.getMillis() - worldAt;
             if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null
-                    && (city ? (drawn && waited > 4000) || waited > 20_000 : drawn || framesInWorld > 240 || waited > 15000)) {
+                    && (city ? (drawn && waited > 2500) || waited > 25_000 : drawn || framesInWorld > 240 || waited > 15000)) {
                 startBriefing(minecraft, player, next);
             }
             if (briefingStarted) {
@@ -410,14 +409,35 @@ public final class MissionClient {
             Cinema.hold();
         }
         if (Cinema.held()) {
-            boolean drawn = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(Cinema.shotTarget(next)), 0L)
-                    && Util.getMillis() - holdStarted > 600;
-            if (drawn || Util.getMillis() - holdStarted > 4000) {
+            long held = Util.getMillis() - holdStarted;
+            if (held > (Cinema.script() == Cinema.CITY ? 12_000 : 4000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
                 Cinema.resume();
             }
             return 1.0F;
         }
         return (float) Mth.clamp(1.0 - (t - start) / 0.5, 0.0, 1.0);
+    }
+
+    /**
+     * Whether a shot's ground is drawn: the place it looks at first, and in the city, where there's far
+     * more to draw, everything along the way from the camera to where it looks last too.
+     */
+    private static boolean drawn(Minecraft minecraft, Cinema.Script script, int shot) {
+        Cinema.Shot view = script.shots()[shot];
+        if (!minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(view.lookFrom()), 0L)) {
+            return false;
+        }
+        if (script == Cinema.CITY) {
+            for (Vec3 end : new Vec3[] {view.lookFrom(), view.lookTo()}) {
+                for (double along = 0.25; along <= 1.0; along += 0.25) {
+                    Vec3 at = view.from().lerp(end, along);
+                    if (!minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at.x, 40, at.z), 0L)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     /** Unstable.tick's hook, between frames: leaves the world once the mission has passed. */

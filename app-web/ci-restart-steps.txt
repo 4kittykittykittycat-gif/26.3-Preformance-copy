@@ -48,7 +48,7 @@ sleep:6000
 until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
 wait:.*\[Unstable\] City: .* people out.*
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Capital City') && !JSON.parse(window.__unstable.lastHud || '{}').fade
-sleep:2500
+sleep:700
 shot:build/ci-shots/93a-city-opening.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Market Street') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:2500
@@ -61,8 +61,12 @@ until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === '
 sleep:4000
 shot:build/ci-shots/93d-city-start.png
 wait:.*\[Unstable\] City: (7[0-9]|80) people out.*
+# The page was reloaded: the first click only takes the mouse.
+move:0.5,0.2
+click:0.5,0.2
+sleep:800
 eval:window.__unstable.dev('unstable dev shop 0')
-sleep:3500
+sleep:7000
 shot:build/ci-shots/94a-shop.png
 rclick:0.5,0.5
 until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'TALK' && JSON.parse(window.__unstable.lastHud || '{}').speaker === 'Mabel'
