@@ -472,7 +472,7 @@ until:!document.getElementById('u-next').hidden
 # Play Again: the whole mission on a copy; nothing given, and the player's own inventory comes back.
 eval:window.__m01inv = JSON.parse(window.__unstable.lastHud).inv; document.querySelector('[data-next=replay]').click()
 wait:.*\[Unstable\] Replay started.*
-sleep:3000
+sleep:9000
 until:JSON.parse(window.__unstable.lastHud).cine === true && !!JSON.parse(window.__unstable.lastHud).caption
 sleep:1500
 down:Space

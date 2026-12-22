@@ -386,7 +386,7 @@ key:Escape
 sleep:800
 eval:window.__unstable.dev('unstable replay')
 wait:.*\[Unstable\] Replay started.*
-sleep:5000
+sleep:9000
 until:JSON.parse(window.__unstable.lastHud || '{}').cine === true && !!JSON.parse(window.__unstable.lastHud || '{}').caption
 down:Space
 sleep:1100
@@ -401,7 +401,7 @@ until:JSON.parse(window.__unstable.lastHud || '{}').inv.replace(/sel=.*/, '') ==
 shot:build/ci-shots/97c-back-in-the-city.png
 # Then a fresh run (developer restart) on Hard; J jumps.
 eval:window.__unstable.dev('unstable dev restart')
-sleep:4000
+sleep:9000
 until:JSON.parse(window.__unstable.lastHud || '{}').cine === true && !!JSON.parse(window.__unstable.lastHud || '{}').caption
 down:Space
 sleep:1000
