@@ -1,6 +1,7 @@
 package incari.client.mission;
 
 import java.util.Random;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Paints the people of Capital City: 64 x 64 player skins, drawn here from a number, so everyone has
@@ -26,7 +27,7 @@ final class SkinPainter {
     }
 
     /** The skin a mission character's profile name asks for, or null for a name that isn't one's. */
-    static int[] paint(String name) {
+    static int @Nullable [] paint(String name) {
         if (name.startsWith("citizen_")) {
             int id = Integer.parseInt(name.substring(8));
             SkinPainter painter = new SkinPainter(id + 100);

@@ -81,15 +81,12 @@ final class Crowd {
     }
 
     private static final class Soldier {
-        final int id;
         final CityPerson body;
         final boolean axe;
         int cooldown;
         int lost;
-        double lane;
 
-        Soldier(int id, CityPerson body, boolean axe) {
-            this.id = id;
+        Soldier(CityPerson body, boolean axe) {
             this.body = body;
             this.axe = axe;
         }
@@ -488,9 +485,8 @@ final class Crowd {
             RandomSource random = level.getRandom();
             body.setPos(this.map.streetX[node] + 0.5 + random.nextDouble() - 0.5, GROUND, this.map.streetZ[node] + 0.5 + random.nextDouble() - 0.5);
             level.addFreshEntity(body);
-            Soldier soldier = new Soldier(id, body, axe);
+            Soldier soldier = new Soldier(body, axe);
             soldier.cooldown = 10 + random.nextInt(15);
-            soldier.lane = random.nextDouble() * Math.PI * 2;
             this.soldiers.add(soldier);
             this.toCome--;
         }
