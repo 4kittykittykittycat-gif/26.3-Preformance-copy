@@ -473,7 +473,7 @@ until:!document.getElementById('u-next').hidden
 eval:window.__m01inv = JSON.parse(window.__unstable.lastHud).inv; document.querySelector('[data-next=replay]').click()
 wait:.*\[Unstable\] Replay started.*
 sleep:3000
-until:JSON.parse(window.__unstable.lastHud).cine === true
+until:JSON.parse(window.__unstable.lastHud).cine === true && !!JSON.parse(window.__unstable.lastHud).caption
 sleep:1500
 down:Space
 sleep:1100
