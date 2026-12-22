@@ -219,7 +219,7 @@ wait:.*\[Unstable\] City: (7[0-9]|80) people out.*
 key:Escape
 sleep:1500
 shot:build/ci-shots/97-pause.png
-click:0.5,0.5
+click:0.5,0.457
 sleep:1200
 shot:build/ci-shots/97b-missions.png
 key:Escape
