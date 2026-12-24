@@ -247,6 +247,10 @@ shot:build/ci-shots/95b-free-roam.png
 # Two blows at someone with others looking on bring the Law, fifty strong, in a ring.
 eval:window.__unstable.dev('unstable dev at 640 43 1031')
 sleep:9000
+# The netherite sword, wherever the first run's rearranging left it (a bare hand only gets an "Ow!").
+key:Digit8
+sleep:600
+until:/ 7=netherite_swordx1 .*sel=7/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 eval:window.__city = JSON.parse(window.__unstable.lastHud || '{}').inv
 eval:window.__blows = setInterval(() => { if (JSON.parse(window.__unstable.lastHud || '{}').cine) clearInterval(window.__blows); else window.__unstable.dev('unstable dev hit'); }, 1300); 'hitting'
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Do that again')
