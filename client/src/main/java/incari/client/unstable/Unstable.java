@@ -61,6 +61,16 @@ public final class Unstable {
         return muted ? 0.0F : 1.0F;
     }
 
+    /** What's being done while a world opens, for the page's loading screen. */
+    public static void loading(String step) {
+        MenuBridge menu = bridge;
+        if (menu != null) {
+            com.google.gson.JsonObject loading = new com.google.gson.JsonObject();
+            loading.addProperty("load", step);
+            menu.hud(loading.toString());
+        }
+    }
+
     public static void tick(Minecraft minecraft) {
         incari.client.mission.MissionClient.tick(minecraft);
         MenuBridge menu = bridge;

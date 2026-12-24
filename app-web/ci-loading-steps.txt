@@ -1,0 +1,226 @@
+# Loading, and going on from mission to mission (.github/workflows): the page is closed and opened again at every
+# point where the campaign stands, right in the dark before a scene included, and each time the menu's
+# button has to say the right mission and open it. Then menus opened under that dark, which mustn't hold it.
+sleep:8000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('took our friend') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+# In Mission 01's briefing.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('took our friend') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Reach the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# In Mission 01.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 01'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Reach the Law|^Defeat/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev book')
+sleep:4000
+eval:window.__unstable.dev('unstable dev take')
+sleep:4500
+until:/^Defeat the bandits/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev kill 0')
+eval:window.__unstable.dev('unstable dev kill 1')
+eval:window.__unstable.dev('unstable dev kill 2')
+eval:window.__unstable.dev('unstable dev kill 3')
+eval:window.__unstable.dev('unstable dev kill 4')
+sleep:1500
+eval:window.__unstable.dev('unstable dev stash')
+sleep:2500
+eval:window.__unstable.dev('unstable dev deliver')
+until:!!document.querySelector('[data-next=continue]')
+# On the card, and then straight on from the menu.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 02'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+wait:.*Mission 02: M2_BRIEF.*
+sleep:400
+# In the dark before Mission 02's opening: twice.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 02'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:JSON.parse(window.__unstable.lastHud || '{}').cine === true
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 02'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Capital City') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+shot:build/ci-shots/L1-city.png
+# In the opening.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 02'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Capital City') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Trade for golden/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# In the city.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 02'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Trade for golden/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+sleep:2000
+shot:build/ci-shots/L2-city.png
+eval:window.__unstable.dev('unstable dev chapter 2 0')
+until:/^Explore/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# The city done: straight on to Mission 03.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 03'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+wait:.*Mission 03: M3_BRIEF.*
+sleep:400
+# In the dark before Mission 03's opening.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 03'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('walked out of it') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+shot:build/ci-shots/L3-prison.png
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# In Mission 03, at three of its steps.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 03'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev chapter 3 4')
+until:/^Blow open/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 03'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Blow open/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev chapter 3 7')
+until:/^Run!/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 03'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Run!/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev scene 4')
+until:!!document.querySelector('[data-next=continue]')
+# The button on the card, into Mission 04, and closed in the dark.
+eval:document.querySelector('[data-next=continue]').click()
+wait:.*Mission 04: M4_BRIEF.*
+sleep:300
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 04'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('whole army is here') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+shot:build/ci-shots/L4-council.png
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Hold the circle/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# In Mission 04, holding and in the battle.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 04'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Hold the circle/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev chapter 4 1')
+until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+sleep:3000
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 04'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev chapter 4 2')
+until:/^Capture/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev scene 9')
+until:(JSON.parse(window.__unstable.lastHud || '{}').passed || {}).title === 'CHAPTER ONE COMPLETE' && !!document.querySelector('[data-next=menu]')
+# Finished.
+until:window.incariStorage.pending() === 0 || true
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:!!document.querySelector('[data-next="play 3"]')
+shot:build/ci-shots/L5-finished.png
+# Menus opened under the dark (E, Escape) don't hold the scene.
+eval:document.querySelector('[data-next="play 3"]').click()
+wait:.*Mission 03: M3_BRIEF.*
+key:KeyE
+sleep:200
+key:Escape
+sleep:200
+key:KeyE
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('walked out of it') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+resize:1600,700
+sleep:600
+shot:build/ci-shots/L6-resized.png
+resize:1280,720
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# Back to the menu and in again, without closing the page.
+eval:window.__unstable.dev('client leave')
+sleep:3000
+until:!document.getElementById('unstable').hidden
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')

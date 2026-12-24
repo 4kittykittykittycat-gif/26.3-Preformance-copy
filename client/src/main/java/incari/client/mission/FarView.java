@@ -67,6 +67,12 @@ public final class FarView {
         return null;
     }
 
+    /** Whether the land round a place can be drawn by now (or never will be, and isn't worth waiting for). */
+    static boolean ready(Vec3 at) {
+        Region region = region(at);
+        return region == null || land(region) != null || LANDS.containsKey(region);
+    }
+
     /** Each frame, once the camera's in place. */
     public static void prepare(Vec3 camera) {
         on = false;
@@ -158,7 +164,8 @@ public final class FarView {
                         continue;
                     }
                     if (away < drawn - 56 && Math.abs(x + cell * 0.5 - stand.x) < drawn && Math.abs(z + cell * 0.5 - stand.z) < drawn
-                            && minecraft.levelRenderer.isSectionCompiledAndVisible(new BlockPos(x + cell / 2, top - 3, z + cell / 2), MissionClient.solid(minecraft))) {
+                            && minecraft.levelRenderer.isSectionCompiledAndVisible(new BlockPos(x + cell / 2, top - 3, z + cell / 2), MissionClient.solid(minecraft))
+                            && minecraft.levelRenderer.isSectionCompiledAndVisible(new BlockPos(x + cell / 2, top - 19, z + cell / 2), MissionClient.solid(minecraft))) {
                         continue; // the real thing's there
                     }
                     float x0 = (float) (x - camera.x), x1 = x0 + cell, z0 = (float) (z - camera.z), z1 = z0 + cell, y = (float) (top - camera.y);

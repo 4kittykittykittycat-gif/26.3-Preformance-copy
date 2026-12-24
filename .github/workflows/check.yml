@@ -8,6 +8,9 @@ on:
       run:
         description: The build run's ID
         required: true
+      only:
+        description: Just the loading steps ("loading"), or everything
+        default: ""
 
 permissions:
   contents: write
@@ -67,6 +70,7 @@ jobs:
         # Google Chrome, not the runner's snap Chromium, which can't open the check's profile in /tmp.
         env:
           INCARI_CHROME: /usr/bin/google-chrome
+          ONLY: ${{ inputs.only }}
         run: |
           "$INCARI_CHROME" --version
           python3 - <<'PY'
@@ -92,6 +96,13 @@ jobs:
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
               -Pbrowser.steps=@ci-steps.txt -Pbrowser.seconds=1500 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
+          loading() {
+            echo "==> Loading and reloading, on a profile of its own" | tee -a /tmp/check.log
+            INCARI_BROWSER_PROFILE="$RUNNER_TEMP/incari-profile-3" ./gradlew --console=plain :app-web:browserCheck \
+              -Pbrowser.html="$PWD/dist/minecraft.html" -Pbrowser.steps=@ci-loading-steps.txt -Pbrowser.seconds=2400 \
+              -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+          }
+          if [ "$ONLY" = loading ]; then loading; exit; fi
           if ! first; then
             # Only a browser in which the game never started gets a second go, on a fresh profile.
             grep -q "==> The game never started" /tmp/check.log || exit 1
@@ -102,6 +113,7 @@ jobs:
           echo "==> Browser restarted with the same profile" | tee -a /tmp/check.log
           ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
             -Pbrowser.steps=@ci-restart-steps.txt -Pbrowser.seconds=3300 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+          loading
 
       # The screenshots and the end of the log, on the ci-results branch (replaced each run), so they
       # can be looked at without downloading anything. Never the game or Mojang's files.

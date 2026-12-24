@@ -41,6 +41,7 @@ import net.minecraft.server.WorldStem;
 import net.minecraft.server.level.progress.LevelLoadListener;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
@@ -64,6 +65,9 @@ public final class WorkerWorlds {
      * not in the world's, which is the worker's while it runs.
      */
     private static final Path ICON = Path.of("/tmp/incari-world-icon.png");
+
+    /** How long a server may load without a word before it's given up, in milliseconds. */
+    private static final long SILENCE = 60_000;
 
     private static boolean enabled = true;
     private static @Nullable Session session;
@@ -205,6 +209,14 @@ public final class WorkerWorlds {
 
         while (!started.ready && !started.ended) {
             frame(minecraft, screen);
+            incari.client.unstable.Unstable.loading(started.step);
+            if (Util.getMillis() - started.heard > SILENCE) {
+                // Not a word for a minute: it isn't coming. The world goes back as it was, to be opened again.
+                started.failure = "The world's server didn't answer";
+                LOGGER.error("Singleplayer's server in a worker said nothing for {} s while loading", SILENCE / 1000);
+                channel.close();
+                break;
+            }
         }
         if (!started.ready) {
             session = null;
@@ -358,6 +370,12 @@ public final class WorkerWorlds {
     }
 
     private static void showFailure(Minecraft minecraft, String message) {
+        if (incari.client.unstable.Unstable.active()) {
+            // The campaign's loading screen says so itself, with Retry and Back.
+            LOGGER.error("Couldn't open the world: {}", message);
+            minecraft.gui.setScreen(new TitleScreen());
+            return;
+        }
         minecraft.gui.setScreen(new AlertScreen(
                 () -> minecraft.gui.setScreen(new TitleScreen()),
                 Component.literal("Couldn't open the world"),
@@ -370,6 +388,9 @@ public final class WorkerWorlds {
         final PlatformStorage storage;
         final Path world;
         final LevelLoadTracker tracker;
+        /** When the worker last said anything, and what it was at. */
+        volatile long heard = Util.getMillis();
+        volatile String step = "Starting the world";
         volatile boolean ready;
         volatile boolean ended;
         volatile boolean handedBack;
@@ -406,6 +427,7 @@ public final class WorkerWorlds {
             PlatformChannel.Message message;
             while ((message = channel.receive()) != null) {
                 byte[] bytes = message.bytes();
+                heard = Util.getMillis();
                 switch (message.kind()) {
                     case WorldMessages.PACKET_TO_CLIENT -> {
                         ChannelLink clientEnd = link;
@@ -469,6 +491,7 @@ public final class WorkerWorlds {
             } catch (IllegalArgumentException e) {
                 return;
             }
+            step = progress.total() > 0 && progress.done() >= 0 ? "Laying the ground " + Math.min(100, progress.done() * 100 / progress.total()) + "%" : "Laying the ground";
             if (progress.done() < 0) {
                 tracker.finish(stage);
             } else if (progress.done() == 0) {

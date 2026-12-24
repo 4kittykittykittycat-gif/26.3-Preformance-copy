@@ -251,6 +251,10 @@ public final class MissionClient {
             hud.addProperty("cine", true); // under black until the first shot's ground is drawn
             hud.addProperty("fade", 1.0F);
             hud.addProperty("wait", told || opening);
+            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
+                // Opened under the black (the window lost the mouse): it would stop the world that's being waited for.
+                minecraft.gui.setScreen(null);
+            }
         }
         // The briefing.
         if (briefing && !briefingDone) {
@@ -265,9 +269,15 @@ public final class MissionClient {
                 Vec3 stand = told ? city ? City.START : Mission.START : null;
                 boolean drawn = drawn(minecraft, next, 0) && (stand == null || player.position().distanceTo(stand) < 400);
                 boolean dense = next != Cinema.OUTPOST;
-                begin = framesInWorld > 30 && (dense ? (drawn && waited > 1800) || waited > 20_000 : drawn || framesInWorld > 240 || waited > 15000);
+                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 9_000 : drawn || framesInWorld > 240 || waited > 15000);
             }
-            if (!briefingStarted && minecraft.gui.screen() == null && begin) {
+            if (!briefingStarted && begin) {
+                // Whatever's open under the black (the pause menu, from a window that lost the mouse) can't
+                // be seen, so it would hold the scene back for good: the scene takes its place.
+                if (minecraft.gui.screen() != null) {
+                    com.mojang.logging.LogUtils.getLogger().info("[Unstable] Closed for the scene: {}", minecraft.gui.screen().getClass().getSimpleName());
+                    minecraft.gui.setScreen(null);
+                }
                 startBriefing(minecraft, player, next);
             }
             if (briefingStarted) {
@@ -480,7 +490,7 @@ public final class MissionClient {
         }
         if (Cinema.held()) {
             long held = Util.getMillis() - holdStarted;
-            if (held > (Cinema.script() == Cinema.OUTPOST ? 4000 : 9_000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
+            if (held > (Cinema.script() == Cinema.OUTPOST ? 4000 : 5_000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
                 Cinema.resume();
             }
             return 1.0F;
@@ -508,9 +518,18 @@ public final class MissionClient {
         // What's near the camera: farther off, the far view stands in for the ground (FarView).
         double reach = Mth.clamp(view.from().distanceTo(view.lookFrom()), 44, 70);
         Vec3 way = view.lookFrom().subtract(view.from()).normalize();
+        if (!FarView.ready(view.from())) {
+            return false;
+        }
+        // Ground past what the server sends round the player never comes: the far view is all there'll be of it.
+        LocalPlayer player = minecraft.player;
+        double sent = minecraft.options.getEffectiveRenderDistance() * 16 - 24;
         for (double along = 0.3; along <= 1.0; along += 0.35) {
             for (int side = -1; side <= 1; side++) {
                 Vec3 at = view.from().add(way.yRot(side * 0.55F).scale(reach * along));
+                if (player != null && Math.max(Math.abs(at.x - player.getX()), Math.abs(at.z - player.getZ())) > sent) {
+                    continue;
+                }
                 boolean there = false;
                 for (int down = 0; down < 5 && !there; down++) {
                     there = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at.x, at.y - down * 16, at.z), solid(minecraft));

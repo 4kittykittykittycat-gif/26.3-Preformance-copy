@@ -78,7 +78,7 @@ final class AudioJs {
                     + " a.unlocked = false;"
                     + " prompt = document.createElement('div'); prompt.id = 'incari-audio-unlock';"
                     + " prompt.textContent = 'Click or press a key to turn on sound';"
-                    + " prompt.style.cssText = 'position:fixed;right:12px;bottom:12px;padding:6px 12px;"
+                    + " prompt.style.cssText = 'position:fixed;left:12px;top:12px;padding:6px 12px;"
                     + "border-radius:14px;background:rgba(0,0,0,0.6);color:#eee;font:13px system-ui,sans-serif;"
                     + "pointer-events:none;z-index:2147483647;user-select:none';"
                     + " document.body.appendChild(prompt);"

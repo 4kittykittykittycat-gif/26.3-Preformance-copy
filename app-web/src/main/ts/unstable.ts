@@ -2830,6 +2830,7 @@ function installMission(
   let stage = "Preparing the world";
   let place = "";
   let lastHud = "";
+  let drawnFor = "";
   // The mission last played, so the loading screen names the right one.
   let seen = 1;
   try {
@@ -3617,7 +3618,10 @@ function installMission(
       buttons.hidden = false;
     },
     update(json: string): void {
-      if (json === lastHud && !typing) return;
+      // The same words in a window of another shape are drawn anew.
+      const shape = page.innerWidth + "x" + page.innerHeight;
+      if (json === lastHud && !typing && shape === drawnFor) return;
+      drawnFor = shape;
       lastHud = json;
       let h: Hud;
       try {
