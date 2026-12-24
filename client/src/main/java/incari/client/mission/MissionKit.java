@@ -96,6 +96,29 @@ final class MissionKit {
         return new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(flower, DyeColor.YELLOW)));
     }
 
+    /** The Law's own: diamond from helmet to boots, a sword, an axe for one in six, the shield. */
+    static ItemStack[] lawKit(net.minecraft.server.level.ServerLevel level, int protection, int sharpness, boolean shields) {
+        HolderLookup.RegistryLookup<Enchantment> e = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        boolean great = sharpness >= 5;
+        ItemStack guard = ItemStack.EMPTY;
+        if (shields) {
+            guard = new ItemStack(Items.SHIELD);
+            guard.set(DataComponents.BASE_COLOR, DyeColor.WHITE);
+            guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(
+                    level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
+        }
+        return new ItemStack[] {
+            enchanted(Items.DIAMOND_HELMET, e, Enchantments.PROTECTION, protection), enchanted(Items.DIAMOND_CHESTPLATE, e, Enchantments.PROTECTION, protection),
+            enchanted(Items.DIAMOND_LEGGINGS, e, Enchantments.PROTECTION, protection), enchanted(Items.DIAMOND_BOOTS, e, Enchantments.PROTECTION, protection),
+            enchanted(great ? Items.NETHERITE_SWORD : Items.DIAMOND_SWORD, e, Enchantments.SHARPNESS, sharpness),
+            enchanted(great ? Items.NETHERITE_AXE : Items.DIAMOND_AXE, e, Enchantments.SHARPNESS, sharpness), guard
+        };
+    }
+
+    static void shieldFor(ServerPlayer player) {
+        player.setItemSlot(EquipmentSlot.OFFHAND, shield(player));
+    }
+
     /** The red book: the prison transfer record, stamped with the run it belongs to (never a display name). */
     static ItemStack book(int run) {
         ItemStack book = new ItemStack(Items.WRITTEN_BOOK);

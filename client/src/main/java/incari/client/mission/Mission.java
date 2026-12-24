@@ -37,6 +37,8 @@ import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnder
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.LevelResource;
@@ -67,12 +69,14 @@ public final class Mission {
     private static final String JOURNAL = "unstable-journal.json";
     static final String OBJECTIVE = "unstable";
     /** The world's dressing; a world set up under an older layout is set up again. */
-    private static final int LAYOUT = 4;
+    private static final int LAYOUT = 5;
 
     public enum Stage {
         BRIEF, APPROACH, GATE_FIGHT, LOOT, BOOK, GRACE, VAULT_FIGHT, STASH, PASSED,
         /** Mission 02, The Market Run ({@link City}): its opening, the trades, and free after them. */
-        M2_BRIEF, M2_CITY, M2_DONE
+        M2_BRIEF, M2_CITY, M2_DONE,
+        /** Mission 03, Breaking Wemmbu Out ({@link Prison}), and Mission 04, The Northern Council ({@link Council}). */
+        M3_BRIEF, M3_PLAY, M3_PASSED, M4_BRIEF, M4_PLAY, M4_DONE
     }
 
     /** The optional documents, by stable ID (bit order on the scoreboard's {@code docs}). */
@@ -146,6 +150,7 @@ public final class Mission {
     private final Set<String> docs = new LinkedHashSet<>();
     private boolean paid;
     private int layout;
+    private boolean ruled;
     private boolean kitGiven;
     /** The run's ID: the book in the chest carries it; a book from an earlier run is not accepted. */
     private int attempt;
@@ -230,10 +235,36 @@ public final class Mission {
     private final List<JsonObject> said = new ArrayList<>();
     private int sayings;
     private String wire = "";
+    /** Missions 03 and 04, each on its own map, and the step's checkpoint. */
+    private final Prison prison;
+    private final Council council;
+    private @Nullable Snapshot chapterKit;
+    /** The scene playing (Cinema.SCENES), or -1; its number, so each is played once; the shot and ticks into it. */
+    private int scene = -1;
+    private int scenes;
+    private int shot = -1;
+    private int shotTime;
+    /** Chapter one has been finished at least once: its missions can be played again in any order. */
+    private boolean finished;
 
     private Mission(MinecraftServer server) {
         this.server = server;
         this.city = new City(this);
+        this.prison = new Prison(this);
+        this.council = new Council(this);
+    }
+
+    /** The mission being played on a map of its own, if it's one of those. */
+    private @Nullable Chapter chapter() {
+        return switch (this.stage) {
+            case M3_BRIEF, M3_PLAY, M3_PASSED -> this.prison;
+            case M4_BRIEF, M4_PLAY, M4_DONE -> this.council;
+            default -> null;
+        };
+    }
+
+    private boolean chapterPlaying() {
+        return this.stage == Stage.M3_BRIEF || this.stage == Stage.M3_PLAY || this.stage == Stage.M4_BRIEF || this.stage == Stage.M4_PLAY;
     }
 
     ServerLevel level() {
@@ -268,6 +299,7 @@ public final class Mission {
         Mission mission = of(server);
         if (mission != null) {
             try {
+                Fallen.tick(server);
                 mission.tick();
             } catch (RuntimeException e) {
                 LOGGER.error("The mission's tick failed", e);
@@ -296,10 +328,12 @@ public final class Mission {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("unstable")
                 .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1)))
-                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, Cinema.SHOT_COUNT - 1))
+                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, 9))
                                 .executes(c -> run(c.getSource(), m -> m.briefingShot(IntegerArgumentType.getInteger(c, "shot")))))))
                 .then(Commands.literal("continue").executes(c -> run(c.getSource(), Mission::continueCampaign)))
                 .then(Commands.literal("replay").executes(c -> run(c.getSource(), Mission::startReplay)))
+                .then(Commands.literal("play").then(Commands.argument("mission", IntegerArgumentType.integer(2, 4))
+                        .executes(c -> run(c.getSource(), m -> m.play4(IntegerArgumentType.getInteger(c, "mission"))))))
                 .then(Commands.literal("quitreplay").executes(c -> run(c.getSource(), Mission::quitReplay)))
                 .then(Commands.literal("talkover").executes(c -> run(c.getSource(), m -> m.city.talkOver())))
                 .then(Commands.literal("deal").then(Commands.argument("shop", IntegerArgumentType.integer(0, Deals.SHOPS.length - 1))
@@ -323,6 +357,16 @@ public final class Mission {
                                 .executes(c -> dev(c, m -> m.devShop(IntegerArgumentType.getInteger(c, "shop"), false)))))
                         .then(Commands.literal("talk").then(Commands.argument("shop", IntegerArgumentType.integer(0, Deals.SHOPS.length - 1))
                                 .executes(c -> dev(c, m -> m.devShop(IntegerArgumentType.getInteger(c, "shop"), true)))))
+                        .then(Commands.literal("chapter").then(Commands.argument("mission", IntegerArgumentType.integer(2, 4))
+                                .then(Commands.argument("step", IntegerArgumentType.integer(-1, 20))
+                                        .executes(c -> dev(c, m -> m.devChapter(IntegerArgumentType.getInteger(c, "mission"), IntegerArgumentType.getInteger(c, "step")))))))
+                        .then(Commands.literal("at").then(Commands.argument("x", IntegerArgumentType.integer()).then(Commands.argument("y", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer()).executes(c -> dev(c, m -> m.devAt(
+                                        IntegerArgumentType.getInteger(c, "x"), IntegerArgumentType.getInteger(c, "y"), IntegerArgumentType.getInteger(c, "z"))))))))
+                        .then(Commands.literal("scene").then(Commands.argument("scene", IntegerArgumentType.integer(0, 12))
+                                .executes(c -> dev(c, m -> m.play(IntegerArgumentType.getInteger(c, "scene"))))))
+                        .then(Commands.literal("skin").then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
+                                .executes(c -> dev(c, m -> m.devGive(IntegerArgumentType.getInteger(c, "n"))))))
                         .then(Commands.literal("hit").executes(c -> dev(c, Mission::devHit)))
                         .then(Commands.literal("die").executes(c -> dev(c, Mission::devDie)))
                         .then(Commands.literal("bench").executes(c -> dev(c, Mission::startBench)))
@@ -349,6 +393,17 @@ public final class Mission {
     };
 
     private void briefingShot(int shot) {
+        Chapter chapter = this.chapter();
+        if (this.scene >= 0) {
+            this.shot = shot;
+            this.shotTime = 0;
+            Vec3 stand = chapter == null ? null : chapter.anchor(this.scene, shot);
+            ServerPlayer watching = this.player();
+            if (stand != null && watching != null) {
+                this.teleport(watching, stand, watching.getYRot(), 0.0F);
+            }
+            return;
+        }
         Vec3[] anchors = this.stage == Stage.BRIEF ? BRIEF_ANCHORS : this.stage == Stage.M2_BRIEF ? City.ANCHORS : new Vec3[0];
         if (shot >= anchors.length) {
             return;
@@ -392,6 +447,15 @@ public final class Mission {
     private void event(String event, int id) {
         ServerLevel level = this.server.overworld();
         ServerPlayer player = this.player();
+        if (event.equals("briefEnd") && this.scene >= 0) {
+            int over = this.scene;
+            this.scene = -1;
+            this.shot = -1;
+            if (player != null) {
+                this.sceneOver(level, player, over);
+            }
+            return;
+        }
         switch (this.stage) {
             case BRIEF -> {
                 if (event.equals("briefEnd") || event.equals("skip")) {
@@ -399,6 +463,8 @@ public final class Mission {
                     this.briefAnchor = START;
                     this.runStart = level.getGameTime();
                     this.runFalls = 0;
+                    // Shut until the guards are down and stripped: there's no way round them.
+                    this.sealVault(true);
                     if (player != null) {
                         this.teleport(player, START, 180.0F, 0.0F);
                         if (this.startKit == null) {
@@ -432,8 +498,9 @@ public final class Mission {
             }
             case LOOT -> {
                 if (event.equals("looted")) {
-                    // The checkpoint from here on holds the guards' gear: it's been earned.
+                    // The checkpoint from here on holds the guards' gear: it's been earned. The vault opens.
                     this.stage = Stage.BOOK;
+                    this.sealVault(false);
                     if (player != null) {
                         this.gateCleared = Snapshot.of(player);
                     }
@@ -501,11 +568,23 @@ public final class Mission {
     private void tick() {
         ServerLevel level = this.server.overworld();
         ServerPlayer player = this.player();
+        if (!this.ruled) {
+            this.rules(level);
+        }
+        if (this.layout >= LAYOUT && this.server.getScoreboard().getObjective(OBJECTIVE) == null) {
+            // A tab closed before the world was ever saved: its board and its rules are gone, but the
+            // campaign's own file isn't. Set the world up again; the progress stays.
+            this.layout = 0;
+            this.syncedKey = 0;
+            this.syncedStage = this.syncedDown = this.syncedGuards = this.syncedDifficulty = this.syncedMissing = this.syncedParries = -1;
+            this.syncedDocs = this.syncedReads = this.syncedLost = this.syncedReward = this.syncedReplay = -1;
+            this.wire = "";
+        }
         if (this.layout < LAYOUT) {
             this.setUpWorld(level);
         }
         this.doors.tick(level);
-        if (this.server.getTickCount() % 20 == 0) {
+        if (this.server.getTickCount() % 20 == 0 && this.stage.ordinal() <= Stage.PASSED.ordinal()) {
             this.dressBanners(level);
         }
         if (this.inventoryLive && !this.replay && this.server.getTickCount() % 5 == 0 && this.inventoryHash() != this.invHash) {
@@ -535,6 +614,14 @@ public final class Mission {
             this.joined(level, player);
         }
         if (player.isDeadOrDying()) {
+            if (!this.died) {
+                String words = player.getCombatTracker().getDeathMessage().getString();
+                String name = player.getName().getString();
+                net.minecraft.world.damagesource.DamageSource last = player.getLastDamageSource();
+                Entity by = last == null ? null : last.getEntity();
+                Fallen.announce(name, by != null ? "was slain by" : words.startsWith(name) ? words.substring(name.length()).trim() : "died",
+                        by == null ? "" : by.getName().getString(), player.position());
+            }
             this.died = true;
             return;
         }
@@ -545,6 +632,32 @@ public final class Mission {
         this.guards.setProfile(profile);
         this.bandits.setProfile(profile);
         Parry.tick(player);
+        Chapter chapter = this.chapter();
+        if (this.scene >= 0) {
+            // A scene: nobody is hurt in it, and the mission waits.
+            player.setDeltaMovement(Vec3.ZERO);
+            if (player.getHealth() < 8) {
+                player.setHealth(8);
+            }
+            if (this.shot >= 0) {
+                this.shotTime++;
+                if (chapter != null) {
+                    chapter.scene(level, player, this.scene, this.shot, this.shotTime);
+                } else {
+                    this.city.scene(level, player, this.shot, this.shotTime);
+                }
+            }
+            return;
+        }
+        if (chapter != null) {
+            if (this.stage == Stage.M3_PLAY || this.stage == Stage.M4_PLAY) {
+                if (!chapter.here) {
+                    chapter.enter();
+                }
+                chapter.tick(level, player);
+            }
+            return;
+        }
         if (this.server.getTickCount() % 20 == 0) {
             this.guards.tidy(level, this.stage.ordinal() <= Stage.GATE_FIGHT.ordinal() ? this.guardsDown : EVERYONE);
             this.bandits.tidy(level, this.stage == Stage.VAULT_FIGHT ? this.down : EVERYONE);
@@ -572,6 +685,7 @@ public final class Mission {
                 if (this.alarmed(level, player)) {
                     this.event("alarm", -1);
                 }
+                this.holdGate(player);
                 this.guardRoute(player, APPROACH_ROUTES);
             }
             case GATE_FIGHT -> {
@@ -583,12 +697,14 @@ public final class Mission {
                     // The patroller hurries to the sentry's call before it joins in.
                     this.called--;
                 }
+                this.holdGate(player);
                 for (int id : this.guards.tick(level, player, this.guardsDown)) {
                     LOGGER.info("[Unstable] Guard {} down: {} stacks of loot dropped", id, this.guards.dropLoot(level, id));
                     this.event("guard", id);
                 }
             }
             case LOOT -> {
+                this.holdGate(player);
                 this.guardRoute(player, APPROACH_ROUTES);
                 this.lootTick(level, player);
             }
@@ -638,6 +754,7 @@ public final class Mission {
                 }
             }
             case M2_DONE -> this.city.tick(level, player, false);
+            default -> {}
         }
     }
 
@@ -697,12 +814,292 @@ public final class Mission {
      */
     public static boolean sealed(ServerPlayer player, BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
         Mission mission = of(player.level().getServer());
-        if (mission == null || pos.equals(CHEST) || pos.equals(BARREL)) {
+        if (mission == null || Spots.mayPlace(pos) || Spots.mayLight(pos)) {
             return false;
+        }
+        if (pos.equals(CHEST) || pos.equals(BARREL)) {
+            // The vault's chest only once the guards are dealt with and their gear picked up; the barrel once there's a book.
+            return mission.stage.ordinal() < Stage.BOOK.ordinal() || pos.equals(BARREL) && mission.stage.ordinal() < Stage.GRACE.ordinal();
         }
         net.minecraft.world.level.block.Block block = state.getBlock();
         return !(block instanceof net.minecraft.world.level.block.DoorBlock || block instanceof net.minecraft.world.level.block.TrapDoorBlock
                 || block instanceof net.minecraft.world.level.block.FenceGateBlock || block instanceof net.minecraft.world.level.block.ButtonBlock);
+    }
+
+    /** Nobody gets past the gate, or into the vault, with the guards still up or their gear on the ground. */
+    private void holdGate(ServerPlayer player) {
+        Vec3 at = player.position();
+        if (at.z < 77.0 && at.z > -70 && Math.abs(at.x) < 62) {
+            int now = this.server.getTickCount();
+            if (at.z < 66.0 || Math.abs(at.x) > 30) {
+                this.teleport(player, new Vec3(0.5, 65, 82.5), 180.0F, 0.0F);
+            } else if (now >= this.nextThrow) {
+                this.nextThrow = now + 6;
+                this.throwBack(player, 0.5, 90, 1.1);
+            }
+            player.sendSystemMessage(Component.literal(this.stage == Stage.LOOT ? "Pick up everything they dropped first" : "Deal with the guards first"), true);
+        }
+    }
+
+    /** Whether the player may throw this away (ServerPlayer.drop): nothing in the campaign is; the prisoner's box goes to him. */
+    public static boolean keeps(ServerPlayer player, ItemStack stack) {
+        Mission mission = of(player.level().getServer());
+        if (mission == null || stack.isEmpty()) {
+            return false;
+        }
+        Chapter chapter = mission.chapter();
+        if (chapter != null && mission.scene < 0 && chapter.thrown(player, stack)) {
+            return false;
+        }
+        // Back where it came from: the hand, if it's free, and the bag otherwise.
+        Inventory inventory = player.getInventory();
+        ItemStack held = inventory.getSelectedItem();
+        if (held.isEmpty()) {
+            inventory.setItem(inventory.getSelectedSlot(), stack.copy());
+        } else {
+            mission.hand(player, stack.copy());
+        }
+        player.inventoryMenu.sendAllDataToRemote();
+        player.sendSystemMessage(Component.literal("You\u2019ll need that"), true);
+        return true;
+    }
+
+    /** The player would die now: true when the mission won't have it (ServerPlayer.die). */
+    public static boolean spares(ServerPlayer player) {
+        Mission mission = of(player.level().getServer());
+        if (mission == null) {
+            return false;
+        }
+        if (mission.scene >= 0) {
+            player.setHealth(8.0F);
+            return true;
+        }
+        Chapter chapter = mission.chapter();
+        return chapter != null && mission.chapterPlaying() && (chapter.spare(mission.level(), player) || saved(player));
+    }
+
+    /** A totem anywhere on the player saves them, held or not: nobody should lose a mission to their own bag. */
+    private static boolean saved(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(Items.TOTEM_OF_UNDYING)) {
+                inventory.getItem(i).shrink(1);
+                player.setHealth(1.0F);
+                player.removeAllEffects();
+                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
+                player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0));
+                player.level().broadcastEntityEvent(player, (byte) 35);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Someone of the story was clicked. */
+    static void clicked(ServerPlayer player, Entity target) {
+        Mission mission = of(player.level().getServer());
+        Chapter chapter = mission == null ? null : mission.chapter();
+        if (chapter != null && mission != null && mission.scene < 0) {
+            chapter.used(player, target);
+        }
+    }
+
+    // For the chapters.
+
+    int hard() {
+        return this.difficulty;
+    }
+
+    void play(int which) {
+        this.scene = which;
+        this.scenes++;
+        this.shot = -1;
+        this.shotTime = 0;
+        LOGGER.info("[Unstable] Scene {}", which);
+    }
+
+    void move(ServerPlayer player, Vec3 to, float yRot, float xRot) {
+        this.teleport(player, to, yRot, xRot);
+    }
+
+    void shove(ServerPlayer player, double x, double z, double power) {
+        this.throwBack(player, x, z, power);
+    }
+
+    void hint(ServerPlayer player, String words) {
+        player.sendSystemMessage(Component.literal(words), true);
+    }
+
+    void checkpoint(ServerPlayer player) {
+        this.chapterKit = Snapshot.of(player);
+        this.save();
+    }
+
+    /** The step didn't go to plan, but nobody died: back to its start, with what was carried then. */
+    void fail(ServerLevel level, ServerPlayer player, String words) {
+        this.backToStep(level, player);
+        this.hint(player, words);
+    }
+
+    private void backToStep(ServerLevel level, ServerPlayer player) {
+        Chapter chapter = this.chapter();
+        restore(player, this.chapterKit);
+        Prison.sweep(level);
+        player.removeAllEffects();
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.clearFire();
+        if (chapter != null) {
+            chapter.retry(level, player);
+        }
+        player.inventoryMenu.broadcastChanges();
+        this.save();
+    }
+
+    private void sceneOver(ServerLevel level, ServerPlayer player, int over) {
+        Chapter chapter = this.chapter();
+        if (chapter == null) {
+            this.city.sceneOver(level, player);
+            return;
+        }
+        chapter.sceneOver(level, player, over);
+        if (this.stage == Stage.M3_BRIEF || this.stage == Stage.M4_BRIEF) {
+            this.stage = this.stage == Stage.M3_BRIEF ? Stage.M3_PLAY : Stage.M4_PLAY;
+            this.teleport(player, chapter.start(), chapter == this.prison ? 0.0F : 270.0F, 0.0F);
+            chapter.begin(level, player);
+            this.save();
+        }
+    }
+
+    /** A chapter's mission is done. */
+    void passed(ServerLevel level, ServerPlayer player) {
+        Chapter chapter = this.chapter();
+        if (chapter != null) {
+            chapter.clear(level);
+            chapter.outlines.clear();
+            chapter.mark();
+        }
+        Prison.sweep(level);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.removeAllEffects();
+        boolean last = this.stage == Stage.M4_PLAY;
+        this.stage = last ? Stage.M4_DONE : Stage.M3_PASSED;
+        if (last) {
+            this.finished = true;
+        }
+        LOGGER.info("[Unstable] {}", last ? "Mission 04 passed: chapter one is finished" : "Mission 03 passed");
+        this.save();
+    }
+
+    /** On to Mission 02, 03 or 04: the next one, or any of them again once the chapter's been finished. */
+    private void play4(int which) {
+        ServerPlayer player = this.player();
+        ServerLevel level = this.level();
+        if (player == null || this.replay || this.scene >= 0 || this.city.lawOut()) {
+            return;
+        }
+        boolean next = which == 3 && this.stage == Stage.M2_DONE || which == 4 && this.stage == Stage.M3_PASSED;
+        if (!next && !this.finished) {
+            return;
+        }
+        this.openChapter(level, player, which);
+    }
+
+    private void openChapter(ServerLevel level, ServerPlayer player, int which) {
+        Chapter from = this.chapter();
+        if (from != null) {
+            from.leave(level);
+        }
+        if (this.city.here) {
+            this.city.leave();
+        }
+        Prison.sweep(level);
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        player.removeAllEffects();
+        if (which == 2) {
+            this.stage = Stage.M2_DONE;
+            this.city.enter();
+            this.teleport(player, this.city.retry(), 180.0F, 0.0F);
+        } else {
+            this.stage = which == 3 ? Stage.M3_BRIEF : Stage.M4_BRIEF;
+            this.openBrief(player);
+        }
+        LOGGER.info("[Unstable] Mission 0{}: {}", which, this.stage);
+        this.save();
+    }
+
+    private void openBrief(ServerPlayer player) {
+        Chapter chapter = this.chapter();
+        if (chapter != null) {
+            chapter.enter();
+            this.play(chapter.opening());
+            Vec3 at = chapter.anchor(chapter.opening(), 0);
+            this.teleport(player, at == null ? chapter.start() : at, 0.0F, 0.0F);
+        }
+    }
+
+    /** The developer's way to any step of a mission. */
+    private void devChapter(int which, int to) {
+        ServerPlayer player = this.player();
+        ServerLevel level = this.level();
+        if (player == null) {
+            return;
+        }
+        this.scene = -1;
+        this.paid = true;
+        this.city.done = Deals.ALL;
+        Chapter from = this.chapter();
+        if (from != null) {
+            from.leave(level);
+        }
+        if (this.city.here) {
+            this.city.leave();
+        }
+        player.setHealth(player.getMaxHealth());
+        player.getFoodData().setFoodLevel(20);
+        this.stage = which == 2 ? Stage.M2_DONE : which == 3 ? to < 0 ? Stage.M3_BRIEF : Stage.M3_PLAY : to < 0 ? Stage.M4_BRIEF : Stage.M4_PLAY;
+        Chapter chapter = this.chapter();
+        if (chapter == null) {
+            this.city.enter();
+            this.teleport(player, this.city.retry(), 180.0F, 0.0F);
+        } else if (to < 0) {
+            this.openBrief(player);
+        } else {
+            chapter.enter();
+            this.teleport(player, chapter.start(), 0.0F, 0.0F);
+            chapter.dev(level, player, to);
+        }
+        this.save();
+    }
+
+    /** To a place on the map being played, in the map's own numbers. */
+    private void devAt(int x, int y, int z) {
+        ServerPlayer player = this.player();
+        if (player != null) {
+            Vec3 to = this.chapter() == this.prison ? Prison.at(x + 0.5, y, z + 0.5) : this.chapter() == this.council ? Council.at(x + 0.5, y, z + 0.5)
+                    : this.city.here ? new Vec3(CityMap.CITY + x + 0.5, y, CityMap.CITY + z + 0.5) : new Vec3(x + 0.5, y, z + 0.5);
+            this.teleport(player, to, player.getYRot(), 0.0F);
+        }
+    }
+
+    /** What the city's trades come to, for trying the later missions alone. */
+    private void devGive(int kind) {
+        ServerPlayer player = this.player();
+        if (player == null) {
+            return;
+        }
+        player.getInventory().clearContent();
+        for (int shop = 0; shop < Deals.SHOPS.length; shop++) {
+            this.city.give(player, shop);
+        }
+        this.hand(player, new ItemStack(Items.COOKED_BEEF, 32));
+        MissionKit.shieldFor(player);
+        if (kind == 1) {
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 9600));
+        }
     }
 
     /** Gives a stack: into the inventory, and what doesn't fit at the player's feet. */
@@ -728,6 +1125,10 @@ public final class Mission {
 
     /** On to Mission 02 with the inventory as it is; or back to where it was, after a replay. */
     private void continueCampaign() {
+        if (this.stage == Stage.M2_DONE || this.stage == Stage.M3_PASSED) {
+            this.play4(this.stage == Stage.M2_DONE ? 3 : 4);
+            return;
+        }
         if (!Campaign.MISSION_02_OPEN || this.stage != Stage.PASSED || this.replay) {
             return;
         }
@@ -735,6 +1136,16 @@ public final class Mission {
         Stage from = this.replayFrom;
         this.replayFrom = null;
         this.replayDone = false;
+        if (from == Stage.M3_PASSED || from == Stage.M4_DONE) {
+            this.stage = from;
+            Chapter back = this.chapter();
+            if (back != null && player != null) {
+                back.enter();
+                this.teleport(player, back.start(), 0.0F, 0.0F);
+            }
+            this.save();
+            return;
+        }
         this.city.enter();
         if (from != null) {
             this.stage = from;
@@ -833,7 +1244,8 @@ public final class Mission {
 
     // World setup: once per world, again when the layout changes. Saved worlds keep their edits.
 
-    private void setUpWorld(ServerLevel level) {
+    /** The world's rules: at every start, since a tab can close before the world's own file is written. */
+    private void rules(ServerLevel level) {
         GameRules rules = level.getGameRules();
         rules.set(GameRules.SPAWN_MOBS, false, this.server);
         rules.set(GameRules.SPAWN_MONSTERS, false, this.server);
@@ -848,6 +1260,10 @@ public final class Mission {
         rules.set(GameRules.MOB_DROPS, false, this.server);
         // Nothing grows, melts or spreads: the maps stay as they were built, and it costs nothing.
         rules.set(GameRules.RANDOM_TICK_SPEED, 0, this.server);
+        this.ruled = true;
+    }
+
+    private void setUpWorld(ServerLevel level) {
         this.command("time set 23200");
         this.command("weather clear");
         this.command("worldborder center 0 0");
@@ -1101,7 +1517,24 @@ public final class Mission {
                     this.teleport(player, this.city.retry(), 180.0F, 0.0F);
                 }
             }
+            case M3_BRIEF, M4_BRIEF -> this.openBrief(player);
+            case M3_PLAY, M4_PLAY -> {
+                Chapter chapter = this.chapter();
+                if (chapter != null) {
+                    chapter.enter();
+                    this.backToStep(level, player);
+                }
+            }
+            case M3_PASSED, M4_DONE -> {
+                Chapter chapter = this.chapter();
+                if (chapter != null) {
+                    chapter.enter();
+                }
+            }
             default -> {}
+        }
+        if (this.stage.ordinal() < Stage.BOOK.ordinal()) {
+            this.sealVault(true);
         }
     }
 
@@ -1269,9 +1702,16 @@ public final class Mission {
      */
     private void respawnAtCheckpoint(ServerLevel level, ServerPlayer player) {
         this.runFalls++;
+        // Whatever lay about is gone with the attempt.
+        Prison.sweep(level);
+        if (this.chapterPlaying()) {
+            this.backToStep(level, player);
+            this.hint(player, "Back to the checkpoint");
+            return;
+        }
         switch (this.stage) {
             case BRIEF -> this.teleport(player, START, 180.0F, 0.0F);
-            case APPROACH, GATE_FIGHT -> {
+            case APPROACH, GATE_FIGHT, LOOT -> {
                 this.stage = Stage.APPROACH;
                 this.guardsDown.clear();
                 this.guards.clear(level);
@@ -1279,7 +1719,6 @@ public final class Mission {
                 restore(player, this.startKit);
                 this.teleport(player, GATE_RETRY, 180.0F, 0.0F);
             }
-            case LOOT -> this.teleport(player, GATE_RETRY, 180.0F, 0.0F);
             case BOOK -> {
                 restore(player, this.gateCleared);
                 this.teleport(player, COURT, 180.0F, 0.0F);
@@ -1430,7 +1869,7 @@ public final class Mission {
 
     private void startReplay() {
         ServerPlayer player = this.player();
-        boolean fromCity = this.stage == Stage.M2_CITY || this.stage == Stage.M2_DONE;
+        boolean fromCity = this.stage == Stage.M2_CITY || this.stage == Stage.M2_DONE || this.stage == Stage.M3_PASSED || this.stage == Stage.M4_DONE;
         if ((this.stage != Stage.PASSED && !fromCity) || !this.paid || this.replay || player == null || this.city.lawOut()) {
             return;
         }
@@ -1438,6 +1877,10 @@ public final class Mission {
         this.save(); // the campaign's inventory as it is now: it comes back after
         if (fromCity) {
             this.replayFrom = this.stage;
+            Chapter away = this.chapter();
+            if (away != null) {
+                away.leave(level);
+            }
             this.city.leave();
         }
         this.wearKit(player);
@@ -1696,9 +2139,17 @@ public final class Mission {
         run.addProperty("replay", this.replay);
         run.addProperty("back", this.replayFrom != null);
         now.add("run", run);
-        if (this.stage.ordinal() >= Stage.M2_BRIEF.ordinal()) {
+        Chapter chapter = this.chapter();
+        if (chapter != null) {
+            chapter.write(now);
+        } else if (this.stage.ordinal() >= Stage.M2_BRIEF.ordinal()) {
             this.city.write(now);
         }
+        if (this.scene >= 0) {
+            now.addProperty("scene", this.scene);
+        }
+        now.addProperty("scenes", this.scenes);
+        now.addProperty("finished", this.finished);
         String text = now.toString();
         if (text.equals(this.wire)) {
             return;
@@ -1716,7 +2167,15 @@ public final class Mission {
     private void restart() {
         ServerLevel level = this.server.overworld();
         ServerPlayer player = this.player();
-        if (this.city.here) {
+        Chapter away = this.chapter();
+        if (away != null) {
+            away.leave(level);
+        }
+        this.scene = -1;
+        this.prison.step = 0;
+        this.council.step = 0;
+        this.finished = false;
+        if (this.city.here || away != null) {
             this.city.leave();
         }
         this.city.done = 0;
@@ -2061,7 +2520,7 @@ public final class Mission {
     }
 
     /** An inventory, every slot and the selected one, saved with a checkpoint (section 4). */
-    private record Snapshot(List<ItemStack> items, int selected) {
+    record Snapshot(List<ItemStack> items, int selected) {
         static Snapshot of(ServerPlayer player) {
             Inventory inventory = player.getInventory();
             List<ItemStack> items = new ArrayList<>();
@@ -2180,12 +2639,20 @@ public final class Mission {
         json.add("best", times);
         json.addProperty("trades", this.city.done);
         json.addProperty("lastTrader", this.city.last);
+        json.addProperty("finished", this.finished);
+        json.addProperty("prisonStep", this.prison.step);
+        json.addProperty("prisonGate", this.prison.gate());
+        json.addProperty("councilStep", this.council.step);
+        Snapshot held = this.chapterKit;
+        if (held != null) {
+            json.add("chapterKit", held.toJson(this.server));
+        }
         Stage from = this.replayFrom;
         if (from != null) {
             json.addProperty("replayFrom", from.name());
         }
         json.addProperty("mission01", this.paid ? "complete" : "open");
-        json.addProperty("mission02", this.city.done == Deals.ALL ? "complete" : this.paid ? "unlocked" : "locked");
+        json.addProperty("mission02",  this.city.done == Deals.ALL ? "complete" : this.paid ? "unlocked" : "locked");
         JsonObject result = this.receipt;
         if (result != null) {
             json.add("receipt", result);
@@ -2299,6 +2766,16 @@ public final class Mission {
                 this.campaignInventory = stored;
                 this.invRevision = stored.get("revision").getAsInt();
             }
+            if (json.has("prisonStep")) {
+                this.finished = json.get("finished").getAsBoolean();
+                this.prison.step = json.get("prisonStep").getAsInt();
+                this.prison.gate(json.get("prisonGate").getAsInt());
+                this.council.step = json.get("councilStep").getAsInt();
+            } else if (this.stage == Stage.M2_DONE) {
+                // The market has grown since: three more to see before the prison.
+                this.stage = Stage.M2_CITY;
+            }
+            this.chapterKit = Snapshot.fromJson(this.server, json.get("chapterKit"));
             this.startKit = Snapshot.fromJson(this.server, json.get("startKit"));
             this.gateCleared = Snapshot.fromJson(this.server, json.get("gateCleared"));
             this.preBook = Snapshot.fromJson(this.server, json.get("preBook"));

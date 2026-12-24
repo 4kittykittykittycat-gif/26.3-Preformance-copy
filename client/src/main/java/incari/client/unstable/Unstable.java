@@ -88,6 +88,9 @@ public final class Unstable {
             shown = atMenu;
             // Coming back (from a world, the game's own screens or a reload): the pages may have changed.
             MODEL.invalidate();
+            if (atMenu) {
+                menu.campaign(StoryWorld.progress(minecraft));
+            }
         }
         if (atMenu) {
             MODEL.tick(minecraft, menu);
@@ -147,7 +150,11 @@ public final class Unstable {
             return;
         }
         switch (action) {
-            case "start" -> StoryWorld.start(minecraft);
+            case "start" -> {
+                // From a passed mission, the button says the next one's name: straight into it.
+                incari.client.mission.MissionClient.goOn();
+                StoryWorld.start(minecraft);
+            }
             case "inventory" -> {
                 incari.client.mission.CampaignInventoryScreen inventory =
                         new incari.client.mission.CampaignInventoryScreen(

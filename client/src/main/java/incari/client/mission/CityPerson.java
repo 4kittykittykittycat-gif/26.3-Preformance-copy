@@ -11,9 +11,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Someone in Capital City: a passer-by, a trader or one of the Law's soldiers. To the client it's
- * the game's mannequin (a player's body, skin and armour). On the server it never walks by itself:
- * {@link Crowd} moves it along paths already known to be clear, so none of the game's own movement,
+ * A passer-by, a trader or one of the Law's soldiers. To the client it's the game's mannequin (a
+ * player's body, skin and armour). On the server it never walks by itself: {@link Crowd} and
+ * {@link Army} move it along ground already known to be clear, so none of the game's own movement,
  * pushing or fluid work runs for it, and it's never saved. Server thread.
  */
 final class CityPerson extends Mannequin {
@@ -30,6 +30,8 @@ final class CityPerson extends Mannequin {
     final Kind kind;
     final int index;
     private final Watcher watcher;
+    /** Nothing about it changes for now: only its clocks run (most of a big crowd, most of the time). */
+    private int quiet;
 
     CityPerson(Level level, Kind kind, int index, Watcher watcher) {
         super(level);
@@ -39,9 +41,30 @@ final class CityPerson extends Mannequin {
         this.setNoGravity(true);
     }
 
+    /** The crater's still hot, and so are the carts' fires: neither is what anyone here dies of. */
+    @Override
+    public boolean fireImmune() {
+        return true;
+    }
+
     @Override
     public boolean shouldBeSaved() {
         return false;
+    }
+
+    /** The whole tick only now and then, and while hurt, dying or swinging: a crowd of hundreds is mostly standing. */
+    @Override
+    public void tick() {
+        if (this.hurtTime > 0 || this.deathTime > 0 || this.isDeadOrDying() || this.damageCooldownTime > 0 || ++this.quiet >= 10) {
+            this.quiet = 0;
+            super.tick();
+        } else {
+            this.xo = this.getX();
+            this.yo = this.getY();
+            this.zo = this.getZ();
+            this.yRotO = this.getYRot();
+            this.xRotO = this.getXRot();
+        }
     }
 
     /** Nothing here moves by itself. */

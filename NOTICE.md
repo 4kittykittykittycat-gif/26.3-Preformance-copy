@@ -34,4 +34,21 @@ Gradle and npm dependencies) are used to build and check the code and aren't par
 
 ## Capital City
 
-The city in Mission 02 was built by cosmic_gamerYT; six of its houses are refitted as shops (`tools/city`).
+The city in Mission 02 was built by cosmic_gamerYT; nine of its houses are refitted as shops, and a wall that was
+missing is built again (`tools/city`).
+
+## The Law's prison and the northern council
+
+The maps of Missions 03 and 04 were built by abfielder; the land round them, the snow taken off the council and a few
+doors and stairs are ours (`tools/maps`).
+
+## Skins
+
+The people of the missions wear skins from the collection at https://github.com/shivajiva101/skin_db, each under the
+Creative Commons licence its author chose; every one is listed, with its author and licence, in `tools/skins/CREDITS.md`.
+Wemmbu's, FlameFrags' and LettuceK's are their own.
+
+## Orbital strike
+
+The orbital strike in Mission 04 is drawn from scratch, with ring sizes and speeds measured from the Orbital Strike
+Cannon datapack by Shanahan_7. Nothing of the datapack is included.

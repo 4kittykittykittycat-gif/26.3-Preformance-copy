@@ -150,6 +150,7 @@ final class MenuModel {
                     bind(mapping.getName(), mapping.getDefaultKey());
                 }
             }
+            case "resetsave" -> StoryWorld.reset(minecraft);
             case "resetkeys" -> {
                 for (KeyMapping mapping : options.keyMappings) {
                     mapping.setKey(mapping.getDefaultKey());

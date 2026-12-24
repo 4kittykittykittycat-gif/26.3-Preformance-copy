@@ -1,0 +1,202 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Thu, 24 Dec 2026 17:39:43 -0500
+Subject: [PATCH] render: Far land, marked blocks, the orbital strike and
+ lighter armies for the Unstable SMP missions
+
+Scenes draw everyone in them and the land beyond the loaded chunks; only marked blocks can be broken, placed or lit; nothing the missions give is dropped.
+
+diff --git a/src/main/java/net/minecraft/client/Camera.java b/src/main/java/net/minecraft/client/Camera.java
+index 28aad00bb9cb6731f7676d0b6cc86aab9f97972d..42cfde9970a961c05724a93db8e2675968a1974d 100644
+--- a/src/main/java/net/minecraft/client/Camera.java
++++ b/src/main/java/net/minecraft/client/Camera.java
+@@ -92,2 +92,3 @@
+         this.depthFar = Math.max(renderDistance * 4.0F, this.minecraft.options.cloudRange().get() * 16);
++        this.depthFar = incari.client.mission.FarView.on() ? Math.max(this.depthFar, 3200.0F) : this.depthFar; // Incari
+         LocalPlayer player = this.minecraft.player;
+@@ -300,6 +301,6 @@
+     // Incari start: for the Unstable SMP mission's briefing camera (incari.client.mission.Cinema)
+-    public void incariPose(final double x, final double y, final double z, final float yRot, final float xRot) {
++    public void incariPose(final double x, final double y, final double z, final float yRot, final float xRot, final boolean outside) {
+         this.setRotation(yRot, xRot);
+         this.setPosition(x, y, z);
+-        this.detached = true;
++        this.detached = outside;
+     }
+diff --git a/src/main/java/net/minecraft/client/renderer/GameRenderer.java b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+index 947508fe42c283bd1bd0fc43cb46eb51fe08f372..3d2e98777cee54e4f4eb96a32f59f7d6b0ed32cd 100644
+--- a/src/main/java/net/minecraft/client/renderer/GameRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+@@ -812,2 +812,7 @@
+ 
++    // Incari: for the far view's own draw
++    public void incariBindLightmap(final com.mojang.renderpearl.api.commands.RenderPass pass) {
++        pass.setUniform("Sampler2", this.lightmap.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(com.mojang.renderpearl.api.textures.FilterMode.LINEAR));
++    }
++
+     public GpuTextureView lightmap() {
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 899157718aca0faeca87fe3ef1f2f544ecc445c5..12302d9e0d7af1e10fbb83d89e710160f976a20c 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -337,2 +337,3 @@
+         levelRenderState.particlesRenderState.submit(submitNodeCollector, levelRenderState.cameraRenderState);
++        incari.client.mission.Orbital.submit(poseStack, submitNodeCollector, levelRenderState.cameraRenderState.pos); // Incari
+         if (renderOutline) {
+@@ -451,2 +452,3 @@
+                     RenderSystem.bindDefaultUniforms(renderPass);
++                    incari.client.mission.FarView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos); // Incari
+                     this.executeSolid(chunkSectionsToRender, featureFrame, renderPass);
+@@ -603,3 +605,5 @@
+                 featureFrame.executeOit(stage, renderPass);
+-                this.worldBorderRenderer.renderOit(this.levelRenderState.worldBorderRenderState, cameraState.pos, renderDistance, stage, renderPass);
++                if (!incari.client.mission.MissionClient.filming()) { // Incari: no edges in a scene
++                    this.worldBorderRenderer.renderOit(this.levelRenderState.worldBorderRenderState, cameraState.pos, renderDistance, stage, renderPass);
++                }
+                 this.weatherEffectRenderer.renderOit(stage, this.levelRenderState.weatherRenderState, renderPass);
+@@ -704,3 +708,5 @@
+         this.weatherEffectRenderer.render(this.levelRenderState.weatherRenderState, renderPass);
+-        this.worldBorderRenderer.render(this.levelRenderState.worldBorderRenderState, renderPass, cameraPos, renderDistance);
++        if (!incari.client.mission.MissionClient.filming()) { // Incari: no edges in a scene
++            this.worldBorderRenderer.render(this.levelRenderState.worldBorderRenderState, renderPass, cameraPos, renderDistance);
++        }
+     }
+@@ -1353,2 +1359,6 @@
+ 
++        try (Gizmos.TemporaryCollection marked = this.collectPerFrameRenderThreadGizmos()) { // Incari: the missions' marked places
++            incari.client.mission.Outlines.draw();
++        }
++
+         for (SimpleGizmoCollector.GizmoInstance instance : this.renderThreadGizmos.drainGizmos()) {
+diff --git a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+index c74f2c5ede443b43b19f37bb28909598610add6a..1baa145bf445c6dcb7b97ae4db201d1d332d4ed2 100644
+--- a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
++++ b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+@@ -787,2 +787,17 @@
+     public static final OitPipelineSet OIT_BEACON_BEAM = register(OitPipelineSet.builder("beacon_beam", RenderPipeline.builder(BEACON_BEAM_SNIPPET)).build());
++    // Incari start: the land beyond the render distance (incari.client.mission.FarView)
++    public static final RenderPipeline INCARI_FAR = register(
++        RenderPipeline.builder(MATRICES_FOG_SNIPPET)
++            .withLocation("pipeline/incari_far")
++            .withVertexShader("core/rendertype_leash")
++            .withFragmentShader("core/rendertype_leash")
++            .withBindGroupLayout(BindGroupLayouts.SAMPLER2)
++            .withCull(false)
++            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR_LIGHTMAP)
++            .withPrimitiveTopology(PrimitiveTopology.QUADS)
++            .withColorTargetState(ColorTargetState.DEFAULT)
++            .withDepthStencilState(DepthStencilState.DEFAULT)
++            .build()
++    );
++    // Incari end
+     public static final RenderPipeline LEASH = register(
+diff --git a/src/main/java/net/minecraft/client/renderer/entity/player/AvatarRenderer.java b/src/main/java/net/minecraft/client/renderer/entity/player/AvatarRenderer.java
+index 1fd159147ffcf439c2fe034e32f5c9ce24fd4bd3..b0652bb1223413dfb64fbf84b5cafe9cfc253afc 100644
+--- a/src/main/java/net/minecraft/client/renderer/entity/player/AvatarRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/entity/player/AvatarRenderer.java
+@@ -55,2 +55,3 @@
+         );
++        this.addLayer(new incari.client.mission.DeepSkin(this)); // Incari: the story's three have skins with depth
+         this.addLayer(new PlayerItemInHandLayer<>(this));
+@@ -173,2 +174,17 @@
+         state.showRightSleeve = entity.isModelPartShown(PlayerModelPart.RIGHT_SLEEVE);
++        if (incari.client.mission.DeepSkin.has(state.skin.body().texturePath())) { // Incari: drawn with depth instead
++            state.showHat = state.showJacket = state.showLeftPants = state.showRightPants = state.showLeftSleeve = state.showRightSleeve = false;
++        }
++        if (entity instanceof net.minecraft.client.entity.ClientMannequin && state.distanceToCameraSq > 100.0) {
++            // Incari: under armour and a way off, the skin's outer layer can't be told apart: armies are drawn without it
++            if (!state.chestEquipment.isEmpty()) {
++                state.showJacket = state.showLeftSleeve = state.showRightSleeve = false;
++            }
++            if (!state.legsEquipment.isEmpty()) {
++                state.showLeftPants = state.showRightPants = false;
++            }
++            if (!state.headEquipment.isEmpty()) {
++                state.showHat = false;
++            }
++        }
+         state.showCape = entity.isModelPartShown(PlayerModelPart.CAPE);
+diff --git a/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java b/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
+index b05af62de35185851a2e6d16929f709e0d1af0a0..cc31c619b57dc60429e0e039f143e9bc0ae69c6a 100644
+--- a/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
+@@ -180,2 +180,10 @@
+         fog.renderDistanceEnd = renderDistanceInBlocks;
++        // Incari: with the far view drawn, one haze over the near and the far
++        incari.client.mission.FarView.prepare(camera.position());
++        if (incari.client.mission.FarView.on() && fogType == FogType.ATMOSPHERIC) {
++            fog.environmentalStart = incari.client.mission.FarView.HAZE;
++            fog.environmentalEnd = incari.client.mission.FarView.GONE;
++            fog.renderDistanceStart = incari.client.mission.FarView.GONE;
++            fog.renderDistanceEnd = incari.client.mission.FarView.GONE + 1;
++        }
+         return fog;
+diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+index fe1a904b407a3275f1d683ca2d11fe942a1fd6a1..168a967a634aead3fc9523bf2a247435b3b0bda7 100644
+--- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
++++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+@@ -893,2 +893,7 @@
+     public void die(final DamageSource source) {
++        // Incari: the Unstable SMP missions where the player can't be lost, and their scenes
++        if (incari.client.mission.Mission.spares(this)) {
++            return;
++        }
++
+         this.gameEvent(GameEvent.ENTITY_DIE);
+@@ -2058,2 +2063,7 @@
+     public @Nullable ItemEntity drop(final ItemStack itemStack, final boolean thrownFromHand, final Prediction prediction) {
++        // Incari: nothing the Unstable SMP missions give is thrown away
++        if (thrownFromHand && incari.client.mission.Mission.keeps(this, itemStack)) {
++            return null;
++        }
++
+         ItemEntity entity = super.drop(itemStack, thrownFromHand, prediction);
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index 54c72acd71b37ae70637833a7ddb6a414d2f8885..c94236e06b8fe53c6470efa2833a62a2e5d4cf5b 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -2092,2 +2092,6 @@
+     public boolean shouldRenderAtSqrDistance(final double distance) {
++        if (incari.client.mission.MissionClient.filming()) { // Incari: a scene shows everyone in it
++            return true;
++        }
++
+         double size = this.getBoundingBox().getSize();
+diff --git a/src/main/java/net/minecraft/world/entity/player/Player.java b/src/main/java/net/minecraft/world/entity/player/Player.java
+index b427ddc6ee22625162d14e9fbaa8de52dc79befb..9a1c782b006cd67223394423fbe3b593c03787b0 100644
+--- a/src/main/java/net/minecraft/world/entity/player/Player.java
++++ b/src/main/java/net/minecraft/world/entity/player/Player.java
+@@ -202,2 +202,7 @@
+ 
++        // Incari: the Unstable SMP missions mark the only blocks that may be broken
++        if (incari.client.mission.Spots.mayBreak(pos)) {
++            return false;
++        }
++
+         ItemStack itemStack = this.getMainHandItem();
+@@ -1603,2 +1608,6 @@
+ 
++        if (incari.client.mission.Spots.mayPlace(pos)) { // Incari: a marked place
++            return true;
++        }
++
+         BlockPos target = pos.relative(direction.getOpposite());
+diff --git a/src/main/java/net/minecraft/world/item/ItemStack.java b/src/main/java/net/minecraft/world/item/ItemStack.java
+index f7be0a48eec5003a6ab6b84cc5d80d16b53c6f17..05021d0658f454bf1e9d66b8052b1cce1f3511b7 100644
+--- a/src/main/java/net/minecraft/world/item/ItemStack.java
++++ b/src/main/java/net/minecraft/world/item/ItemStack.java
+@@ -360,3 +360,5 @@
+         BlockPos pos = context.getClickedPos();
+-        if (player != null && !player.getAbilities().mayBuild && !this.canPlaceOnBlockInAdventureMode(new BlockInWorld(context.getLevel(), pos, false))) {
++        // Incari: the Unstable SMP missions mark the only places something may be put
++        boolean marked = this.is(Items.TNT) && incari.client.mission.Spots.mayPlace(new net.minecraft.world.item.context.BlockPlaceContext(context).getClickedPos());
++        if (player != null && !player.getAbilities().mayBuild && !marked && !this.canPlaceOnBlockInAdventureMode(new BlockInWorld(context.getLevel(), pos, false))) {
+             return InteractionResult.PASS;
+diff --git a/src/main/java/net/minecraft/world/level/block/TntBlock.java b/src/main/java/net/minecraft/world/level/block/TntBlock.java
+index fa10705e2113cf604dab4a1bddf56ca3a98e842d..604191e547c4984730e9cb126893daa0ae893fd7 100644
+--- a/src/main/java/net/minecraft/world/level/block/TntBlock.java
++++ b/src/main/java/net/minecraft/world/level/block/TntBlock.java
+@@ -87,2 +87,3 @@
+             && player.gameMode() == GameType.ADVENTURE
++            && !incari.client.mission.Spots.mayLight(pos) // Incari: the missions' own TNT
+             && !itemStack.canBreakBlockInAdventureMode(new BlockInWorld(level, pos, false))) {

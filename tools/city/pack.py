@@ -8,7 +8,7 @@ import os, pickle, struct, sys, zipfile
 import numpy as np
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here]
-import shops
+import repair, shops
 work, solid_list, out = sys.argv[1], sys.argv[2], sys.argv[3]
 BASE, TILE = 28, 64
 FULL = (2611, 2724)
@@ -65,6 +65,16 @@ for name in ("North", "South", "West", "East", "Unnamed"):
     world[:a.shape[0], z0:z0 + a.shape[1], x0:x0 + a.shape[2]] = a
     print(name, a.shape, "at", x0, z0)
     del a
+
+
+def gid_text(text):
+    if text not in ids:
+        ids[text] = len(states)
+        states.append(text)
+    return ids[text]
+
+
+repair.build(world, states, gid_text, BASE, 800)
 opaque = np.array([s.split("[")[0] in opaque_names for s in states])
 STONE, BEDROCK = gid({"Name": "minecraft:stone"}), gid({"Name": "minecraft:bedrock"})
 opaque = np.append(opaque, [False] * (len(states) - len(opaque)))
@@ -102,7 +112,7 @@ pave = np.array([n in ("cobblestone", "stone_bricks", "stripped_birch_wood", "po
                        "cut_sandstone", "sandstone") for n in names])
 airy = np.array([n in ("air",) for n in names])
 C = 800
-city = world[:, C:C + 1124, C:C + 1011]
+city = world[:, C:C + 1140, C:C + 1011]
 y0 = 40 - BASE
 ok = pave[city[y0]] & airy[city[y0 + 1]] & airy[city[y0 + 2]] & airy[city[y0 + 3]]
 roof = (~airy[city[y0 + 4:y0 + 40]]).any(0)
@@ -173,5 +183,6 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             rows = np.nonzero(t.reshape(t.shape[0], -1).any(1))[0]
             h = int(rows[-1]) + 1
             t = t[:h]
-            put(f"t/{tx // TILE}_{tz // TILE}", struct.pack(">H", h) + (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())
+            put(f"t/{tx // TILE}_{tz // TILE}", struct.pack(">HH", 0, h) + (t & 255).astype(np.uint8).tobytes() + (t >> 8).astype(np.uint8).tobytes())
+np.save(work + "/city_world.npy", world); pickle.dump(states, open(work + "/city_states.pkl", "wb"))
 print("size MB", os.path.getsize(out) / 1e6, "extras", len(extra))

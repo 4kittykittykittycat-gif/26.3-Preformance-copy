@@ -149,7 +149,7 @@ final class Bandits {
                 continue;
             }
             int[] at = this.kind.posts()[id];
-            Mannequin bandit = Mission.summonMannequin(level, at[0] + 0.5, 65, at[1] + 0.5, "Law Bandit", this.kind.tag(), this.kind.tag() + "_" + id);
+            Mannequin bandit = Mission.summonMannequin(level, at[0] + 0.5, 65, at[1] + 0.5, Skins.law((this.kind == GUARDS ? 150 : 155) + id), this.kind.tag(), this.kind.tag() + "_" + id);
             if (bandit == null) {
                 continue;
             }

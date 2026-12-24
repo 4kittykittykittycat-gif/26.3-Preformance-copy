@@ -24,7 +24,7 @@ jobs:
   build:
     name: Browser build (Fast, single HTML file)
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 170
     env:
       BUILD_PASSWORD: ${{ secrets.BUILD_PASSWORD }}
     steps:
@@ -166,7 +166,7 @@ jobs:
           fi
           echo "==> Browser restarted with the same profile" | tee -a /tmp/check.log
           ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
-            -Pbrowser.steps=@ci-restart-steps.txt -Pbrowser.seconds=1800 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+            -Pbrowser.steps=@ci-restart-steps.txt -Pbrowser.seconds=3300 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
 
       # The screenshots and the end of the log, on the ci-results branch (replaced each run), so they
       # can be looked at without downloading anything. Never the game or Mojang's files.

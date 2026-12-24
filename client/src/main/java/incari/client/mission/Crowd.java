@@ -1,24 +1,15 @@
 package incari.client.mission;
 
 import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ShortOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,38 +17,24 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Capital City's people. {@link #PEOPLE} passers-by, twenty of them in diamond and ten in iron, walk
- * and run between the street points round the player: one who falls too far behind is taken away
- * and comes back further up the street, so the city is always busy and never more than this many
- * are out. They follow lines already checked to be clear, which costs next to nothing.
- *
- * <p>When the Law comes ({@link #callLaw}), {@link #SOLDIERS} soldiers run in from the streets
- * around. All of them share one map of the ways to the player, worked out a little each tick, so
- * fifty cost what one would. Server thread.
+ * Capital City's people. {@link #PEOPLE} passers-by, half of them in some kind of armour, walk and run
+ * between the street points round the player: one who falls too far behind is taken away and comes
+ * back further up the street, so the city is always busy and never more than this many are out. They
+ * follow lines already checked to be clear, which costs next to nothing. Server thread.
  */
 final class Crowd {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    static final int PEOPLE = 80;
-    static final int SOLDIERS = 50;
-    private static final int DIAMOND = 20;
-    private static final int IRON = 10;
+    static final int PEOPLE = 120;
+    /** How many wear each kind: netherite, diamond, iron, gold, chain, leather. */
+    private static final int[] WEARING = {5, 24, 14, 5, 8, 10};
     /** How far out people are, in blocks. */
     private static final double NEAR = 26, FAR = 74, GONE = 86;
     private static final double GROUND = 41.0;
-
-    private static final String[] FIRST = {
-        "Milo", "June", "Otis", "Wren", "Theo", "Ivy", "Hugo", "Nell", "Remy", "Opal", "Felix", "Dara", "Silas", "Maeve", "Arlo", "Tess",
-        "Jonas", "Cleo", "Rufus", "Lena", "Ezra", "Pia", "Gus", "Nora", "Ansel", "Faye", "Levi", "Zara", "Omar", "Beck", "Rosa", "Kit",
-    };
-    private static final String[] LAST = {
-        "Bakes", "_mines", "Digs", "Builds", "77", "Farms", "_xo", "Plays", "42", "Rides", "_irl", "Jumps", "Naps", "09", "Fishes", "Trades",
-    };
 
     /** Someone walking the streets. */
     private static final class Walker {
@@ -80,40 +57,16 @@ final class Crowd {
         }
     }
 
-    private static final class Soldier {
-        final CityPerson body;
-        final boolean axe;
-        int cooldown;
-        int lost;
-
-        Soldier(CityPerson body, boolean axe) {
-            this.body = body;
-            this.axe = axe;
-        }
-    }
-
     private final CityMap map;
     private final CityPerson.Watcher watcher;
     private final Walker[] walkers = new Walker[PEOPLE];
-    private final List<Soldier> soldiers = new ArrayList<>();
-    private int toCome;
-    private int fallen;
-    private int nextSoldier;
     private int tick;
     /** Time spent here lately, for the log. */
     private long spent;
     private boolean dressed;
-    private final ItemStack[] lawKit = new ItemStack[7];
-    /** Whether a cell can be stood in (the city never changes): 1 yes, 2 no. */
-    private final Long2ByteOpenHashMap cells = new Long2ByteOpenHashMap();
-    private Long2ShortOpenHashMap field = new Long2ShortOpenHashMap();
-    private @Nullable Long2ShortOpenHashMap making;
-    private final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
-
     Crowd(CityMap map, CityPerson.Watcher watcher) {
         this.map = map;
         this.watcher = watcher;
-        this.field.defaultReturnValue(Short.MAX_VALUE);
     }
 
     // Who they are.
@@ -122,14 +75,21 @@ final class Crowd {
         this.dressed = true;
         RandomSource random = RandomSource.create(41);
         HolderLookup.RegistryLookup<Enchantment> enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        Item[][] sets = {
-            {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.DIAMOND_SWORD},
-            {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, Items.IRON_SWORD},
-        };
+        String[] kinds = {"NETHERITE", "DIAMOND", "IRON", "GOLDEN", "CHAINMAIL", "LEATHER"};
+        String[] weapons = {"NETHERITE", "DIAMOND", "IRON", "GOLDEN", "STONE", "WOODEN"};
         Item[] carried = {Items.BREAD, Items.APPLE, Items.BOOK, Items.IRON_PICKAXE, Items.POPPY, Items.COD, Items.LANTERN, Items.COOKIE};
         for (int i = 0; i < PEOPLE; i++) {
-            Walker walker = new Walker(i, FIRST[(i * 5 + 3) % FIRST.length] + LAST[(i * 7 + i / 32) % LAST.length]);
-            Item[] set = i < DIAMOND ? sets[0] : i < DIAMOND + IRON ? sets[1] : null;
+            Walker walker = new Walker(i, Skins.name(i));
+            // Mixed through the crowd, so any street has some of each.
+            int kind = 0, at = i * 47 % PEOPLE;
+            while (kind < WEARING.length && at >= WEARING[kind]) {
+                at -= WEARING[kind++];
+            }
+            Item[] set = null;
+            if (kind < WEARING.length) {
+                set = new Item[] {piece(kinds[kind], "HELMET"), piece(kinds[kind], "CHESTPLATE"), piece(kinds[kind], "LEGGINGS"), piece(kinds[kind], "BOOTS"),
+                        piece(weapons[kind], random.nextInt(4) == 0 ? "AXE" : "SWORD")};
+            }
             if (set != null) {
                 for (int piece = 0; piece < 5; piece++) {
                     ItemStack stack = new ItemStack(set[piece]);
@@ -143,6 +103,9 @@ final class Crowd {
                     if (random.nextInt(4) == 0) {
                         enchant(stack, enchantments, Enchantments.MENDING, 1);
                     }
+                    if (piece < 4 && random.nextInt(5) == 0) {
+                        continue; // not everyone wears the whole set
+                    }
                     walker.worn[piece] = stack;
                 }
             } else if (random.nextInt(3) == 0) {
@@ -150,11 +113,10 @@ final class Crowd {
             }
             this.walkers[i] = walker;
         }
-        Item[] law = {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.NETHERITE_SWORD, Items.DIAMOND_AXE};
-        for (int i = 0; i < law.length; i++) {
-            this.lawKit[i] = new ItemStack(law[i]);
-            enchant(this.lawKit[i], enchantments, i < 4 ? Enchantments.PROTECTION : Enchantments.SHARPNESS, i < 4 ? 3 : 5);
-        }
+    }
+
+    private static Item piece(String kind, String what) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace((kind + "_" + what).toLowerCase(java.util.Locale.ROOT)));
     }
 
     private static void enchant(ItemStack stack, HolderLookup.RegistryLookup<Enchantment> enchantments,
@@ -169,14 +131,13 @@ final class Crowd {
 
     // Each tick.
 
-    /** The whole city's tick; returns how many soldiers fell. */
-    int tick(ServerLevel level, ServerPlayer player, boolean busy) {
+    /** Everyone's tick; while the Law's out ({@code law}) the streets empty. */
+    void tick(ServerLevel level, ServerPlayer player, boolean law) {
         this.tick++;
         long began = System.nanoTime();
         if (!this.dressed) {
             this.dress(level);
         }
-        boolean law = this.lawOut();
         int coming = 2;
         for (Walker walker : this.walkers) {
             CityPerson body = walker.body;
@@ -203,18 +164,12 @@ final class Crowd {
             }
             this.walk(level, player, walker, body, law, away);
         }
-        int before = this.fallen;
-        if (law) {
-            this.lawTick(level, player, busy);
-        }
         this.spent += System.nanoTime() - began;
         if (this.tick % 100 == 0) {
-            LOGGER.info("[Unstable] City: {} people out, {} ms a tick, {} soldiers out, {} to come, {} cells known, player {} {} {} hp {}",
-                    this.out(), Math.round(this.spent / 1.0E6) / 100.0, this.soldiers.size(), this.toCome, this.cells.size(),
+            LOGGER.info("[Unstable] City: {} people out, {} ms a tick, player {} {} {} hp {}", this.out(), Math.round(this.spent / 1.0E6) / 100.0,
                     Math.round(player.getX()), Math.round(player.getY()), Math.round(player.getZ()), Math.round(player.getHealth()));
             this.spent = 0;
         }
-        return this.fallen - before;
     }
 
     int out() {
@@ -234,7 +189,7 @@ final class Crowd {
             return false;
         }
         CityPerson body = new CityPerson(level, CityPerson.Kind.CITIZEN, walker.id, this.watcher);
-        Mission.introduce(body, "citizen_" + walker.id);
+        Mission.introduce(body, Skins.people(walker.id));
         body.setCustomName(Component.literal(walker.name));
         for (int i = 0; i < 5; i++) {
             body.setItemSlot(WORN[i], walker.worn[i].copy());
@@ -415,6 +370,23 @@ final class Crowd {
         }
     }
 
+    /** Whether anyone but them stands within so many blocks. */
+    boolean seenBy(CityPerson struck, Vec3 near, double within) {
+        for (Walker walker : this.walkers) {
+            CityPerson body = walker == null ? null : walker.body;
+            if (body != null && body != struck && body.isAlive() && body.position().distanceTo(near) < within) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A street point for the Law to come in by, or null. */
+    @Nullable Vec3 street(ServerLevel level, ServerPlayer player, double near, double far) {
+        int node = this.point(level, player, near, far, false);
+        return node < 0 ? null : new Vec3(this.map.streetX[node] + 0.5, GROUND, this.map.streetZ[node] + 0.5);
+    }
+
     @Nullable CityPerson anyone(Vec3 near) {
         CityPerson best = null;
         for (Walker walker : this.walkers) {
@@ -426,286 +398,13 @@ final class Crowd {
         return best;
     }
 
-    // The Law.
-
-    boolean lawOut() {
-        return this.toCome > 0 || !this.soldiers.isEmpty();
-    }
-
-    int standing() {
-        return this.toCome + this.soldiers.size();
-    }
-
-    void callLaw() {
-        if (!this.lawOut()) {
-            this.toCome = SOLDIERS;
-            this.nextSoldier = 0;
-        }
-    }
-
-    void sendLawAway() {
-        this.toCome = 0;
-        this.soldiers.forEach(soldier -> soldier.body.discard());
-        this.soldiers.clear();
-        this.field.clear();
-        this.making = null;
-        this.queue.clear();
-    }
-
     /** Everyone goes (leaving the city). */
     void clear() {
-        this.sendLawAway();
         for (Walker walker : this.walkers) {
             if (walker != null && walker.body != null) {
                 walker.body.discard();
                 walker.body = null;
             }
         }
-    }
-
-    private void lawTick(ServerLevel level, ServerPlayer player, boolean busy) {
-        // Three a tick, so the arrival costs no frame.
-        for (int i = 0; i < 3 && this.toCome > 0; i++) {
-            int node = this.point(level, player, 20, 46, false);
-            if (node < 0) {
-                node = this.point(level, player, 8, 60, false);
-            }
-            if (node < 0) {
-                break;
-            }
-            int id = this.nextSoldier++;
-            CityPerson body = new CityPerson(level, CityPerson.Kind.SOLDIER, id, this.watcher);
-            Mission.introduce(body, "law_soldier");
-            body.setCustomName(Component.literal("Law Soldier"));
-            boolean axe = id % 5 == 4;
-            for (int slot = 0; slot < 5; slot++) {
-                body.setItemSlot(WORN[slot], this.lawKit[slot == 4 && axe ? 5 : slot].copy());
-            }
-            body.setItemSlot(EquipmentSlot.OFFHAND, MissionKit.shield(body));
-            RandomSource random = level.getRandom();
-            body.setPos(this.map.streetX[node] + 0.5 + random.nextDouble() - 0.5, GROUND, this.map.streetZ[node] + 0.5 + random.nextDouble() - 0.5);
-            level.addFreshEntity(body);
-            Soldier soldier = new Soldier(body, axe);
-            soldier.cooldown = 10 + random.nextInt(15);
-            this.soldiers.add(soldier);
-            this.toCome--;
-        }
-        this.spread(level, player);
-        for (int i = this.soldiers.size() - 1; i >= 0; i--) {
-            Soldier soldier = this.soldiers.get(i);
-            if (soldier.body.isRemoved() || soldier.body.isDeadOrDying()) {
-                this.soldiers.remove(i);
-                this.fallen++;
-                continue;
-            }
-            this.march(level, player, soldier, busy);
-        }
-    }
-
-    /** A cell's floor height, or NaN where nobody can stand. */
-    private double floor(ServerLevel level, int x, int y, int z) {
-        long key = BlockPos.asLong(x, y, z);
-        byte known = this.cells.get(key);
-        BlockPos pos = new BlockPos(x, y, z);
-        if (known == 0) {
-            known = (byte) (level.isLoaded(pos) && GridPath.standable(level, pos) ? 1 : 2);
-            if (level.isLoaded(pos)) {
-                if (this.cells.size() > 120_000) {
-                    this.cells.clear();
-                }
-                this.cells.put(key, known);
-            }
-        }
-        if (known == 2) {
-            return Double.NaN;
-        }
-        BlockPos below = pos.below();
-        VoxelShape shape = level.getBlockState(below).getCollisionShape(level, below);
-        return shape.isEmpty() ? y : y - 1 + shape.max(Direction.Axis.Y);
-    }
-
-    private boolean stands(ServerLevel level, int x, int y, int z) {
-        return !Double.isNaN(this.floor(level, x, y, z));
-    }
-
-    /** The shared map: how many steps each cell is from the player, made a slice a tick and then swapped in. */
-    private void spread(ServerLevel level, ServerPlayer player) {
-        Long2ShortOpenHashMap next = this.making;
-        if (next == null) {
-            if (this.tick % 8 != 0) {
-                return;
-            }
-            BlockPos at = GridPath.ground(level, player.blockPosition());
-            if (at == null) {
-                return;
-            }
-            next = new Long2ShortOpenHashMap(6000);
-            next.defaultReturnValue(Short.MAX_VALUE);
-            this.queue.clear();
-            this.queue.enqueue(at.asLong());
-            next.put(at.asLong(), (short) 0);
-            this.making = next;
-        }
-        for (int budget = 700; budget > 0; budget--) {
-            if (this.queue.isEmpty() || next.size() > 7000) {
-                this.field = next;
-                this.making = null;
-                return;
-            }
-            long key = this.queue.dequeueLong();
-            int x = BlockPos.getX(key), y = BlockPos.getY(key), z = BlockPos.getZ(key);
-            short steps = (short) (next.get(key) + 1);
-            for (int way = 0; way < 4; way++) {
-                int nx = x + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 2 ? 1 : way == 3 ? -1 : 0);
-                // From there to here: a step up of one, or a drop of three, at most.
-                for (int ny = y - 1; ny <= y + 3; ny++) {
-                    long to = BlockPos.asLong(nx, ny, nz);
-                    if (!next.containsKey(to) && this.stands(level, nx, ny, nz)) {
-                        next.put(to, steps);
-                        this.queue.enqueue(to);
-                    }
-                }
-            }
-        }
-    }
-
-    private void march(ServerLevel level, ServerPlayer player, Soldier soldier, boolean busy) {
-        CityPerson body = soldier.body;
-        Vec3 me = body.position();
-        double dx = player.getX() - me.x, dz = player.getZ() - me.z;
-        double flat = Math.hypot(dx, dz);
-        int cx = Mth.floor(me.x), cy = Mth.floor(me.y + 0.55), cz = Mth.floor(me.z);
-        double wx = 0, wz = 0;
-        boolean close = flat < 2.4 && Math.abs(player.getY() - me.y) < 2.5;
-        if (!close) {
-            short best = this.field.isEmpty() ? Short.MAX_VALUE : this.steps(cx, cy, cz);
-            double bestX = 0, bestZ = 0;
-            short here = best;
-            for (int way = 0; way < 8; way++) {
-                int ox = way < 2 ? (way == 0 ? 1 : -1) : way < 4 ? 0 : (way & 1) == 0 ? 1 : -1;
-                int oz = way < 2 ? 0 : way < 4 ? (way == 2 ? 1 : -1) : way < 6 ? 1 : -1;
-                if (ox != 0 && oz != 0 && (this.steps(cx + ox, cy, cz) == Short.MAX_VALUE || this.steps(cx, cy, cz + oz) == Short.MAX_VALUE)) {
-                    continue; // no cutting corners
-                }
-                short steps = this.steps(cx + ox, cy, cz + oz);
-                if (steps < best) {
-                    best = steps;
-                    bestX = cx + ox + 0.5 - me.x;
-                    bestZ = cz + oz + 0.5 - me.z;
-                }
-            }
-            if (best < here || (best != Short.MAX_VALUE && here == Short.MAX_VALUE)) {
-                wx = bestX;
-                wz = bestZ;
-                soldier.lost = 0;
-            } else {
-                wx = dx;
-                wz = dz;
-                soldier.lost++;
-            }
-            if (flat < 7 && best != Short.MAX_VALUE) {
-                // Closing in: straight at the player, each from a side of its own.
-                wx += dx * 0.5;
-                wz += dz * 0.5;
-            }
-        } else if (flat < 1.5) {
-            wx = -dx;
-            wz = -dz;
-        }
-        double length = Math.hypot(wx, wz);
-        double speed = close ? 0.08 : 0.285;
-        if (length > 0.01) {
-            wx = wx / length * speed;
-            wz = wz / length * speed;
-        }
-        // Room between them.
-        for (Soldier other : this.soldiers) {
-            if (other != soldier) {
-                double ox = me.x - other.body.getX(), oz = me.z - other.body.getZ();
-                double d2 = ox * ox + oz * oz;
-                if (d2 < 0.9 && d2 > 1.0E-4) {
-                    double push = (0.9 - d2) * 0.14 / Math.sqrt(d2);
-                    wx += ox * push;
-                    wz += oz * push;
-                }
-            }
-        }
-        // A blow's knockback fades over a few ticks.
-        Vec3 thrown = body.getDeltaMovement();
-        wx += thrown.x;
-        wz += thrown.z;
-        body.setDeltaMovement(thrown.x * 0.6, 0, thrown.z * 0.6);
-        double x = me.x, z = me.z, floor = this.under(level, cx, cy, cz);
-        double nextFloor = this.under(level, Mth.floor(x + wx), cy, Mth.floor(z + wz));
-        if (!Double.isNaN(nextFloor)) {
-            x += wx;
-            z += wz;
-            floor = nextFloor;
-        } else if (!Double.isNaN(this.under(level, Mth.floor(x + wx), cy, cz))) {
-            x += wx;
-            floor = this.under(level, Mth.floor(x), cy, cz);
-        } else if (!Double.isNaN(this.under(level, cx, cy, Mth.floor(z + wz)))) {
-            z += wz;
-            floor = this.under(level, cx, cy, Mth.floor(z));
-        }
-        double y = Double.isNaN(floor) ? me.y : Mth.clamp(floor, me.y - 0.6, me.y + 0.42);
-        body.setPos(x, y, z);
-        body.setOnGround(true);
-        body.setSprinting(!close);
-        face(body, dx, dz, 45);
-        if (soldier.lost > 60 || flat > 64) {
-            // Cut off, or outrun: round again by another street.
-            int node = this.point(level, player, 18, 40, false);
-            if (node >= 0) {
-                body.teleportTo(this.map.streetX[node] + 0.5, GROUND, this.map.streetZ[node] + 0.5);
-                soldier.lost = 0;
-            }
-        }
-        if (--soldier.cooldown > 0 || busy || player.isDeadOrDying()) {
-            return;
-        }
-        double reach = Math.sqrt(player.getBoundingBox().distanceToSqr(body.getEyePosition()));
-        if (reach < 3.0 && body.hasLineOfSight(player)) {
-            soldier.cooldown = 12 + level.getRandom().nextInt(10);
-            ItemStack weapon = body.getMainHandItem();
-            body.swing(InteractionHand.MAIN_HAND, weapon.getAttackAnimation(), false);
-            if (Parry.strike(level, player, body, 11.0F)) {
-                soldier.cooldown = 40;
-                return;
-            }
-            if (soldier.axe && player.isBlocking()) {
-                // An axe breaks a guard, as it does for anyone.
-                ItemStack shield = player.getUseItem().copy();
-                player.stopUsingItem();
-                player.getCooldowns().addCooldown(shield, 100);
-                level.playSound(null, player.blockPosition(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 0.8F, 1.0F);
-                return;
-            }
-            boolean hit = player.hurtServer(level, level.damageSources().mobAttack(body), 11.0F);
-            level.playSound(null, body.blockPosition(), hit ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_NODAMAGE,
-                    SoundSource.HOSTILE, 0.7F, 1.0F);
-        }
-    }
-
-    /** Steps to the player from a column near this height. */
-    private short steps(int x, int y, int z) {
-        for (int dy : new int[] {0, 1, -1, -2, -3}) {
-            short steps = this.field.get(BlockPos.asLong(x, y + dy, z));
-            if (steps != Short.MAX_VALUE) {
-                return steps;
-            }
-        }
-        return Short.MAX_VALUE;
-    }
-
-    /** The floor in a column within a step up or three down, or NaN. */
-    private double under(ServerLevel level, int x, int y, int z) {
-        for (int dy : new int[] {0, 1, -1, -2, -3}) {
-            double floor = this.floor(level, x, y + dy, z);
-            if (!Double.isNaN(floor)) {
-                return floor;
-            }
-        }
-        return Double.NaN;
     }
 }

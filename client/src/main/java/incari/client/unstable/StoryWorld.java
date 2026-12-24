@@ -55,6 +55,61 @@ public final class StoryWorld {
         StoryWorld.campaign = campaign;
     }
 
+    /**
+     * How far the campaign is, from its own file: the mission the menu's button opens, whether that one's under
+     * way, whether nothing's been played yet, and whether the chapter's finished.
+     */
+    static String progress(Minecraft minecraft) {
+        int mission = 1;
+        boolean begun = false, fresh = true, done = false;
+        java.nio.file.Path file = minecraft.getLevelSource().getBaseDir().resolve(FOLDER).resolve("unstable-mission.json");
+        try {
+            if (java.nio.file.Files.isRegularFile(file)) {
+                com.google.gson.JsonObject saved = com.google.gson.JsonParser.parseString(
+                        java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                String stage = saved.has("stage") ? saved.get("stage").getAsString() : "BRIEF";
+                switch (stage) {
+                    case "BRIEF" -> {}
+                    case "PASSED", "M2_BRIEF", "M2_CITY" -> mission = 2;
+                    case "M2_DONE", "M3_BRIEF", "M3_PLAY" -> mission = 3;
+                    case "M3_PASSED", "M4_BRIEF", "M4_PLAY", "M4_DONE" -> mission = 4;
+                    default -> begun = true;
+                }
+                begun |= stage.equals("M2_CITY") || stage.equals("M3_PLAY") || stage.equals("M4_PLAY");
+                fresh = stage.equals("BRIEF");
+                done = stage.equals("M4_DONE") || saved.has("finished") && saved.get("finished").getAsBoolean();
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            LOGGER.warn("[Unstable] The campaign's file couldn't be read for the menu", e);
+        }
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        out.addProperty("mission", mission);
+        out.addProperty("begun", begun);
+        out.addProperty("fresh", fresh);
+        out.addProperty("done", done);
+        return out.toString();
+    }
+
+    /** Reset Save, asked three times by the page: the campaign's world and everything in it gone, as on the first day. */
+    static void reset(Minecraft minecraft) {
+        try {
+            if (minecraft.getLevelSource().levelExists(FOLDER)) {
+                try (net.minecraft.world.level.storage.LevelStorageSource.LevelStorageAccess access =
+                        minecraft.getLevelSource().createAccess(FOLDER)) {
+                    access.deleteLevel();
+                }
+            }
+            java.nio.file.Files.deleteIfExists(incari.client.mission.CampaignInventoryScreen.loadoutFile());
+            LOGGER.info("[Unstable] Save reset: {}", minecraft.getLevelSource().levelExists(FOLDER) ? "the world is still there" : "nothing left");
+        } catch (java.io.IOException e) {
+            LOGGER.error("[Unstable] The save couldn't be reset", e);
+        }
+        MenuBridge menu = Unstable.bridge();
+        if (menu != null) {
+            menu.campaign(progress(minecraft));
+        }
+    }
+
     /** Opens the mission world (Mission 01, The Prison Book), or makes it from the mission map: adventure, no commands. */
     public static void start(Minecraft minecraft) {
         boolean exists = minecraft.getLevelSource().levelExists(FOLDER);

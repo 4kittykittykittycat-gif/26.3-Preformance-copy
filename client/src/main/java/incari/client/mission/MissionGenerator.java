@@ -27,8 +27,8 @@ import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
 /**
- * The mission world's terrain: the Law outpost map ({@link MissionMap}), far off Capital City with
- * its plains ({@link CityMap}), and nothing around them. No
+ * The mission world's terrain: the Law outpost map ({@link MissionMap}), far off the campaign's
+ * other maps ({@link Region}), and nothing around them. No
  * decoration, carvers, structures or mobs: the map is the world. Registered as
  * {@code minecraft:unstable_mission} ({@code ChunkGenerators}), so the world reopens with it.
  */
@@ -76,11 +76,9 @@ public final class MissionGenerator extends ChunkGenerator {
         MissionMap map = MissionMap.get();
         int baseX = chunk.getPos().getMinBlockX();
         int baseZ = chunk.getPos().getMinBlockZ();
-        if (CityMap.covers(baseX, baseZ)) {
-            CityMap city = CityMap.get();
-            if (city != null) {
-                city.fill(chunk);
-            }
+        Region region = Region.at(baseX, baseZ);
+        if (region != null) {
+            region.fill(chunk);
             return;
         }
         if (baseX + 15 < -MissionMap.HALF || baseX >= MissionMap.HALF || baseZ + 15 < -MissionMap.HALF || baseZ >= MissionMap.HALF) {
@@ -131,9 +129,9 @@ public final class MissionGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor heightAccessor, RandomState randomState) {
-        if (CityMap.covers(x & ~15, z & ~15)) {
-            CityMap city = CityMap.get();
-            return city == null ? 41 : city.top(x, z);
+        Region region = Region.at(x & ~15, z & ~15);
+        if (region != null) {
+            return region.top(x, z);
         }
         return MissionMap.get().top(x, z);
     }

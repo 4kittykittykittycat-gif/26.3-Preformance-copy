@@ -38,6 +38,18 @@ export interface UnstableBridge {
   lastHud: string;
   /** The main menu's difficulty, 0 Easy, 1 Medium, 2 Hard: the game reads it each frame. */
   difficulty: number;
+  /** One of the mission's own files (`unstable/mission/...`) in Base64: "" while it loads, "-" if it can't. */
+  asset(name: string): string;
+  /** How far the campaign is, for the menu's own words (client StoryWorld.progress). */
+  campaign(json: string): void;
+}
+
+/** The campaign as the menu tells it: the mission to play, whether it's under way, and whether it's all done. */
+interface Campaign {
+  mission: number;
+  begun: boolean;
+  fresh: boolean;
+  done: boolean;
 }
 
 /** One row of a Game Options page, as the game sends it (client `MenuModel.item`). */
@@ -364,6 +376,44 @@ const outline = (d: string, col: string, w: number, attrs = ""): string =>
 const esc = (s: string): string => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
 
 const fontCache = new Map<string, [number, string]>();
+/** How wide a line is drawn: in the pixel lettering, or in the browser's font where that's what draws it. */
+function wide(str: string, size: number, space = 1): number {
+  if ([...str].some((c) => GLYPHS[c] === undefined)) return str.length * size * 0.62;
+  let width = 0;
+  for (const ch of str) {
+    let w = glyphWidth.get(ch);
+    if (w === undefined) {
+      const rows = (DESCENDERS[ch] ?? GLYPHS[ch] ?? "").match(/../g)?.map((h) => parseInt(h, 16)) ?? [0];
+      w = ch === " " ? 3 : Math.max(...rows).toString(2).length;
+      glyphWidth.set(ch, w);
+    }
+    width += w + space;
+  }
+  return (Math.max(0, width - space) * size) / 7;
+}
+const glyphWidth = new Map<string, number>();
+/** Words broken over as many lines as they need to stay inside {@code most}; a word too long for a line is split. */
+function wrap(str: string, size: number, most: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (let word of str.split(" ")) {
+    while (wide(word, size) > most && word.length > 1) {
+      let n = word.length - 1;
+      while (n > 1 && wide(word.slice(0, n), size) > most) n--;
+      if (line) lines.push(line);
+      line = "";
+      lines.push(word.slice(0, n));
+      word = word.slice(n);
+    }
+    const next = line ? line + " " + word : word;
+    if (line && wide(next, size) > most) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line || !lines.length) lines.push(line);
+  return lines;
+}
 function text(
   str: string,
   x: number,
@@ -527,6 +577,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   const hue = (i: number): string => tone[i] ?? "#fff";
 
   const devQueue: string[] = [];
+  const files: Record<string, string | undefined> = {};
+  let campaign: Campaign = { mission: 1, begun: false, fresh: true, done: false };
   const send = (event: object): void => {
     events.push(event);
   };
@@ -566,6 +618,44 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       return devQueue.shift() ?? "";
     },
     lastHud: "{}",
+    asset(name: string) {
+      const had = files[name];
+      if (had !== undefined) {
+        if (had.length > 1) files[name] = "-"; // the game has it now
+        return had;
+      }
+      files[name] = "";
+      page
+        .fetch("unstable/mission/" + name)
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.blob();
+        })
+        .then(
+          (blob) =>
+            new Promise<string>((done, fail) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                const url = String(reader.result);
+                done(url.slice(url.indexOf(",") + 1));
+              };
+              reader.onerror = () => fail(new Error("unreadable"));
+              reader.readAsDataURL(blob);
+            }),
+        )
+        .then(
+          (data) => (files[name] = data || "-"),
+          (e: unknown) => {
+            files[name] = "-";
+            console.warn("[Unstable] " + name + " couldn't be loaded:", e);
+          },
+        );
+      return "";
+    },
+    campaign(json: string) {
+      campaign = JSON.parse(json) as Campaign;
+      if (visible && screenName === "home") refresh();
+    },
   };
   page.__unstable = bridge;
 
@@ -1296,7 +1386,9 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     let r = 0,
       c = 0;
     const cap = id === "packs" ? 3 : narrow ? 8 : id === "keys" ? 9 : 6;
-    let step = (662 - oy) / cap;
+    // Under Game Options' rows: Reset Save, the width of two of them.
+    const floor = id === "options" ? 600 : 662;
+    let step = (floor - oy) / cap;
     list.forEach((o, i) => {
       let units = o?.wide || (id === "options" && i === 0) ? 2 : 1;
       if ((narrow && id !== "packs") || id === "packs") units = 1;
@@ -1379,6 +1471,24 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
           );
         }
       } else body += item(o, "row" + i, x, y, w, h);
+    }
+    if (id === "options") {
+      const h = 52;
+      body += hot(
+        "resetsave",
+        "Reset Save",
+        0,
+        612,
+        span,
+        h,
+        path(cut(span, h, 6, 0, 4), "#09051b") +
+          path(cut(span, h, 6), "#5c1212") +
+          path(cut(span - 8, h - 12, 5, 4, 4), "#9b2723") +
+          rect(10, h * 0.55, span - 20, h * 0.45 - 9, "#741a1a", 0.8) +
+          outline(cut(span - 6, h - 6, 5, 3, 3), "#ff9a8c", 2) +
+          text("Reset Save", span / 2, h * 0.47, 19, "#fff"),
+        () => askReset(1),
+      );
     }
     if (id === "keys") small("resetall", "Reset Keys", 0, 692, span * 0.32, 61, () => send({ t: "resetkeys" }));
     if (id === "lang") small("fonts", "Font Settings", 0, 692, span * 0.32, 61, () => openPage("font"));
@@ -1468,8 +1578,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     const size = mobile ? k : Math.min(1.12 * k, v);
     const nameW = mobile ? Math.min(W * 0.84, 357 * v) : k * 663,
       row = mobile ? Math.min(W * 0.865, 387 * v) : k * 590;
-    const playerScale = mobile ? 0.605 * v : 1.005 * v,
-      feet = mobile ? cy + 91 * v : cy + 152 * v;
+    const playerScale = mobile ? 0.55 * v : 1.005 * v,
+      feet = mobile ? cy + 56 * v : cy + 152 * v;
     const controls = mobile ? Math.max(34, 44 * size) : Math.max(35, 52 * size);
     let menu = "",
       player = "",
@@ -1477,14 +1587,42 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     const button = (id: string, name: string, y: number, sym: string, action: Action, big = false): string =>
       control(id, name, fx, y, row, (mobile ? (big ? 69 : 59) : big ? 94 : 80) * size, sym, action, big);
     if (home) {
-      const center = mobile ? cy - 282 * v : cy - 165 * size;
-      menu += title(nameW, fx, center) + caption("STORY MODE", fx, center + nameW * 0.219, nameW * 0.8);
-      const start = mobile ? cy + 170 * v : cy + 16 * size;
-      menu += button("start", "Start your journey", start, "play", startJourney, true);
+      const start = mobile ? cy + 170 * v : cy + 22 * size;
+      // Up from the journey button: a word for having finished, the line under the title, the title.
+      const praise = campaign.done && !mobile;
+      const line = start - (praise ? 98 : 72) * size;
+      const center = mobile ? cy - 292 * v : line - nameW * 0.225;
+      menu +=
+        title(nameW, fx, center) +
+        (praise
+          ? text("CHAPTER ONE COMPLETE", fx, line, 19 * size, "#ffd479", "middle", 2, row)
+          : caption(
+              campaign.done ? "CHAPTER ONE COMPLETE" : "STORY MODE",
+              fx,
+              mobile ? center + nameW * 0.219 : line,
+              nameW * 0.8,
+            ));
+      const words = campaign.done
+        ? "Play it again"
+        : campaign.fresh
+          ? "Start your journey"
+          : (campaign.begun ? "Continue Mission 0" : "Start Mission 0") + campaign.mission;
+      menu += button("start", words, start, "play", startJourney, true);
+      if (praise)
+        menu += text(
+          "Good job finishing it! The Law never stood a chance.",
+          fx,
+          start - 68 * size,
+          14 * size,
+          "#fff",
+          "middle",
+          1,
+          row,
+        );
       // The campaign's inventory and documents, right under the journey (the game's own screen).
-      menu += button("inventory", "Inventory", start + (mobile ? 74 : 103) * size, "chest", () => ask("inventory"));
-      menu += levelButton(fx, start + (mobile ? 143 : 199) * size, row, (mobile ? 56 : 77) * size);
-      menu += button("settings", "Settings", start + (mobile ? 212 : 295) * size, "settings", () => go("settings"));
+      menu += button("inventory", "Inventory", start + (mobile ? 70 : 103) * size, "chest", () => ask("inventory"));
+      menu += levelButton(fx, start + (mobile ? 135 : 199) * size, row, (mobile ? 56 : 77) * size);
+      menu += button("settings", "Settings", start + (mobile ? 200 : 295) * size, "settings", () => go("settings"));
     } else {
       const rows: [string, string, string, Action][] = [
         ["audio", "Sound: " + (muted ? "Off" : "On"), muted ? "mute" : "sound", toggleAudio],
@@ -1513,7 +1651,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
         "upload",
         skin ? "Change Skin" : "Upload Skin",
         ax,
-        cy + (mobile ? 148 : 222) * v,
+        cy + (mobile ? 95 : 222) * v,
         (mobile ? 225 : 278) * size,
         (mobile ? 51 : 65) * size,
         "skin",
@@ -1930,6 +2068,113 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (screenName === "packs") packs(e.dataTransfer?.files ?? null);
   });
 
+  // Reset Save: asked three times, and the yes is never twice in the same place.
+  const asking = document.createElement("div");
+  asking.id = "u-ask";
+  asking.hidden = true;
+  asking.setAttribute("role", "dialog");
+  document.body.append(asking);
+  let asked = 0;
+  function askReset(time: number): void {
+    asked = time;
+    asking.hidden = !time;
+    if (!time) {
+      asking.replaceChildren();
+      return;
+    }
+    const [head, words, yes] = [
+      ["", "", ""],
+      ["Reset your save?", "Every mission, item and trade goes back to the very start.", "Yes, reset it"],
+      ["Are you sure?", "There is no way to get it back. Not even Wemmbu can break it out.", "I'm sure"],
+      ["Last chance", "This deletes your whole campaign, right now.", "Delete it all"],
+    ][time] as [string, string, string];
+    const W = page.innerWidth,
+      H = page.innerHeight,
+      narrow = W / H < 0.9,
+      w = narrow ? 460 : 700,
+      lines = wrap(words, 17, w - 80),
+      gap = 18,
+      bh = 62,
+      h = 176 + lines.length * 27 + bh * (narrow ? 2 : 1) + (narrow ? gap : 0),
+      k = Math.min((W * 0.94) / w, (H * 0.94) / h, Math.max(1, H / 810)),
+      x = (W - w * k) / 2,
+      y = (H - h * k) / 2;
+    let face = path(cut(w, h, 10, 0, 6), "#05030c") + path(cut(w, h, 10), "#120b26");
+    face += outline(cut(w - 10, h - 10, 8, 5, 5), "#ff9a8c", 2.5);
+    face += text(head, w / 2, 52, 32, "#ff9a8c", "middle", 1, w - 60);
+    lines.forEach((l, i) => (face += label(l, w / 2, 100 + i * 27, 17, w - 60, "#fff", "middle")));
+    const dots = 116 + lines.length * 27;
+    for (let i = 1; i <= 3; i++)
+      face += rect(w / 2 + (i - 2) * 26 - 7, dots - 7, 14, 14, i <= time ? "#ff6a52" : "#3a2a52");
+    const bw = narrow ? w - 60 : (w - 60 - gap) / 2,
+      by = dots + 28;
+    const yesFirst = time === 2;
+    const at = (first: boolean): [number, number] =>
+      narrow ? [30, by + (first ? 0 : bh + gap)] : [first ? 30 : 30 + bw + gap, by];
+    asking.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+      W +
+      " " +
+      H +
+      '">' +
+      group(sc(x, y, k), face) +
+      "</svg>";
+    for (const [which, words2, kind, first] of [
+      ["yes", yes, "danger", yesFirst],
+      ["no", "Keep my save", "plain", !yesFirst],
+    ] as const) {
+      const [bx, byy] = at(first);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.ask = which;
+      b.setAttribute("aria-label", words2);
+      b.style.cssText =
+        "left:" + (x + bx * k) + "px;top:" + (y + byy * k) + "px;width:" + bw * k + "px;height:" + bh * k + "px";
+      b.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+        bw +
+        " " +
+        bh +
+        '">' +
+        plate(words2, "", bw, bh, kind) +
+        "</svg>";
+      asking.append(b);
+    }
+    asking.querySelector<HTMLElement>("[data-ask=no]")?.focus({ preventScroll: true });
+  }
+  asking.addEventListener("click", (e) => {
+    const which = (e.target as Element).closest<HTMLElement>("[data-ask]")?.dataset.ask;
+    if (!which) return;
+    if (which === "no") {
+      sound("back");
+      askReset(0);
+      return;
+    }
+    if (asked < 3) {
+      sound("tap");
+      askReset(asked + 1);
+      return;
+    }
+    askReset(0);
+    sound("start");
+    try {
+      for (const key of ["unstable.mission", "unstable.loadingPlace"]) localStorage.removeItem(key);
+    } catch {
+      // No storage: nothing kept there.
+    }
+    mission.forget();
+    send({ t: "resetsave" });
+    notify("Your save is reset. A fresh start.");
+    go("home");
+  });
+  asking.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") askReset(0);
+  });
+  page.addEventListener("resize", () => {
+    if (asked) askReset(asked);
+  });
+
   function notify(message: string): void {
     page.clearTimeout(timer);
     notice.textContent = message;
@@ -1978,6 +2223,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     // The campaign's hook: a listener may cancel this to start its own flow; else the game opens the story world.
     if (page.dispatchEvent(new CustomEvent("unstable:mission", { cancelable: true, detail: { id: 1 } }))) {
       ask("start");
+      mission.opens(campaign.mission);
       mission.loading();
     }
   }
@@ -2243,7 +2489,14 @@ interface Hud {
     lines: [string, string][];
     /** Each button's action and words. */
     buttons: [string, string][];
+    /** The next mission: the one big button. */
+    big?: { action: string; label: string; under: string; mission: number };
   };
+  /** Time left to hold out, and how many are down (Mission 04). */
+  timer?: string;
+  count?: string;
+  /** Black before a scene: its mission's name shows meanwhile. */
+  wait?: boolean;
   /** Which mission this is, for the next loading screen. */
   mission?: number;
   /** The caption once it's all typed out: its panel is sized for this. */
@@ -2288,10 +2541,18 @@ const MISSION_CSS = `
 #u-load .buttons[hidden]{display:none}
 #u-load button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
 #u-hud{position:fixed;inset:0;z-index:12;pointer-events:none}
-#u-next{position:fixed;left:50%;top:68%;transform:translateX(-50%);z-index:14;display:flex;gap:12px}
-#u-next[hidden]{display:none}
-#u-next button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
-#u-next button:disabled{opacity:.45;cursor:default}
+#u-next,#u-ask{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:hidden}
+#u-ask{z-index:40;pointer-events:auto;background:#07040fd9}
+#u-next[hidden],#u-ask[hidden]{display:none}
+#u-next>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}
+#u-next>.shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#0a071685,#05030ce8 88%)}
+#u-next>svg,#u-ask>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#u-next button,#u-ask button{position:absolute;padding:0;margin:0;border:0;background:none;cursor:pointer;pointer-events:auto;outline:none;-webkit-tap-highlight-color:transparent}
+#u-next button svg,#u-ask button svg{display:block;width:100%;height:100%;overflow:visible;transition:transform .14s ease,filter .14s ease;pointer-events:none}
+#u-next button .rim,#u-ask button .rim{opacity:0;transition:opacity .13s}
+#u-next button:focus-visible .rim,#u-ask button:focus-visible .rim{opacity:1}
+#u-next button:active svg,#u-ask button:active svg{transform:translateY(3px);filter:brightness(.92)}
+@media(hover:hover){#u-next button:hover svg,#u-ask button:hover svg{transform:translateY(-3px);filter:brightness(1.14)}#u-next button:hover .rim,#u-ask button:hover .rim{opacity:1}}
 @media(prefers-reduced-motion:reduce){#u-load img{transition:none}#u-load .bar i{animation:none}}
 `;
 
@@ -2317,6 +2578,50 @@ const HUD_COLORS: Record<string, [string, string]> = {
   red: ["#ff6a52", "#4a0c0c"],
   green: ["#7cf0a2", "#0b3a22"],
 };
+/** The missions, for the loading screen, the card and the main menu. */
+const MISSIONS = ["The Prison Book", "The Market Run", "Breaking Wemmbu Out", "The Northern Council"];
+/** The place behind each mission's card. */
+const MISSION_PLACES = ["highwater-city", "capital-city", "clownpierce-castle", "spawn"];
+/** Whose words they are: a colour of their own, and a voice (how high, in hertz). */
+const VOICES: Record<string, [string, number]> = {
+  maz_35: ["#ffd479", 172],
+  Wemmbu: ["#cf9bff", 226],
+  FlameFrags: ["#ff8f66", 146],
+  LettuceK: ["#9be27c", 196],
+  "Law captain": ["#8fbcff", 112],
+  "Law guard": ["#8fbcff", 126],
+};
+const voice = (who: string): [string, number] =>
+  VOICES[who] ?? ["#8ff3ea", 130 + ([...who].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 140)];
+
+/** A button's face, in the menu's own shapes: its words fit whatever its size is. */
+function plate(words: string, under: string, w: number, h: number, kind: "main" | "plain" | "danger"): string {
+  const [rim, edge, fill, low, shine] = {
+    main: ["#fbb2ff", "#621684", "#a736c9", "#7a1f9c", "#f7b8ff"],
+    plain: ["#8a7bb8", "#251a45", "#2b2050", "#1e1539", "#b9abe6"],
+    danger: ["#ff9a8c", "#5c1212", "#a42a26", "#761a1a", "#ffb9ac"],
+  }[kind] as [string, string, string, string, string];
+  const c = Math.round(Math.min(10, h * 0.1));
+  let out =
+    path(cut(w, h, c, 0, 6), "#05030c") + path(cut(w, h, c), "#0e0920") + path(cut(w - 6, h - 6, c, 3, 3), edge);
+  out += path(cut(w - 12, h - 16, c - 1, 6, 5), fill) + rect(6 + c / 2, h * 0.56, w - 12 - c, h * 0.44 - 13, low, 0.75);
+  out += outline(cut(w - 8, h - 9, c, 4, 4), rim, kind === "main" ? 3 : 2);
+  out += rect(c + 6, 7, w - 2 * c - 12, kind === "main" ? 4 : 2, "#fff", kind === "main" ? 0.4 : 0.16);
+  out += rect(c + 6, h - 13, w - 2 * c - 12, 2, shine, 0.4);
+  const arrow = kind === "main" && w > 360;
+  const room = w - 44 - (arrow ? 96 : 0);
+  const big = Math.min(under ? h * 0.33 : h * 0.34, (room / Math.max(1, wide(words, 7))) * 7);
+  out += text(words, w / 2, under ? h * 0.38 : h * 0.48, big, "#fff", "middle", 1, room);
+  if (under) {
+    const small = Math.min(h * 0.15, (room / Math.max(1, wide(under, 7))) * 7);
+    out += text(under, w / 2, h * 0.7, small, kind === "main" ? "#ffe0a3" : "#d3dbe4", "middle", 1, room);
+  }
+  if (arrow)
+    out +=
+      group(sc(w - 40, h * 0.47, h / 150), path("M-9 -20H-3V-14H3V-8H9V-2H15V4H9V10H3V16H-3V22H-9Z", "#ffe0a3")) +
+      star(44, h * 0.47, h / 95, "#ffe0a3");
+  return out + outline(cut(w + 6, h + 6, c, -3, -3), "#fff", 3, 'class="rim"');
+}
 
 /**
  * The mission's page side: the loading screen (from the journey click: the places cycling every
@@ -2599,11 +2904,12 @@ function installMission(
     const W = page.innerWidth,
       H = page.innerHeight,
       k = Math.min(W / 1440, H / 810);
-    const second = seen === 2;
-    let s = text(second ? "MISSION 02" : "MISSION 01", W * 0.06, H * 0.64, 15 * k, "#ffdd97", "left", 3);
-    s += text(second ? "The Market Run" : "The Prison Book", W * 0.06, H * 0.71, 64 * k, "#fff", "left", 1, W * 0.8);
-    s += text(stage.toUpperCase(), W * 0.06, H * 0.88, 13 * k, "#afd7d0", "left", 3, W * 0.5);
-    s += label(place, W * 0.94 - Math.min(W * 0.4, place.length * 13 * k), H * 0.88, 15 * k, W * 0.4, "#fff");
+    const small = Math.max(12, 15 * k);
+    let s = text("MISSION 0" + seen, W * 0.06, H * 0.64, small, "#ffdd97", "left", 3);
+    s += text(MISSIONS[seen - 1] ?? "", W * 0.06, H * 0.71, Math.max(26, 64 * k), "#fff", "left", 1, W * 0.88);
+    s += text(stage.toUpperCase(), W * 0.06, H * 0.88, Math.max(10, 13 * k), "#afd7d0", "left", 3, W * 0.5);
+    const across = Math.min(W * 0.34, wide(place, small));
+    s += label(place, W * 0.94 - across, H * 0.88, small, across + 1, "#fff");
     loadSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
     loadSvg.innerHTML = s;
   }
@@ -2640,11 +2946,63 @@ function installMission(
     }
   });
 
+  // The HUD's layers, each written only when it has changed: the marker moves every frame, the panels don't.
+  const layers: Record<string, { node: SVGGElement; had: string }> = {};
+  for (const name of ["back", "panels", "pointer", "marker", "front"]) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    hudSvg.append(node);
+    layers[name] = { node, had: "" };
+  }
+  function put(name: string, markup: string): void {
+    const layer = layers[name];
+    if (!layer || layer.had === markup) return;
+    layer.had = markup;
+    layer.node.innerHTML = markup;
+  }
+
+  // Someone's talking: their words come out a letter at a time, with a quiet mumble in their own voice.
+  let typing = false;
+  let typed = { key: "", at: 0, shown: 0 };
+  let lastBlip = 0;
+  function blip(who: string): void {
+    const now = performance.now();
+    if (now - lastBlip < 62 || muted() || mumble <= 0) return;
+    lastBlip = now;
+    prepare();
+    if (!ctx) return;
+    if (ctx.state !== "running") {
+      void ctx.resume();
+      return;
+    }
+    const t = ctx.currentTime,
+      low = voice(who)[1] * (0.9 + Math.random() * 0.24);
+    const cord = ctx.createOscillator(),
+      mouth = ctx.createBiquadFilter(),
+      g = ctx.createGain();
+    cord.type = "sawtooth";
+    cord.frequency.setValueAtTime(low * 1.06, t);
+    cord.frequency.exponentialRampToValueAtTime(low * 0.92, t + 0.06);
+    // A vowel or another: where the mouth rings.
+    mouth.type = "bandpass";
+    mouth.frequency.value = [420, 620, 840, 1080][Math.floor(Math.random() * 4)] ?? 620;
+    mouth.Q.value = 2.6;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.085 * mumble, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+    cord.connect(mouth).connect(g).connect(ctx.destination);
+    cord.start(t);
+    cord.stop(t + 0.09);
+    cord.onended = () => g.disconnect();
+  }
+
   function drawHud(h: Hud): void {
     const W = page.innerWidth,
       H = page.innerHeight,
-      k = Math.max(0.75, Math.min(W / 1440, H / 810));
-    let s = "";
+      k = Math.max(0.72, Math.min(W / 1440, H / 810)),
+      edge = Math.max(10, 24 * k),
+      most = W - edge * 2;
+    hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    if (h.music) mumble = Math.max(0, Math.min(1, h.music.sfx));
     const panel = (x: number, y: number, w: number, hh: number, rim: string, fill = "#0d1018e6"): string =>
       path(cut(w, hh, 6, x, y + 3), "#05060b") +
       path(cut(w, hh, 6, x, y), fill) +
@@ -2657,86 +3015,156 @@ function installMission(
           path(HUD_ICONS[name] ?? "", light, 'fill-rule="evenodd"'),
       );
     };
-    /** Someone's words, on one line or two, with their name over them. */
-    const caption = (said: Hud, y: number): string => {
-      const whole = said.whole ?? said.caption ?? "";
-      const most = Math.floor((W * 0.72) / (9.2 * k));
-      let first = whole;
-      if (whole.length > most) {
-        // Two lines, broken near the middle.
-        const middle = whole.lastIndexOf(" ", Math.max(most >> 1, Math.ceil(whole.length / 2) + 4));
-        first = whole.slice(0, middle > 0 ? middle : most);
-      }
-      const typed = said.caption ?? "";
-      const lines =
-        first.length === whole.length ? [typed] : [typed.slice(0, first.length), typed.slice(first.length).trimStart()];
-      const longest = Math.max(first.length, whole.length - first.length);
-      const w = Math.min(W * 0.86, (longest * 9.2 + 60) * k);
-      let out = panel(W / 2 - w / 2, y, w, (lines.length === 1 ? 70 : 94) * k, "#ffd479", "#0b0d16e6");
-      out += text((said.speaker ?? "").toUpperCase(), W / 2 - w / 2 + 22 * k, y + 20 * k, 12 * k, "#ffd479", "left", 2);
-      lines.forEach((l, row) => {
-        if (l) out += label(l, W / 2 - w / 2 + 24 * k, y + (46 + row * 24) * k, 15 * k, w - 40 * k, "#fff", "left");
-      });
-      return out;
+    /** Lines of words in a panel of their own size, centred on {@code cx}: never wider than the window. */
+    const box = (
+      words: string,
+      cx: number,
+      y: number,
+      size: number,
+      rim: string,
+      limit = most,
+    ): { markup: string; h: number; w: number } => {
+      const pad = 18 * k,
+        lines = wrap(words, size, limit - pad * 2),
+        w = Math.max(...lines.map((l) => wide(l, size))) + pad * 2,
+        lead = size * 1.5,
+        hh = lines.length * lead + 16 * k;
+      let out = panel(cx - w / 2, y, w, hh, rim);
+      lines.forEach((l, i) => (out += label(l, cx, y + 8 * k + (i + 0.5) * lead, size, w - pad, "#fff", "middle")));
+      return { markup: out, h: hh, w };
     };
+    /** Someone's words in a box at the bottom, their name on its edge. */
+    const caption = (bottom: number): { markup: string; top: number } => {
+      const who = h.speaker ?? "",
+        whole = h.whole ?? h.caption ?? "",
+        size = Math.max(12.5, 18 * k),
+        pad = 26 * k,
+        [colour] = voice(who);
+      const lines = wrap(whole, size, Math.min(most, 860 * k) - pad * 2);
+      const name = who.toUpperCase(),
+        nameSize = Math.max(10.5, 13 * k),
+        nameW = wide(name, nameSize, 2) + 26 * k,
+        lead = size * 1.62;
+      const w = Math.max(...lines.map((l) => wide(l, size)), nameW + 20 * k, 220 * k) + pad * 2,
+        hh = lines.length * lead + 40 * k,
+        y = bottom - hh,
+        x = W / 2 - w / 2;
+      let left = h.whole === undefined ? typed.shown : (h.caption ?? "").length;
+      let out = panel(x, y, w, hh, colour, "#0b0d16f0");
+      out += path(cut(nameW, 26 * k, 4, x + 18 * k, y - 13 * k), "#05060b");
+      out += path(cut(nameW - 4 * k, 22 * k, 4, x + 20 * k, y - 11 * k), colour);
+      out += group("", text(name, x + 18 * k + nameW / 2, y, nameSize, "#14101f", "middle", 2, nameW - 14 * k));
+      lines.forEach((l, i) => {
+        const part = l.slice(0, Math.max(0, left));
+        left -= l.length + 1;
+        if (part) out += label(part, x + pad, y + 22 * k + (i + 0.5) * lead, size, w - pad * 2 + 1, "#fff");
+      });
+      return { markup: out, top: y - 14 * k };
+    };
+
+    // How much of it is said by now.
+    const words = h.whole ?? h.caption ?? "";
+    const key = words ? (h.speaker ?? "") + "|" + words : "";
+    if (key !== typed.key) typed = { key, at: performance.now(), shown: 0 };
+    if (words) {
+      const said =
+        h.whole !== undefined
+          ? (h.caption ?? "").length
+          : still
+            ? words.length
+            : Math.min(words.length, Math.floor((performance.now() - typed.at) / 27));
+      if (said > typed.shown && /[^ .,!?]/.test(words.slice(typed.shown, said))) blip(h.speaker ?? "");
+      typed.shown = said;
+    }
+    typing = !!words && h.whole === undefined && typed.shown < words.length;
+
+    // Along the top: the goal at the left, the pointer in the middle, a clock at the right. Where the
+    // window's too narrow for them side by side, they go under one another.
+    let s = "";
+    let under = 22 * k,
+      right = 0;
+    const size = Math.max(12, 16 * k);
     if (h.objective && !h.cine) {
       const o = h.objective,
         [light] = HUD_COLORS[o.color] ?? ["#fff"];
-      const w = Math.min(W * 0.45, (64 + o.text.length * 10.5) * k);
-      s += panel(24 * k, 22 * k, w, 46 * k, light);
-      s += glyph(o.icon, o.color, 50 * k, 45 * k, 20 * k);
-      s += label(o.text, 70 * k, 45 * k, 16 * k, w - 56 * k);
+      const lines = wrap(o.text, size, Math.min(most, W < 760 ? most : W * 0.36) - 66 * k);
+      const w = Math.max(...lines.map((l) => wide(l, size))) + 66 * k,
+        lead = size * 1.45,
+        hh = Math.max(46 * k, lines.length * lead + 20 * k);
+      s += panel(edge, under, w, hh, light);
+      s += glyph(o.icon, o.color, edge + 26 * k, under + hh / 2, 20 * k);
+      lines.forEach(
+        (l, i) =>
+          (s += label(l, edge + 46 * k, under + hh / 2 + (i - (lines.length - 1) / 2) * lead, size, w - 54 * k)),
+      );
+      right = edge + w;
+      under += hh + 10 * k;
     }
-    // The quest slot: the red book, kept outside the hotbar, under the objective.
-    if (h.quest && !h.cine) {
-      s += panel(24 * k, 76 * k, 46 * k, 46 * k, "#ff857b");
-      s += glyph("book", "red", 47 * k, 99 * k, 22 * k);
-    }
-    if (h.clock && !h.cine) {
-      // A replay against the clock.
-      const w = 190 * k,
-        x = W - w - 24 * k;
-      s += panel(x, 22 * k, w, 62 * k, "#8ff3ea");
-      s += label(h.clock, x + w / 2, 45 * k, 22 * k, w - 24 * k, "#fff", "middle");
-      s += label(h.clockBest ?? "", x + w / 2, 69 * k, 12 * k, w - 20 * k, "#8ff3ea", "middle");
-    }
-    if (h.toast && !h.cine) {
-      const w = (h.toast.length * 9.6 + 40) * k;
-      s += panel(W / 2 - w / 2, H * 0.17, w, 38 * k, "#ffd479");
-      s += label(h.toast, W / 2, H * 0.17 + 19 * k, 15 * k, w - 24 * k, "#fff", "middle");
-    }
-    if (h.downed) {
-      // The result card: down, and back to the checkpoint.
-      s += rect(0, 0, W, H, "#3a0610", 0.35);
-      s += panel(W / 2 - 210 * k, H * 0.36, 420 * k, 110 * k, "#ff857b", "#14060be8");
-      s += text("DOWN", W / 2, H * 0.36 + 44 * k, 36 * k, "#ff857b", "middle", 2);
-      s += label("Retrying from the checkpoint", W / 2, H * 0.36 + 82 * k, 15 * k, 380 * k, "#fff", "middle");
-    }
-    const m = h.marker;
-    if (m && !h.cine) {
-      const now = performance.now();
-      const beat = still ? 0 : Math.sin(now / 260);
-      const x = m.x * W,
-        y = m.y * H + (m.edge ? 0 : beat * 3 * k);
+    const m = h.cine ? undefined : h.marker;
+    let point = "",
+      pointerRight = 0,
+      pointerUnder = 22 * k;
+    if (m) {
       const [glow] = HUD_COLORS[m.color] ?? ["#fff"];
-      // The pointer, top middle: always there, turning toward the goal, with its name and distance.
+      const beat = still ? 0 : Math.sin(performance.now() / 260);
       const name = (m.name ? m.name + "  " : "") + m.dist + " m";
-      const pw = (name.length * 10 + 74) * k,
-        px = W / 2 - pw / 2;
-      s += panel(px, 22 * k, pw, 46 * k, glow);
-      s += group(
+      const pw = Math.min(most, wide(name, size) + 70 * k),
+        apart = W / 2 - pw / 2 > right + 12 * k,
+        px = apart ? W / 2 - pw / 2 : edge,
+        py = apart ? 22 * k : under;
+      point += panel(px, py, pw, 46 * k, glow);
+      point += group(
         "translate(" +
-          (px + 30 * k) +
+          (px + 28 * k).toFixed(1) +
           " " +
-          45 * k +
+          (py + 23 * k).toFixed(1) +
           ") rotate(" +
           (m.turn ?? 0) +
           ") scale(" +
-          k * (m.fresh ? 1.12 + beat * 0.12 : 1) +
+          (k * (m.fresh ? 1.12 + beat * 0.12 : 1)).toFixed(3) +
           ")",
         path("M0 -15L11 11L0 5L-11 11Z", glow, 'stroke="#05060b" stroke-width="2"'),
       );
-      s += label(name, px + 52 * k, 45 * k, 16 * k, pw - 62 * k);
+      point += label(name, px + 50 * k, py + 23 * k, size, pw - 58 * k);
+      pointerRight = px + pw;
+      pointerUnder = py + 56 * k;
+      if (!apart) under = pointerUnder;
+    }
+    // The quest slot: the red book, kept outside the hotbar, under the objective.
+    if (h.quest && !h.cine) {
+      s += panel(edge, under, 46 * k, 46 * k, "#ff857b");
+      s += glyph("book", "red", edge + 23 * k, under + 23 * k, 22 * k);
+    }
+    let clockUnder = 0;
+    const clock = h.clock ?? h.timer;
+    if ((clock || h.count) && !h.cine) {
+      // A replay against the clock; or how long to hold out, and how many are down.
+      const head = clock ?? h.count ?? "",
+        foot = h.clock ? (h.clockBest ?? "") : clock ? (h.count ?? "") : "";
+      const a = Math.max(15, (h.timer ? 28 : 22) * k),
+        b = Math.max(10.5, 13 * k);
+      const w = Math.max(wide(head, a), wide(foot, b)) + 40 * k,
+        hh = a * 1.35 + (foot ? b * 1.7 : 0) + 18 * k,
+        x = W - edge - w,
+        y = x > Math.max(right, pointerRight) + 10 * k ? 22 * k : Math.max(under, pointerUnder);
+      clockUnder = y + hh + 10 * k;
+      s += panel(x, y, w, hh, h.timer ? "#ffd479" : "#8ff3ea");
+      s += label(head, x + w / 2, y + 9 * k + a * 0.68, a, w - 20 * k, "#fff", "middle");
+      if (foot) s += label(foot, x + w / 2, y + 9 * k + a * 1.35 + b * 0.8, b, w - 16 * k, "#8ff3ea", "middle");
+    }
+    const toastTop = Math.max(H * 0.17, under, pointerUnder, W < 760 ? clockUnder : 0);
+    if (h.toast && !h.cine)
+      s += box(h.toast, W / 2, toastTop, Math.max(12, 15 * k), "#ffd479", Math.min(most, 760 * k)).markup;
+    put("panels", s);
+    put("pointer", point);
+
+    s = "";
+    if (m) {
+      const now = performance.now(),
+        beat = still ? 0 : Math.sin(now / 260);
+      const x = m.x * W,
+        y = m.y * H + (m.edge ? 0 : beat * 3 * k);
+      const [glow] = HUD_COLORS[m.color] ?? ["#fff"];
       if (m.fresh && !m.edge && !still) {
         // Just won the gate: rings go out from the marker.
         const t = (now % 1100) / 1100;
@@ -2756,115 +3184,129 @@ function installMission(
           '"/>';
       }
       if (m.edge) {
-        const a = ((m.angle ?? 0) * Math.PI) / 180;
-        const [light] = HUD_COLORS[m.color] ?? ["#fff"];
         s += group(
-          "translate(" + x + " " + y + ") rotate(" + (a * 180) / Math.PI + ")",
-          path("M22 0L-13 -17L-5 0L-13 17Z", light, 'stroke="#05060b" stroke-width="2"'),
+          "translate(" + x + " " + y + ") rotate(" + (m.angle ?? 0) + ")",
+          path("M22 0L-13 -17L-5 0L-13 17Z", glow, 'stroke="#05060b" stroke-width="2"'),
         );
       } else {
         s += glyph(m.icon, m.color, x, y, 38 * k);
         s += text(m.dist + " m", x, y + 34 * k, 15 * k, "#fff");
       }
     }
-    if (h.prompt && !h.cine) {
-      const w = (40 + h.prompt.length * 10) * k;
-      s += panel(W / 2 - w / 2, H * 0.74, w, 40 * k, "#ffd479");
-      s += label(h.prompt, W / 2, H * 0.74 + 20 * k, 15 * k, w - 24 * k, "#fff", "middle");
-    }
+    put("marker", s);
+
+    // Behind the words: the dark of a scene, and what covers the picture.
+    s = "";
+    if (h.downed) s += rect(0, 0, W, H, "#3a0610", 0.35);
     if (h.cine) {
       if (h.fade) s += rect(0, 0, W, H, "#000", Math.min(1, h.fade));
-      s += rect(0, 0, W, H * 0.09, "#000", 0.85) + rect(0, H * 0.91, W, H * 0.09, "#000", 0.85);
-      if (h.caption !== undefined) s += caption(h, H * 0.72);
-      if (h.hint) s += label(h.hint, W - (h.hint.length * 9.4 + 30) * k, H * 0.955, 14 * k, W * 0.3, "#d3dbe4");
+      s += rect(0, 0, W, H * 0.085, "#000", 0.9) + rect(0, H * 0.915, W, H * 0.085, "#000", 0.9);
+    }
+    put("back", s);
+
+    s = "";
+    if (h.downed) {
+      // The result card: down, and back to the checkpoint.
+      const w = Math.min(most, 420 * k);
+      s += panel(W / 2 - w / 2, H * 0.36, w, 110 * k, "#ff857b", "#14060be8");
+      s += text("DOWN", W / 2, H * 0.36 + 44 * k, 36 * k, "#ff857b", "middle", 2);
+      s += label("Retrying from the checkpoint", W / 2, H * 0.36 + 82 * k, 15 * k, w - 30 * k, "#fff", "middle");
+    }
+    if (h.wait && h.mission) {
+      // The dark before a mission's first picture: its name.
+      s += text("MISSION 0" + h.mission, W / 2, H * 0.42, Math.max(12, 16 * k), "#ffdd97", "middle", 4, most);
+      s += text(MISSIONS[h.mission - 1] ?? "", W / 2, H * 0.5, Math.max(24, 56 * k), "#fff", "middle", 1, most);
+      s += rect(W / 2 - 90 * k, H * 0.5 + 48 * k, 180 * k, 3 * k, "#ffd479", 0.8);
+    }
+    // The words sit over the hotbar in play, and over the black in a scene.
+    let floor = h.cine ? H * 0.895 : H * 0.745;
+    if (h.caption !== undefined && words) {
+      const said = caption(floor);
+      s += said.markup;
+      floor = said.top - 10 * k;
+    }
+    if (h.prompt && !h.cine) {
+      const y = Math.min(floor, H * 0.72);
+      const it = box(h.prompt, W / 2, 0, Math.max(12, 15 * k), "#ffd479", Math.min(most, 760 * k));
+      s += group("translate(0 " + (y - it.h).toFixed(1) + ")", it.markup);
+    }
+    if (h.cine) {
+      const small = Math.max(11, 14 * k),
+        y = H * 0.9575;
+      if (h.hint) s += label(h.hint, W - edge - wide(h.hint, small), y, small, most, "#d3dbe4");
       if (h.skip) {
         // Bottom right: the hint and a ring that fills while the key is held (750 ms skips).
-        const rx = W - 46 * k,
-          ry = H * 0.955,
-          r = 13 * k,
+        const r = Math.min(13 * k, H * 0.03),
+          rx = W - edge - r,
           p = Math.max(0, Math.min(1, h.skipHold ?? 0));
-        s += label(h.skip, rx - 24 * k - h.skip.length * 9 * k, ry, 13 * k, W * 0.3, "#d3dbe4");
-        s +=
+        const ring = (colour: string, extra: string): string =>
           '<circle cx="' +
           rx +
           '" cy="' +
-          ry +
+          y +
           '" r="' +
           r +
-          '" fill="none" stroke="#ffffff33" stroke-width="' +
+          '" fill="none" stroke="' +
+          colour +
+          '" stroke-width="' +
           3 * k +
-          '"/>';
+          '"' +
+          extra +
+          "/>";
+        s += label(h.skip, rx - r - 10 * k - wide(h.skip, small), y, small, most, "#d3dbe4");
+        s += ring("#ffffff33", "");
         if (p > 0)
-          s +=
-            '<circle cx="' +
-            rx +
-            '" cy="' +
-            ry +
-            '" r="' +
-            r +
-            '" fill="none" stroke="#ffd479" stroke-width="' +
-            3 * k +
-            '" stroke-dasharray="' +
-            2 * Math.PI * r * p +
-            " " +
-            2 * Math.PI * r +
-            '" transform="rotate(-90 ' +
-            rx +
-            " " +
-            ry +
-            ')"/>';
+          s += ring(
+            "#ffd479",
+            ' stroke-dasharray="' +
+              2 * Math.PI * r * p +
+              " " +
+              2 * Math.PI * r +
+              '" transform="rotate(-90 ' +
+              rx +
+              " " +
+              y +
+              ')"',
+          );
       }
     }
-    if (h.title) {
-      s +=
-        text(h.title, W / 2, H * 0.3, 40 * k, "#fff", "middle", 2) +
-        rect(W / 2 - 180 * k, H * 0.3 + 34 * k, 360 * k, 3 * k, "#ffd479", 0.8);
+    if (h.title && !h.wait) {
+      const big = Math.max(20, 40 * k);
+      s += text(h.title, W / 2, H * 0.3, big, "#fff", "middle", 2, most);
+      s += rect(W / 2 - 150 * k, H * 0.3 + big * 0.85, 300 * k, 3 * k, "#ffd479", 0.8);
     }
-    if (h.caption && !h.cine) s += caption(h, H * 0.76);
     if (h.doc && !h.cine) {
       // A document, read without pausing: a card at the right.
-      const w = Math.min(W * 0.34, 420 * k);
-      const lines: string[] = [];
-      let line = "";
-      for (const word of h.doc.text.split(" ")) {
-        if (line && (line + " " + word).length * 9.6 * k > w - 44 * k) {
-          lines.push(line);
-          line = word;
-        } else line = line ? line + " " + word : word;
-      }
-      if (line) lines.push(line);
-      s += panel(W - w - 24 * k, H * 0.24, w, (72 + lines.length * 22) * k, "#e8d7a8", "#1a160ee8");
-      s += text(h.doc.title.toUpperCase(), W - w - 4 * k, H * 0.24 + 26 * k, 13 * k, "#ffd479", "left", 2);
-      lines.forEach((l, row) => (s += text(l, W - w - 4 * k, H * 0.24 + (56 + row * 22) * k, 14 * k, "#fff", "left")));
+      const w = Math.min(most, Math.max(W * 0.3, 420 * k)),
+        a = Math.max(12, 14 * k),
+        lead = a * 1.6;
+      const lines = wrap(h.doc.text, a, w - 44 * k),
+        head = wrap(h.doc.title.toUpperCase(), a, w - 60 * k);
+      const hh = (head.length + lines.length) * lead + 44 * k,
+        x = W - w - edge,
+        y = Math.max(edge, Math.min(H * 0.24, H * 0.72 - hh));
+      s += panel(x, y, w, hh, "#e8d7a8", "#1a160ee8");
+      head.forEach(
+        (l, i) => (s += text(l, x + 22 * k, y + 16 * k + (i + 0.5) * lead, a, "#ffd479", "left", 1, w - 40 * k)),
+      );
+      lines.forEach(
+        (l, i) =>
+          (s += label(l, x + 22 * k, y + 28 * k + (head.length + i + 0.5) * lead, a, w - 40 * k, "#fff", "left")),
+      );
     }
     if (h.grace !== undefined && !h.cine)
       s += text(String(Math.max(1, h.grace)), W / 2, H * 0.32, 64 * k, "#ff6a52", "middle", 2);
-    if (h.parry) s += text("PERFECT PARRY", W / 2, H * 0.62, 22 * k, "#ffd479", "middle", 3);
+    if (h.parry) s += text("PERFECT PARRY", W / 2, H * 0.62, 22 * k, "#ffd479", "middle", 3, most);
     const p = h.passed;
-    if (p) {
-      s += rect(0, H * 0.24, W, H * 0.46, "#05070d", 0.8);
-      s += text(p.title, W / 2, H * 0.32, 46 * k, "#ffd479", "middle", 2);
-      s += text(p.name, W / 2, H * 0.39, 20 * k, "#fff", "middle");
-      p.lines.forEach(([line, color], row) => {
-        s += label(line, W / 2, H * (0.455 + row * 0.044), 15.5 * k, W * 0.86, color, "middle");
-      });
+    if (p && !p.next) {
+      // Done, and the last words said over the place itself; the card comes after them.
+      const big = Math.max(26, 58 * k);
+      s += text(p.title, W / 2, H * 0.24, big, "#ffd479", "middle", 2, most);
+      s += text(p.name, W / 2, H * 0.24 + big * 0.95, Math.max(13, 22 * k), "#fff", "middle", 1, most);
+      s += rect(W / 2 - 130 * k, H * 0.24 + big * 1.4, 260 * k, 3 * k, "#ffd479", 0.8);
     }
-    const wanted = p?.next ? JSON.stringify(p.buttons) : "";
-    if (wanted !== shownButtons) {
-      shownButtons = wanted;
-      next.replaceChildren(
-        ...(p?.next ? p.buttons : []).map(([action, words]) => {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.dataset.next = action;
-          button.textContent = words;
-          return button;
-        }),
-      );
-    }
-    next.hidden = !p?.next;
-    hudSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    hudSvg.innerHTML = s;
+    put("front", s);
+    drawCard(p?.next ? p : undefined);
   }
 
   // Last Crossing (tools/mission/score.mjs): four stems on one clock, only their gains change.
@@ -2886,6 +3328,8 @@ function installMission(
   let loops: { s: AudioBufferSourceNode; g: GainNode }[] = [];
   let mixMode = "";
   let epoch = -1;
+  /** How loud people talk: the game's own sound level. */
+  let mumble = 0.5;
   let parries = -1;
   let deliveredDone = false;
   function prepare(): void {
@@ -2995,15 +3439,142 @@ function installMission(
     setMix(m.mode);
   }
 
+  // The end of a mission: what was done, and the way on. One picture's worth of card, scaled as a
+  // whole to whatever window it's in, so nothing ever runs out of its box.
   const next = document.createElement("div");
   next.id = "u-next";
   next.hidden = true;
-  let shownButtons = "";
+  next.innerHTML = '<img alt=""><div class="shade"></div><svg xmlns="http://www.w3.org/2000/svg"></svg>';
   document.body.append(next);
+  const nextArt = next.querySelector("img") ?? document.createElement("img");
+  const nextSvg = next.querySelector("svg") ?? document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  let shownCard = "";
+  let artFor = "";
+  function drawCard(p: Hud["passed"]): void {
+    if (!p) {
+      if (shownCard) {
+        shownCard = "";
+        next.hidden = true;
+        nextSvg.innerHTML = "";
+        next.querySelectorAll("button").forEach((b) => b.remove());
+        nextArt.style.opacity = "0";
+      }
+      return;
+    }
+    const W = page.innerWidth,
+      H = page.innerHeight;
+    const wanted = JSON.stringify([p.title, p.name, p.lines, p.next, p.buttons, p.big, W, H]);
+    if (wanted === shownCard) return;
+    const arriving = !shownCard;
+    shownCard = wanted;
+    next.hidden = false;
+    const art = MISSION_PLACES[(p.big?.mission ?? 4) - 1] ?? "spawn";
+    if (art !== artFor) {
+      artFor = art;
+      void picture("unstable/" + art + "-sm.webp").then((url) => {
+        if (nextArt.src.startsWith("blob:")) URL.revokeObjectURL(nextArt.src);
+        nextArt.src = url;
+        nextArt.style.opacity = shownCard ? "0.55" : "0";
+      });
+    } else nextArt.style.opacity = "0.55";
+
+    const narrow = W / H < 0.95,
+      w = narrow ? 520 : 1000,
+      mid = w / 2;
+    let s = "",
+      y = 0;
+    const buttons: { action: string; words: string; face: string; x: number; y: number; w: number; h: number }[] = [];
+    const add = (
+      action: string,
+      words: string,
+      foot: string,
+      x: number,
+      bw: number,
+      bh: number,
+      kind: "main" | "plain",
+    ): void => {
+      buttons.push({ action, words, face: plate(words, foot, bw, bh, kind), x, y, w: bw, h: bh });
+    };
+    y += narrow ? 30 : 36;
+    for (const line of wrap(p.title, narrow ? 44 : 60, w)) {
+      s += text(line, mid, y, narrow ? 44 : 60, "#ffd479", "middle", 2, w);
+      y += narrow ? 60 : 74;
+    }
+    s += text(p.name, mid, y - 6, 24, "#fff", "middle", 1, w);
+    y += 24;
+    s += rect(mid - 130, y, 260, 3, "#ffd479", 0.75);
+    y += 32;
+    for (const [line, colour] of p.lines)
+      for (const row of wrap(line, 18, w - 30)) {
+        s += label(row, mid, y, 18, w, colour, "middle");
+        y += 30;
+      }
+    y += 14;
+    if (p.big) {
+      const bw = narrow ? w : 820,
+        bh = narrow ? 150 : 172;
+      add(p.big.action, p.big.label, p.big.under, mid - bw / 2, bw, bh, "main");
+      y += bh + 26;
+      const mw = narrow ? w * 0.8 : 460;
+      const menu = p.buttons.find(([action]) => action === "menu");
+      if (menu) {
+        add(menu[0], "Back to Main Menu", "", mid - mw / 2, mw, 70, "plain");
+        y += 70 + 24;
+      }
+    }
+    const rest = p.big ? p.buttons.filter(([action]) => action !== "menu") : p.buttons;
+    const across = p.big ? (narrow ? Math.min(2, rest.length) : Math.min(3, rest.length)) : narrow ? 1 : 2;
+    const rh = p.big ? 50 : 68,
+      gap = 16;
+    const rw = p.big
+      ? Math.min(narrow ? 252 : 300, (w - gap * (across - 1)) / Math.max(1, across))
+      : (w - gap * (across - 1)) / across;
+    rest.forEach(([action, words], i) => {
+      const inRow = Math.min(across, rest.length - Math.floor(i / across) * across);
+      const x = mid - (inRow * rw + (inRow - 1) * gap) / 2 + (i % across) * (rw + gap);
+      add(action, words, "", x, rw, rh, !p.big && i === 0 ? "main" : "plain");
+      if (i % across === across - 1 || i === rest.length - 1) y += rh + gap;
+    });
+    const k = Math.min((W * 0.92) / w, (H * 0.94) / y, Math.max(1.35, H / 700)),
+      left = (W - w * k) / 2,
+      top = (H - y * k) / 2;
+    nextSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    nextSvg.innerHTML = group(sc(left, top, k), s);
+    next.querySelectorAll("button").forEach((b) => b.remove());
+    if (p.next)
+      for (const b of buttons) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.next = b.action;
+        button.setAttribute("aria-label", b.words);
+        button.style.cssText =
+          "left:" +
+          (left + b.x * k) +
+          "px;top:" +
+          (top + b.y * k) +
+          "px;width:" +
+          b.w * k +
+          "px;height:" +
+          b.h * k +
+          "px";
+        button.innerHTML =
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + b.w + " " + b.h + '">' + b.face + "</svg>";
+        next.append(button);
+        if (!still)
+          button.animate(
+            [
+              { opacity: 0, translate: "0 16px" },
+              { opacity: 1, translate: "0 0" },
+            ],
+            { duration: 320, easing: "cubic-bezier(.16,.85,.21,1)", fill: "backwards", delay: 60 * buttons.indexOf(b) },
+          );
+      }
+    if (arriving && !still) nextSvg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420 });
+  }
   next.addEventListener("click", (e) => {
-    const which = (e.target as HTMLElement).dataset.next;
+    const which = (e.target as Element).closest<HTMLElement>("[data-next]")?.dataset.next;
     if (!which) return;
-    if (which !== "inventory") next.hidden = true;
+    if (which !== "inventory") next.querySelectorAll("button").forEach((b) => b.remove());
     act(which === "menu" ? "leave" : which);
   });
 
@@ -3030,6 +3601,14 @@ function installMission(
       dawn.volume = muted() ? 0 : 0.72;
       void dawn.play().catch(() => {});
     },
+    /** The campaign starts over: the next loading screen is Mission 01's. */
+    forget(): void {
+      seen = 1;
+    },
+    /** The mission the journey button opens, for the loading screen. */
+    opens(which: number): void {
+      seen = which;
+    },
     /** The menu came back while loading: the world didn't open. */
     backAtMenu(): void {
       if (!loading) return;
@@ -3038,7 +3617,7 @@ function installMission(
       buttons.hidden = false;
     },
     update(json: string): void {
-      if (json === lastHud) return;
+      if (json === lastHud && !typing) return;
       lastHud = json;
       let h: Hud;
       try {
@@ -3064,8 +3643,9 @@ function installMission(
       if (h.ready) drawHud(h);
       else {
         // No world: nothing of the mission stays up, its card's buttons included.
-        hudSvg.innerHTML = "";
-        next.hidden = true;
+        for (const layer of Object.keys(layers)) put(layer, "");
+        typing = false;
+        drawCard(undefined);
       }
     },
   };

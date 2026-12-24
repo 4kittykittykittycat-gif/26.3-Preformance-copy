@@ -16,10 +16,47 @@ import org.jspecify.annotations.Nullable;
 public final class Cinema {
 
     /** A shot: from one position to another, looking from one point to another, over its time. */
-    record Shot(double start, double end, Vec3 from, Vec3 to, Vec3 lookFrom, Vec3 lookTo) {}
+    record Shot(double start, double end, Vec3 from, Vec3 to, Vec3 lookFrom, Vec3 lookTo, @Nullable String on) {
+        Shot(double start, double end, Vec3 from, Vec3 to, Vec3 lookFrom, Vec3 lookTo) {
+            this(start, end, from, to, lookFrom, lookTo, null);
+        }
 
-    /** A briefing: its shots, when the settle begins and ends, its lines and when each shows, and its title. */
-    record Script(Shot[] shots, double settle, double length, double[][] times, String[] lines, String title) {}
+        /** Where the positions are counted from: someone of the story, wherever they go, if the shot's on them. */
+        @Nullable Vec3 base(float partialTicks) {
+            if (this.on == null) {
+                return origin;
+            }
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            if (level != null) {
+                for (net.minecraft.world.entity.Entity one : level.entitiesForRendering()) {
+                    if (one.getName().getString().equals(this.on)) {
+                        return one.getPosition(partialTicks);
+                    }
+                }
+            }
+            return null;
+        }
+    }
+
+    /**
+     * A scene: its shots, when the settle begins and ends, its lines ("Who|words", maz_35's own when nobody's
+     * named) and when each shows, and its title. {@code travels}: its shots are far apart, so the ground of each is
+     * waited for under black. {@code near}: positions are counted from where the player stands.
+     */
+    record Script(Shot[] shots, double settle, double length, double[][] times, String[] lines, String title, boolean travels, boolean near) {
+        Script(Shot[] shots, double settle, double length, double[][] times, String[] lines, String title) {
+            this(shots, settle, length, times, lines, title, true, false);
+        }
+
+        String who(int line) {
+            int bar = this.lines[line].indexOf('|');
+            return bar < 0 ? "maz_35" : this.lines[line].substring(0, bar);
+        }
+
+        String words(int line) {
+            return this.lines[line].substring(this.lines[line].indexOf('|') + 1);
+        }
+    }
 
     private static Vec3 city(double x, double y, double z) {
         return new Vec3(CityMap.CITY + x, y, CityMap.CITY + z);
@@ -39,18 +76,132 @@ public final class Cinema {
     }, "THE PRISON BOOK");
 
     static final Script CITY = new Script(new Shot[] {
-        new Shot(0.0, 5.6, city(640, 88, 1118), city(604, 74, 1096), city(578, 63, 1039), city(537, 57, 1022)),
-        new Shot(5.6, 10.8, city(600, 46, 1030.5), city(655, 45, 1032.5), city(690, 43, 1040), city(745, 43, 1040)),
-        new Shot(10.8, 15.0, city(779.5, 47.5, 1033), city(779.5, 45.0, 1040), city(779.5, 44, 1056), city(779.5, 43.6, 1056)),
+        new Shot(0.0, 6.4, city(700, 190, 1330), city(610, 118, 1190), city(500, 60, 760), city(470, 62, 820)),
+        new Shot(6.4, 11.0, city(600, 46, 1030.5), city(655, 45, 1032.5), city(690, 43, 1040), city(745, 43, 1040)),
+        new Shot(11.0, 15.0, city(779.5, 47.5, 1033), city(779.5, 45.0, 1040), city(779.5, 44, 1056), city(779.5, 43.6, 1056)),
         new Shot(15.0, 15.8, city(566, 45, 1123), city(565.4, 44.6, 1122.4), city(560.5, 45, 1070), city(560.5, 45, 1070)),
-    }, 15.8, 17.6, new double[][] {{0.3, 5.4}, {5.9, 10.6}, {11.1, 14.9}, {15.1, 17.4}}, new String[] {
+    }, 15.8, 17.6, new double[][] {{0.4, 6.1}, {6.6, 10.8}, {11.2, 14.9}, {15.1, 17.4}}, new String[] {
         "Capital City. We\u2019re not breaking into a prison dressed like this.",
         "You\u2019ve got two guards\u2019 worth of gear. Trade it down Market Street, shop by shop.",
-        "Armor, a real sword, apples, pearls. Potions last.",
-        "And keep your sword down. Hit someone twice and the whole garrison comes.",
+        "Armor, a real sword, totems, pearls, potions. And TNT. LOTS of TNT.",
+        "And keep your sword down. Hit someone twice where people can see, and the whole garrison comes.",
     }, "THE MARKET RUN");
-    /** The most shots a briefing has. */
-    static final int SHOT_COUNT = 5;
+    private static Vec3 jail(double x, double y, double z) {
+        return Prison.at(x, y, z);
+    }
+
+    private static Vec3 snow(double x, double y, double z) {
+        return Council.at(x, y, z);
+    }
+
+    private static Vec3 mid(double x, double y, double z) {
+        return Council.MIDDLE.add(x, y, z);
+    }
+
+    private static Vec3 by(double x, double y, double z) {
+        return new Vec3(x, y, z);
+    }
+
+    /** Mission 03's opening: over the sea to the prison, its road, and the cell far under it. */
+    private static final Script JAIL = new Script(new Shot[] {
+        new Shot(0.0, 6.2, jail(330, 184, -170), jail(300, 166, -30), jail(270, 128, 320), jail(270, 138, 320)),
+        new Shot(6.2, 11.0, jail(286, 152, 118), jail(281, 146, 168), jail(270, 138, 330), jail(270, 142, 330)),
+        new Shot(11.0, 16.4, jail(410.5, 20.4, 291.6), jail(414.6, 19.9, 292.4), jail(416.5, 19.2, 299.5), jail(416.5, 19.3, 299.5)),
+        new Shot(16.4, 21.0, jail(301.5, 121.0, 38.0), jail(300.5, 120.6, 38.8), jail(296.5, 119.2, 45), jail(296.5, 119.4, 60)),
+    }, 21.0, 22.4, new double[][] {{0.4, 5.9}, {6.4, 10.8}, {11.3, 16.2}, {16.6, 20.8}}, new String[] {
+        "The Law\u2019s prison. Nobody\u2019s ever walked out of it. We\u2019re about to.",
+        "Guards on every street. Drink invisibility before the gate and don\u2019t bump into anyone.",
+        "Wemmbu\u2019s in solitary, right at the bottom. There\u2019s an old vent straight above him.",
+        "Take this shulker. Do NOT open it. Drop it for Wemmbu, he\u2019ll know what to do.",
+    }, "BREAKING WEMMBU OUT");
+
+    private static final Script FREED = new Script(new Shot[] {
+        new Shot(0.0, 5.4, jail(419.6, 19.3, 297.0), jail(419.0, 19.8, 297.3), jail(416.2, 19.1, 300.0), jail(416.4, 19.3, 299.8)),
+        new Shot(5.4, 10.2, jail(413.6, 19.9, 297.2), jail(414.2, 19.5, 297.6), jail(417.0, 19.0, 300.0), jail(416.6, 19.4, 299.7)),
+    }, 10.2, 11.2, new double[][] {{0.3, 2.9}, {3.1, 5.3}, {5.6, 7.8}, {7.9, 10.8}}, new String[] {
+        "Wemmbu|You didn\u2019t open it, right? ...Good. It was a test.",
+        "Wemmbu|Full netherite. Oh, I missed you.",
+        "Wemmbu|And now, my ender chest.",
+        "Wemmbu|Density. Wind Burst. And this one\u2019s for anybody hiding in armor. Let\u2019s go.",
+    }, "", false, false);
+
+    private static final Script AWAY = new Script(new Shot[] {
+        new Shot(0.0, 3.6, jail(300.9, 120.0, 39.0), jail(300.1, 119.8, 40.0), jail(297.4, 119.4, 45), jail(297.4, 119.4, 45)),
+        new Shot(3.6, 6.6, jail(292.5, 119.6, 50.0), jail(292.0, 120.4, 52.0), jail(299, 126, 28), jail(300, 152, -30)),
+        new Shot(6.6, 10.6, jail(322, 142, -20), jail(330, 158, -60), jail(296, 122, 60), jail(292, 128, 120)),
+    }, 10.6, 11.6, new double[][] {{0.3, 3.4}, {6.8, 10.4}}, new String[] {
+        "Wemmbu|We did it. We actually DID it! I owe you one. A BIG one.",
+        "Get to the northern council. Everybody\u2019s meeting us there. This ends today.",
+    }, "", false, false);
+
+    /** Mission 04's opening. */
+    private static final Script SUMMIT = new Script(new Shot[] {
+        new Shot(0.0, 6.4, snow(760, 175, 300), snow(620, 96, 290), snow(280, 62, 286), snow(300, 40, 286)),
+        new Shot(6.4, 11.4, snow(482, 46, 352), snow(462, 30, 336), snow(420, 8, 286), snow(420, 8, 286)),
+        new Shot(11.4, 17.6, snow(425.2, 8.7, 288.4), snow(423.6, 8.6, 287.6), snow(420, 8.5, 286), snow(420, 8.5, 286)),
+        new Shot(17.6, 22.0, snow(357.0, 9.0, 289.0), snow(355.6, 8.8, 288.0), snow(352, 8.6, 286), snow(352, 8.6, 286)),
+        new Shot(22.0, 26.4, snow(416.0, 9.6, 281.6), snow(415.0, 10.4, 280.0), snow(424, 8.4, 290), snow(432, 8.0, 300)),
+    }, 26.4, 27.8, new double[][] {{0.4, 6.1}, {6.6, 11.2}, {11.7, 14.3}, {14.6, 17.4}, {17.8, 21.8}, {22.2, 26.2}}, new String[] {
+        "The northern council. The Law\u2019s whole army is here. So is LettuceK.",
+        "Relax. Everyone\u2019s meeting us. Big army. Huge. They\u2019ll be standing right behind you.",
+        "...",
+        "Uhh. Okay. So everyone else was supposed to be here by now.",
+        "LettuceK|A hundred of us, and one of you. Did your friends get lost?",
+        "New plan! Hold them off. Three minutes. You\u2019ll be FINE. Probably.",
+    }, "THE NORTHERN COUNCIL");
+
+    private static final Script STRIKE = new Script(new Shot[] {
+        new Shot(0.0, 4.2, by(-5.5, 0.9, 3.4), by(7.5, 3.4, 2.6), by(0, 0.4, 0), by(-16, -4, 0), "Wemmbu"),
+        new Shot(4.2, 7.4, by(-3.0, 0.7, 1.9), by(-2.3, 1.2, 1.3), by(0, 1.2, 0), by(0, 1.3, 0), "Wemmbu"),
+        new Shot(7.4, 11.5, mid(88, 5, 44), mid(82, 3, 40), mid(0, 66, 0), mid(0, 10, 0)),
+        new Shot(11.5, 16.4, mid(92, 34, 54), mid(104, 52, 62), mid(0, 8, 0), mid(0, 22, 0)),
+    }, 16.4, 17.6, new double[][] {{0.6, 3.9}, {4.5, 7.2}, {12.6, 16.2}}, new String[] {
+        "Wemmbu|HEYYY! You might want to MOVE!",
+        "Wemmbu|Orbital strike. Away.",
+        "THAT\u2019S what I was waiting for! ...I totally planned that.",
+    }, "", false, false);
+
+    private static final Script FLAMES = new Script(new Shot[] {
+        new Shot(0.0, 4.4, by(-5.2, 0.6, -2.2), by(-2.7, 1.2, -1.2), by(0, 1.1, 0), by(0, 1.25, 0), "FlameFrags"),
+        new Shot(4.4, 8.6, by(-1.9, 0.7, 2.3), by(-2.6, 1.5, 1.5), by(0, 1.0, 0), by(0, 1.3, 0), "FlameFrags"),
+        new Shot(8.6, 12.6, by(3.6, 2.4, 1.4), by(6.5, 4.6, 2.2), by(-10, 1.2, 0), by(-40, 1, 0), "FlameFrags"),
+    }, 12.6, 13.8, new double[][] {{0.5, 4.2}, {4.6, 8.4}, {8.8, 12.4}}, new String[] {
+        "FlameFrags|You two started without me?",
+        "FlameFrags|Carts are loaded. Bow\u2019s lit. Stand back and enjoy this.",
+        "Wemmbu|Two hundred more of them coming in! Let\u2019s GO!",
+    }, "", false, false);
+
+    private static final Script YIELD = new Script(new Shot[] {
+        new Shot(0.0, 5.6, mid(5.2, 2.6, 5.4), mid(4.2, 2.1, 4.4), mid(-14, 1.6, 0), mid(-2, 1.6, 0)),
+        new Shot(5.6, 9.4, mid(2.6, 1.8, 2.2), mid(2.2, 1.7, 1.8), mid(-1.5, 1.5, 0), mid(0, 1.5, 0)),
+    }, 9.4, 10.4, new double[][] {{0.5, 5.2}, {5.9, 9.2}}, new String[] {
+        "LettuceK|Enough! ENOUGH! Weapons down, all of you!",
+        "LettuceK|...Fine. You win. THIS time.",
+    }, "", false, false);
+
+    private static final Script TAKEN = new Script(new Shot[] {
+        new Shot(0.0, 7.6, mid(3.3, 1.9, 2.1), mid(2.8, 1.7, 1.7), mid(0.3, 1.3, -0.4), mid(0.2, 1.2, -0.3)),
+        new Shot(7.6, 12.6, by(4.6, 1.1, 2.6), by(5.6, 2.4, 4.6), by(0, 1.2, 0), by(-0.6, 1.2, 0), "LettuceK"),
+        new Shot(12.6, 21.6, mid(7.4, 1.75, 2.2), mid(6.7, 1.65, 2.4), mid(4.4, 1.55, 3.2), mid(4.4, 1.55, 3.2)),
+    }, 21.6, 22.6, new double[][] {{0.5, 3.6}, {4.2, 7.4}, {8.0, 12.2}, {12.9, 16.0}, {16.2, 18.2}, {18.4, 21.8}}, new String[] {
+        "FlameFrags|Armor. All of it. On the floor.",
+        "LettuceK|You\u2019re joking. ...You\u2019re not joking.",
+        "FlameFrags|Walk. Nice and slow.",
+        "Wemmbu|You came down into that hole for me. Nobody does that.",
+        "Wemmbu|So. Thank you. Seriously.",
+        "Wemmbu|But your journey\u2019s not over. Not even close.",
+    }, "", false, false);
+
+    private static final Script CORDON = new Script(new Shot[] {
+        new Shot(0.0, 3.0, by(8.5, 4.4, 8.5), by(3.0, 5.6, 11.5), by(0, 1.2, 0), by(0, 1.2, 0)),
+        new Shot(3.0, 6.0, by(0.2, 13, 7), by(0.2, 20, 5), by(0, 0, 0), by(0, 0, 0)),
+    }, 6.0, 6.8, new double[][] {{0.2, 2.9}, {3.1, 5.9}}, new String[] {
+        "Law captain|Form up! Shields out! Nobody gets through!",
+        "Law captain|Close the ring. Nice and slow. They\u2019re not going anywhere.",
+    }, "", false, true);
+
+    /** Every scene by its number, as the server asks for it. */
+    static final Script[] SCENES = {OUTPOST, CITY, JAIL, FREED, AWAY, SUMMIT, STRIKE, FLAMES, YIELD, TAKEN, CORDON};
 
     private static Script script = OUTPOST;
 
@@ -64,10 +215,20 @@ public final class Cinema {
     private static float eyeYaw;
     private static float eyePitch;
 
+    private static Vec3 lastBase = Vec3.ZERO;
+
     private Cinema() {}
 
-    static void start(Script next) {
+    /** Where a near scene's positions are counted from. */
+    private static Vec3 origin = Vec3.ZERO;
+
+    static Vec3 origin() {
+        return origin;
+    }
+
+    static void start(Script next, Vec3 player) {
         script = next;
+        origin = next.near ? player : Vec3.ZERO;
         started = Util.getMillis();
         heldAt = 0;
         active = true;
@@ -117,6 +278,9 @@ public final class Cinema {
         return script.shots[shot].start;
     }
 
+    /** The orbital strike's scene (Orbital draws what falls in it). */
+    static final Script ORBITAL = STRIKE;
+
     /** The point shot {@code shot} looks at first: its terrain must be drawn before it plays. */
     static Vec3 shotTarget(int shot) {
         return script.shots[shot].lookFrom;
@@ -142,7 +306,7 @@ public final class Cinema {
                 // A slow push in, so a conversation never looks frozen.
                 double push = Math.min(0.35, (Util.getMillis() - talkSince) / 1000.0 * 0.03);
                 Vec3 eased = from.lerp(at, push * 0.5);
-                camera.incariPose(eased.x, eased.y, eased.z, yaw(eased, at), pitch(eased, at));
+                camera.incariPose(eased.x, eased.y, eased.z, yaw(eased, at), pitch(eased, at), true);
             }
             return;
         }
@@ -156,8 +320,13 @@ public final class Cinema {
         }
         double k = Mth.clamp((t - shot.start) / (shot.end - shot.start), 0.0, 1.0);
         k = k * k * (3 - 2 * k);
-        Vec3 at = shot.from.lerp(shot.to, k);
-        Vec3 look = shot.lookFrom.lerp(shot.lookTo, k);
+        Vec3 base = shot.base(partialTicks);
+        if (base == null) {
+            base = lastBase;
+        }
+        lastBase = base;
+        Vec3 at = shot.from.lerp(shot.to, k).add(base);
+        Vec3 look = shot.lookFrom.lerp(shot.lookTo, k).add(base);
         float yaw = yaw(at, look);
         float pitch = pitch(at, look);
         Vec3 target = eye;
@@ -170,7 +339,9 @@ public final class Cinema {
             yaw = Mth.rotLerp((float) s, yaw, eyeYaw);
             pitch = Mth.lerp((float) s, pitch, eyePitch);
         }
-        camera.incariPose(at.x, at.y, at.z, yaw, pitch);
+        // Back in their own head: not looking at the inside of it.
+        boolean outside = t < script.settle || target == null || at.distanceToSqr(target) > 1.2;
+        camera.incariPose(at.x, at.y, at.z, yaw, pitch, outside);
     }
 
     private static @Nullable Vec3 talkFrom;

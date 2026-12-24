@@ -23,9 +23,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Mission 02, The Market Run, in Capital City: six trades down Market Street ({@link Deals}), the
- * crowd and the Law ({@link Crowd}). Two blows struck at anyone within eight seconds bring fifty
- * soldiers. Dying costs nothing: back to the last trader, the Law gone. {@link Mission} owns the
+ * Mission 02, The Market Run, in Capital City: nine trades down Market Street ({@link Deals}), the
+ * crowd ({@link Crowd}) and the Law ({@link Army}). Two armed blows at anyone within eight seconds,
+ * with somebody near enough to see, bring fifty soldiers. Dying costs nothing: back to the last trader, the Law gone. {@link Mission} owns the
  * stage and the save; this keeps which trades are made. Server thread.
  */
 final class City implements CityPerson.Watcher {
@@ -37,11 +37,16 @@ final class City implements CityPerson.Watcher {
     static final Vec3[] ANCHORS = {
         new Vec3(CityMap.CITY + 556.5, 41, CityMap.CITY + 1060.5), new Vec3(CityMap.CITY + 594.5, 41, CityMap.CITY + 1027.5), new Vec3(CityMap.CITY + 779.5, 41, CityMap.CITY + 1024.5), START
     };
-    /** Blows within this many ticks count together. */
+    /** Blows within this many ticks count together, and how near someone has to be to see them and call the Law. */
     private static final int TEMPER = 160;
+    private static final double WITNESS = 10;
+    static final int SOLDIERS = 50;
 
     private final Mission mission;
     private final @Nullable Crowd crowd;
+    /** The Law, when it's called: fifty, in ranks, all round. */
+    private final Army law = new Army(120);
+    private int toCome;
     private final CityPerson[] traders = new CityPerson[Deals.SHOPS.length];
     private final boolean[] dressed = new boolean[Deals.SHOPS.length];
     /** The trades made, a bit each, and the last trader dealt with. */
@@ -62,16 +67,21 @@ final class City implements CityPerson.Watcher {
         this.mission = mission;
         CityMap map = CityMap.get();
         this.crowd = map == null ? null : new Crowd(map, this);
+        // They come to end it: Protection IV, Sharpness V, Strength II, Speed II.
+        this.law.orders.damage = 17.0F;
+        this.law.orders.speed = 0.36;
+        this.law.orders.engaged = 7;
+        this.law.orders.pace = 13;
     }
 
     static boolean contains(Vec3 at) {
-        return at.x > CityMap.ORIGIN - 64;
+        return at.x > CityMap.ORIGIN - 64 && at.x < CityMap.ORIGIN + CityMap.WIDTH + 64;
     }
 
     int next() {
-        for (int i = 0; i < Deals.SHOPS.length; i++) {
-            if ((this.done & 1 << i) == 0) {
-                return i;
+        for (int shop : Deals.ORDER) {
+            if ((this.done & 1 << shop) == 0) {
+                return shop;
             }
         }
         return -1;
@@ -82,7 +92,7 @@ final class City implements CityPerson.Watcher {
     }
 
     boolean lawOut() {
-        return this.crowd != null && this.crowd.lawOut();
+        return this.toCome > 0 || this.law.standing() > 0;
     }
 
     /** The world's edges and the place a death leads back to, for the city. */
@@ -97,6 +107,7 @@ final class City implements CityPerson.Watcher {
     void leave() {
         this.here = false;
         this.talking = false;
+        this.sendAway();
         if (this.crowd != null) {
             this.crowd.clear();
         }
@@ -140,15 +151,88 @@ final class City implements CityPerson.Watcher {
         if (people == null) {
             return;
         }
-        boolean was = people.lawOut();
-        people.tick(level, player, this.talking || briefing);
-        if (was && !people.lawOut()) {
+        boolean out = this.lawOut();
+        people.tick(level, player, out);
+        if (!out) {
+            return;
+        }
+        this.arrive(level, player, 3);
+        this.law.tick(level, player, List.of(), this.talking || briefing);
+        if (this.tick % 20 == 0) {
+            this.law.regroup(level, () -> people.street(level, player, 14, 30), 46);
+        }
+        if (this.tick % 100 == 0) {
+            LOGGER.info("[Unstable] The Law: {} out, {} to come, {} ms", this.law.standing(), this.toCome, Math.round(this.law.spent / 1.0E6) / 100.0);
+            this.law.spent = 0;
+        }
+        if (!this.lawOut()) {
             LOGGER.info("[Unstable] The Law is beaten");
             this.mission.say("Law captain", "Fifty of us... How? Fall back! FALL BACK!");
-        } else if (was && this.tick - this.lawSince > 20 * 240) {
-            people.sendLawAway();
+        } else if (this.tick - this.lawSince > 20 * 240) {
+            this.sendAway();
             this.mission.say("Law captain", "Lost them. Back to the garrison.");
         }
+    }
+
+    /** A few a tick, from the streets all round. */
+    private void arrive(ServerLevel level, ServerPlayer player, int many) {
+        Crowd people = this.crowd;
+        if (people == null || this.toCome <= 0) {
+            return;
+        }
+        ItemStack[] kit = MissionKit.lawKit(level, 4, 5, true);
+        for (int i = 0; i < many && this.toCome > 0; i++) {
+            Vec3 at = people.street(level, player, 15, 40);
+            if (at == null) {
+                at = people.street(level, player, 6, 60);
+            }
+            if (at == null || this.law.add(level, at.add(level.getRandom().nextDouble() - 0.5, 0, level.getRandom().nextDouble() - 0.5), 0, kit) == null) {
+                return;
+            }
+            this.toCome--;
+        }
+    }
+
+    private void sendAway() {
+        this.toCome = 0;
+        this.law.clear();
+        this.law.orders.hold = 0;
+    }
+
+    private void callLaw(ServerPlayer by) {
+        this.lastBlow = -1000;
+        this.lawSince = this.tick;
+        this.toCome = SOLDIERS;
+        this.law.orders.hold = 7;
+        by.level().playSound(null, by.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 24.0F, 1.0F);
+        LOGGER.info("[Unstable] The Law is called: {} soldiers", SOLDIERS);
+        this.mission.play(LAW_SCENE);
+    }
+
+    /** The Law's arrival (Cinema.SCENES). */
+    static final int LAW_SCENE = 10;
+
+    /** The ring closes while the camera goes round it; nobody strikes until it's shut. */
+    void scene(ServerLevel level, ServerPlayer player, int shot, int time) {
+        this.tick++;
+        Crowd people = this.crowd;
+        if (people != null) {
+            people.tick(level, player, true);
+        }
+        this.arrive(level, player, 5);
+        this.law.tick(level, player, List.of(), true);
+    }
+
+    void sceneOver(ServerLevel level, ServerPlayer player) {
+        while (this.toCome > 0) {
+            int before = this.toCome;
+            this.arrive(level, player, 10);
+            if (this.toCome == before) {
+                break;
+            }
+        }
+        this.law.orders.hold = 0;
+        this.lawSince = this.tick;
     }
 
     private static void lookAt(CityPerson trader, ServerPlayer player) {
@@ -195,7 +279,7 @@ final class City implements CityPerson.Watcher {
     private CityPerson trader(ServerLevel level, int i) {
         Deals.Shop shop = Deals.SHOPS[i];
         CityPerson trader = new CityPerson(level, CityPerson.Kind.TRADER, i, this);
-        Mission.introduce(trader, "trader_" + shop.skin());
+        Mission.introduce(trader, Skins.trader(i));
         trader.setPos(shop.at());
         trader.setYRot(shop.yaw());
         trader.setYHeadRot(shop.yaw());
@@ -296,6 +380,25 @@ final class City implements CityPerson.Watcher {
                 this.goods(tag, 750.5, 42.35, 1056.5, 0.6F, plain("diamond_sword"));
                 this.goods(tag, 750.5, 42.4, 1050.5, 0.7F, plain("iron_sword"));
             }
+            case Deals.TOTEMS -> {
+                this.sign(tag, 633.5, 45.9, 1040.9, 180, 2.6F, "#FFE27A", "Second Chances");
+                this.goods(tag, 632.2, 42.35, 1046.4, 0.55F, plain("totem_of_undying"));
+                this.goods(tag, 634.8, 42.35, 1046.4, 0.55F, plain("totem_of_undying"));
+                this.goods(tag, 633.5, 44.2, 1049.8, 0.9F, plain("totem_of_undying"));
+            }
+            case Deals.WEBS -> {
+                this.sign(tag, 699.5, 45.9, 1040.9, 180, 2.8F, "#E6E6F2", "The Web");
+                this.goods(tag, 698.4, 42.3, 1046.4, 0.55F, plain("cobweb"));
+                this.goods(tag, 700.6, 42.3, 1046.4, 0.55F, plain("string"));
+                this.goods(tag, 702.5, 42.3, 1046.5, 0.5F, plain("spider_eye"));
+            }
+            case Deals.BOOM -> {
+                this.sign(tag, 821.5, 45.9, 1040.9, 180, 2.8F, "#FF7A5C", "Boom & Sons");
+                this.goods(tag, 820.2, 42.3, 1046.4, 0.55F, plain("tnt"));
+                this.goods(tag, 822.8, 42.3, 1046.4, 0.55F, plain("flint_and_steel"));
+                this.goods(tag, 819.0, 43.4, 1049.4, 0.6F, plain("tnt"));
+                this.goods(tag, 824.0, 43.4, 1049.4, 0.6F, plain("tnt_minecart"));
+            }
             default -> {
                 this.sign(tag, 779.5, 46.0, 1045.9, 180, 2.8F, "#FF9CF5", "The Bubbling Cauldron");
                 String[] bottles = {"strong_healing", "strong_strength", "strong_swiftness", "strong_healing", "long_fire_resistance", "strong_strength"};
@@ -342,7 +445,19 @@ final class City implements CityPerson.Watcher {
             return;
         }
         Deals.pay(player.getInventory(), shop);
-        for (ItemStack stack : Deals.goods(shop, level.registryAccess())) {
+        this.give(player, shop);
+        player.inventoryMenu.broadcastChanges();
+        this.done |= 1 << shop;
+        this.last = shop;
+        this.checkpoint();
+        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.25F);
+        LOGGER.info("[Unstable] Traded with {}: {} of {} done", Deals.SHOPS[shop].name(), Integer.bitCount(this.done), Deals.SHOPS.length);
+        this.mission.save();
+    }
+
+    /** What a shop sells, onto the player. */
+    void give(ServerPlayer player, int shop) {
+        for (ItemStack stack : Deals.goods(shop, player.level().registryAccess())) {
             net.minecraft.world.item.equipment.Equippable worn = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
             if (worn != null && worn.slot().isArmor()) {
                 // Better armour goes straight on; what was worn goes in the bag.
@@ -353,13 +468,6 @@ final class City implements CityPerson.Watcher {
                 this.mission.hand(player, stack);
             }
         }
-        player.inventoryMenu.broadcastChanges();
-        this.done |= 1 << shop;
-        this.last = shop;
-        this.checkpoint();
-        level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.25F);
-        LOGGER.info("[Unstable] Traded with {}: {} of {} done", Deals.SHOPS[shop].name(), Integer.bitCount(this.done), Deals.SHOPS.length);
-        this.mission.save();
     }
 
     /** The gear the traders still want can't be lost: dropped, it comes back; gone, it's made again. */
@@ -406,17 +514,20 @@ final class City implements CityPerson.Watcher {
             return person.kind == CityPerson.Kind.CITIZEN && this.lawOut();
         }
         this.crowd.scare(person);
-        if (this.tick - this.lastBlow <= TEMPER) {
-            this.lastBlow = -1000;
-            this.lawSince = this.tick;
-            this.crowd.callLaw();
-            this.mission.say("Law captain", "That's them! Swords out! All fifty of you!");
-            by.level().playSound(null, by.blockPosition(), SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 24.0F, 1.0F);
-            LOGGER.info("[Unstable] The Law is called: {} soldiers", Crowd.SOLDIERS);
+        Component name = person.getCustomName();
+        String who = name == null ? "Citizen" : name.getString();
+        boolean armed = !by.getMainHandItem().isEmpty() && by.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) > 1.5;
+        if (!armed) {
+            this.mission.say(who, "Ow! What was that for?");
+        } else if (this.tick - this.lastBlow > TEMPER) {
+            this.lastBlow = this.tick;
+            this.mission.say(who, "Hey! Do that again and I'm calling the Law!");
+        } else if (this.crowd.seenBy(person, by.position(), WITNESS)) {
+            this.mission.say("Law captain", "You there! Weapon down! Circle them, nobody gets out!");
+            this.callLaw(by);
         } else {
             this.lastBlow = this.tick;
-            Component name = person.getCustomName();
-            this.mission.say(name == null ? "Citizen" : name.getString(), "Hey! Do that again and I'm calling the Law!");
+            this.mission.say(who, "HELP! Is nobody seeing this?!");
         }
         return true;
     }
@@ -425,8 +536,8 @@ final class City implements CityPerson.Watcher {
     void died() {
         this.talking = false;
         this.lastBlow = -1000;
-        if (this.crowd != null && this.crowd.lawOut()) {
-            this.crowd.sendLawAway();
+        if (this.lawOut()) {
+            this.sendAway();
             LOGGER.info("[Unstable] The Law got its way and left");
         }
     }
@@ -440,19 +551,12 @@ final class City implements CityPerson.Watcher {
         }
     }
 
-    void devLaw(ServerPlayer player) {
-        if (this.crowd != null && !this.crowd.lawOut()) {
-            this.lawSince = this.tick;
-            this.crowd.callLaw();
-        }
-    }
-
     // For the client.
 
     void write(JsonObject wire) {
         JsonObject city = new JsonObject();
         city.addProperty("done", this.done);
-        city.addProperty("law", this.crowd == null || !this.crowd.lawOut() ? 0 : this.crowd.standing());
+        city.addProperty("law", this.toCome + this.law.standing());
         if (this.talking) {
             city.addProperty("talk", this.talks);
             city.addProperty("shop", this.talkShop);

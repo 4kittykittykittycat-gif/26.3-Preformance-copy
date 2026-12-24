@@ -1,6 +1,5 @@
 package incari.client.mission;
 
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -22,7 +21,7 @@ import net.minecraft.world.item.equipment.trim.TrimPatterns;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Market Street's six traders (Mission 02): who they are, where they stand, what they say and the one
+ * Market Street's nine traders (Mission 02): who they are, where they stand, what they say and the one
  * trade each makes, item for item. The server checks and makes a trade; the client shows the same
  * one from the same table. Positions are the world's ({@link CityMap#CITY} plus the shop street's).
  */
@@ -43,7 +42,9 @@ final class Deals {
         return new Price(item, 2, true);
     }
 
-    static final int GROCER = 0, ARMORY = 1, PEARLS = 2, ALLEY = 3, SMITH = 4, POTIONS = 5;
+    static final int GROCER = 0, ARMORY = 1, PEARLS = 2, ALLEY = 3, SMITH = 4, POTIONS = 5, TOTEMS = 6, WEBS = 7, BOOM = 8;
+    /** The way down the street: the order they're visited in. */
+    static final int[] ORDER = {GROCER, TOTEMS, ARMORY, PEARLS, WEBS, ALLEY, SMITH, POTIONS, BOOM};
 
     static final Shop[] SHOPS = {
         new Shop("Mabel", "The Golden Orchard", "mabel", at(610.5, 41, 1058.5), 180, at(610.5, 43, 1051), "Trade for golden apples at The Golden Orchard",
@@ -96,11 +97,38 @@ final class Deals {
                 new String[] {
                     "Don't touch the green one. Don't touch the red one. Actually, hands in your pockets.",
                     "-I'm breaking somebody out of the Law's prison. What have you got?",
-                    "Now that is my kind of customer. Strength, speed, and six bottles of healing.",
-                    "Eight golden apples for the lot. They're the only thing that hides the taste."},
-                new String[] {"Throw the round ones at your feet. And give the Law my worst."},
+                    "Now that is my kind of customer. Ten Strength, four Invisibility. Eight minutes each, so don't dawdle.",
+                    "Speed and healing on top. Eight golden apples for the lot, they hide the taste."},
+                new String[] {"Drink the clear ones BEFORE the gate. And give the Law my worst."},
                 new String[] {"Still alive? The potions work, then. Good to know."},
                 List.of(new Price(Items.GOLDEN_APPLE, 8, false))),
+        new Shop("Sol", "Second Chances", "sol", at(633.5, 41, 1047.9), 180, at(633.5, 43, 1044), "Get totems at Second Chances",
+                new String[] {
+                    "Everybody dies once, friend. My customers get a few more goes at it.",
+                    "-Totems. How many can you spare?",
+                    "Four. Hold one in your off hand and death just sort of... bounces.",
+                    "Four golden apples, and may you never need a single one."},
+                new String[] {"Keep them close. If one pops, run first and thank me later."},
+                new String[] {"Still on your first life? Lovely. Keep it that way."},
+                List.of(new Price(Items.GOLDEN_APPLE, 4, false))),
+        new Shop("Silk", "The Web", "silk", at(699.5, 41, 1047.9), 180, at(699.5, 43, 1044), "Pick up cobwebs at The Web",
+                new String[] {
+                    "Don't mind the strings. They mind you.",
+                    "-You sell... cobwebs?",
+                    "I sell a man standing perfectly still while you hit him. It just looks like cobwebs.",
+                    "Thirty-two of them for sixteen steaks. The spiders eat better than I do."},
+                new String[] {"Pleasure. Watch your hair on the way out."},
+                new String[] {"More string? Give the girls a day, they're tired."},
+                List.of(new Price(Items.COOKED_BEEF, 16, false))),
+        new Shop("Boomer", "Boom & Sons", "boomer", at(821.5, 41, 1047.9), 180, at(821.5, 43, 1044), "Buy TNT at Boom & Sons",
+                new String[] {
+                    "WHAT? SPEAK UP! YEARS IN THE TRADE!",
+                    "-I NEED TNT. FOR A DOOR. SEVERAL DOORS.",
+                    "DOORS! LOVE DOORS! A whole stack, a lighter, and a pickaxe for the fiddly bits!",
+                    "Six golden apples! And if anyone asks, it's for FARMING!"},
+                new String[] {"LIGHT IT, THEN LEG IT! In THAT order! My son got it backwards!"},
+                new String[] {"WHAT? NO, IT WASN'T ME! Oh. It's you. HELLO!"},
+                List.of(new Price(Items.GOLDEN_APPLE, 6, false))),
     };
 
     static final int ALL = (1 << SHOPS.length) - 1;
@@ -127,24 +155,30 @@ final class Deals {
                 enchant(sword, enchantments, Enchantments.SHARPNESS, 5);
                 yield List.of(sword);
             }
+            case TOTEMS -> List.of(new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING));
+            case WEBS -> List.of(new ItemStack(Items.COBWEB, 32));
+            case BOOM -> List.of(new ItemStack(Items.TNT, 64), new ItemStack(Items.FLINT_AND_STEEL), pickaxe(registries));
             default -> {
-                List<ItemStack> bottles = new ArrayList<>();
-                for (int i = 0; i < 2; i++) {
-                    bottles.add(potion(Items.SPLASH_POTION, Potions.STRONG_STRENGTH));
-                }
-                for (int i = 0; i < 2; i++) {
-                    bottles.add(potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS));
-                }
-                for (int i = 0; i < 6; i++) {
-                    bottles.add(potion(Items.SPLASH_POTION, Potions.STRONG_HEALING));
-                }
+                // Bottles that stack: twenty of them would fill the bag otherwise.
+                List<ItemStack> bottles = List.of(potion(Items.POTION, Potions.STRONG_STRENGTH, 10), potion(Items.POTION, Potions.LONG_INVISIBILITY, 4),
+                        potion(Items.SPLASH_POTION, Potions.STRONG_SWIFTNESS, 2), potion(Items.SPLASH_POTION, Potions.STRONG_HEALING, 4));
                 yield bottles;
             }
         };
     }
 
-    private static ItemStack potion(Item item, Holder<Potion> potion) {
-        return PotionContents.createItemStack(item, potion);
+    /** For the vent: quick enough that the digging's no chore. */
+    static ItemStack pickaxe(HolderLookup.Provider registries) {
+        ItemStack stack = new ItemStack(Items.DIAMOND_PICKAXE);
+        enchant(stack, registries.lookupOrThrow(Registries.ENCHANTMENT), Enchantments.EFFICIENCY, 5);
+        return stack;
+    }
+
+    static ItemStack potion(Item item, Holder<Potion> potion, int count) {
+        ItemStack stack = PotionContents.createItemStack(item, potion);
+        stack.set(DataComponents.MAX_STACK_SIZE, 16);
+        stack.setCount(count);
+        return stack;
     }
 
     /** Protection IV, Unbreaking III, Mending. */

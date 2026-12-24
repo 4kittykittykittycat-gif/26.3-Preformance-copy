@@ -55,4 +55,15 @@ public interface MenuBridge {
     default boolean canSave() {
         return true;
     }
+
+    /**
+     * A file of the campaign's beside the page ({@code unstable/mission/<name>}), as base64: "" while it's still on
+     * its way (ask again), "-" where there is none.
+     */
+    default String asset(String name) {
+        return "-";
+    }
+
+    /** How far the campaign is ({@link StoryWorld#progress}), for the menu's own words. */
+    default void campaign(String json) {}
 }

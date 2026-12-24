@@ -80,7 +80,7 @@ public final class CampaignInventoryScreen extends Screen {
     }
 
     /** The starting kit's arrangement, kept until the campaign is made (MissionClient hands it over). */
-    static Path loadoutFile() {
+    public static Path loadoutFile() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("unstable-loadout.txt");
     }
 

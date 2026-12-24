@@ -62,6 +62,8 @@ public final class MissionClient {
     private static long clearedAt;
     private static long graceAt;
     private static long m2DoneAt;
+    /** The market's result card was closed to look round the city. */
+    private static boolean cityClosed = true;
     private static long lootAt;
     /** The server's text state (Mission.syncWire), as last read. */
     private static @Nullable Component wireSeen;
@@ -78,6 +80,18 @@ public final class MissionClient {
     /** The missions card, opened from the pause menu. */
     private static boolean cardOpen;
     private static String ask = "";
+    private static boolean goOn;
+
+    /** The menu's journey button was pressed: if a mission's just been passed, on with the next. */
+    public static void goOn() {
+        goOn = true;
+    }
+    /** The scene playing, by the server's count, and which it is; -1 for none. */
+    private static int sceneSeen = -1;
+    private static int scene = -1;
+    private static long passedLater;
+    /** The outlined places, for the renderer (Outlines). */
+    static volatile java.util.List<Object[]> spots = java.util.List.of();
     private static boolean loadoutSent;
     private static int lastReads = -1;
     private static long docAt;
@@ -193,44 +207,85 @@ public final class MissionClient {
             }
             if (stage == Mission.Stage.M2_DONE.ordinal() && lastStage == Mission.Stage.M2_CITY.ordinal()) {
                 m2DoneAt = Util.getMillis();
+                cityClosed = false;
+            }
+            if (stage == Mission.Stage.M3_PASSED.ordinal() || stage == Mission.Stage.M4_DONE.ordinal()) {
+                passedLater = Util.getMillis();
             }
             lastStage = stage;
         }
 
+        // A scene called for: the same player of shots as the briefings, begun anew each time.
+        int called = wire.has("scene") ? number(wire, "scene") : -1;
+        int count = number(wire, "scenes");
+        if (called >= 0 && count != sceneSeen) {
+            sceneSeen = count;
+            scene = Math.min(called, Cinema.SCENES.length - 1);
+            briefingDone = false;
+            briefingStarted = false;
+            sentShot = 0;
+            heldShot = 0;
+            framesInWorld = Math.min(framesInWorld, 1);
+            worldAt = Util.getMillis();
+            closeCard(minecraft);
+            Cinema.stop();
+            if (minecraft.gui.screen() != null) {
+                minecraft.gui.setScreen(null);
+            }
+        } else if (called < 0) {
+            scene = -1;
+        }
+        readSpots();
+
         JsonObject hud = new JsonObject();
         // The loading screen stays up until the briefing can start on drawn terrain.
-        boolean briefing = stage == Mission.Stage.BRIEF.ordinal() || stage == Mission.Stage.M2_BRIEF.ordinal();
-        boolean city = stage >= Mission.Stage.M2_BRIEF.ordinal();
+        boolean told = stage == Mission.Stage.BRIEF.ordinal() || stage == Mission.Stage.M2_BRIEF.ordinal();
+        boolean opening = stage == Mission.Stage.M3_BRIEF.ordinal() || stage == Mission.Stage.M4_BRIEF.ordinal();
+        boolean briefing = told || opening || scene >= 0;
+        boolean city = stage >= Mission.Stage.M2_BRIEF.ordinal() && stage <= Mission.Stage.M2_DONE.ordinal();
+        Cinema.Script next = scene >= 0 ? Cinema.SCENES[scene] : city ? Cinema.CITY : Cinema.OUTPOST;
         lastBriefed |= !briefing;
-        hud.addProperty("mission", city ? 2 : 1);
+        hud.addProperty("mission", stage >= Mission.Stage.M4_BRIEF.ordinal() ? 4 : stage >= Mission.Stage.M3_BRIEF.ordinal() ? 3 : city ? 2 : 1);
         hud.addProperty("ready", !briefing || briefingStarted || briefingDone || lastBriefed);
-        if (briefing && !briefingDone && !briefingStarted) {
+        if (briefing && !briefingDone && !briefingStarted && next.travels()) {
             hud.addProperty("cine", true); // under black until the first shot's ground is drawn
             hud.addProperty("fade", 1.0F);
+            hud.addProperty("wait", told || opening);
         }
         // The briefing.
         if (briefing && !briefingDone) {
-            Cinema.Script next = city ? Cinema.CITY : Cinema.OUTPOST;
-            // The section the first shot looks at is meshed (the whole queue is never empty in a browser).
-            boolean drawn = drawn(minecraft, next, 0) && player.position().distanceTo(city ? City.START : Mission.START) < 400;
-            // The city is dense: it gets a moment more to come in.
             long waited = Util.getMillis() - worldAt;
-            if (!briefingStarted && framesInWorld > 30 && minecraft.gui.screen() == null
-                    && (city ? (drawn && waited > 2500) || waited > 25_000 : drawn || framesInWorld > 240 || waited > 15000)) {
+            boolean begin;
+            if (opening && scene < 0) {
+                begin = false; // the server hasn't said which yet
+            } else if (!next.travels()) {
+                begin = true;
+            } else {
+                // The first shot's ground is meshed (the whole queue is never empty in a browser).
+                Vec3 stand = told ? city ? City.START : Mission.START : null;
+                boolean drawn = drawn(minecraft, next, 0) && (stand == null || player.position().distanceTo(stand) < 400);
+                boolean dense = next != Cinema.OUTPOST;
+                begin = framesInWorld > 30 && (dense ? (drawn && waited > 1800) || waited > 20_000 : drawn || framesInWorld > 240 || waited > 15000);
+            }
+            if (!briefingStarted && minecraft.gui.screen() == null && begin) {
                 startBriefing(minecraft, player, next);
             }
             if (briefingStarted) {
                 if (Cinema.done()) {
                     finishBriefing(minecraft);
                 } else {
+                    if (!told) {
+                        // A scene in the middle of things ends where the player stands by then.
+                        Cinema.settleTo(player.getEyePosition(), player.getYRot(), player.getXRot());
+                    }
                     hud.addProperty("cine", true);
                     hud.addProperty("fade", cut(minecraft, player));
                     double t = Cinema.time();
                     Cinema.Script playing = Cinema.script();
                     for (int i = 0; i < playing.lines().length; i++) {
                         if (t >= playing.times()[i][0] && t < playing.times()[i][1]) {
-                            hud.addProperty("speaker", "maz_35");
-                            hud.addProperty("caption", playing.lines()[i]);
+                            hud.addProperty("speaker", playing.who(i));
+                            hud.addProperty("caption", playing.words(i));
                         }
                     }
                     hud.addProperty("skip", "Hold Space \u2022 Skip");
@@ -245,7 +300,7 @@ public final class MissionClient {
         if (!hud.has("cine")) {
             objective(minecraft, player, stage, down, guardsDown, missing, hud);
         }
-        if (Util.getMillis() < titleUntil) {
+        if (Util.getMillis() < titleUntil && !Cinema.script().title().isEmpty()) {
             hud.addProperty("title", Cinema.script().title());
         }
         long now = Util.getMillis();
@@ -265,7 +320,8 @@ public final class MissionClient {
             parryAt = now;
         }
         lastParries = parries;
-        boolean combat = stage == Mission.Stage.GATE_FIGHT.ordinal() || stage == Mission.Stage.VAULT_FIGHT.ordinal() || lawCount() > 0;
+        boolean combat = stage == Mission.Stage.GATE_FIGHT.ordinal() || stage == Mission.Stage.VAULT_FIGHT.ordinal() || lawCount() > 0
+                || stage == Mission.Stage.M4_PLAY.ordinal() || stage == Mission.Stage.M3_PLAY.ordinal() && number(wire, "step") >= Prison.HALLS;
         float health = player.getHealth() / Math.max(1.0F, player.getMaxHealth());
         if (!combat) {
             danger = false;
@@ -290,9 +346,13 @@ public final class MissionClient {
             case STASH -> "escape";
             case PASSED -> "delivered";
             case M2_BRIEF, M2_CITY, M2_DONE -> lawCount() > 0 ? danger ? "danger" : "fight" : "road";
+            case M3_BRIEF, M4_BRIEF -> "warning";
+            case M3_PLAY -> number(wire, "step") >= Prison.HALLS ? danger ? "danger" : "fight" : number(wire, "step") >= Prison.CELL ? "gate" : "warning";
+            case M4_PLAY -> number(wire, "step") == Council.CAPTURE ? "escape" : danger ? "danger" : "fight";
+            case M3_PASSED, M4_DONE -> "escape";
         };
         JsonObject music = new JsonObject();
-        music.addProperty("mode", hud.has("cine") && !hud.has("talk") ? "" : mode);
+        music.addProperty("mode", hud.has("cine") && !hud.has("talk") && (scene < 0 || Cinema.script().travels()) ? "" : mode);
         music.addProperty("epoch", musicEpoch);
         music.addProperty("parry", parryEvents);
         music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
@@ -342,6 +402,13 @@ public final class MissionClient {
         if (stage == Mission.Stage.GRACE.ordinal()) {
             hud.addProperty("grace", Math.max(0, 3 - (int) ((now - graceAt) / 1000)));
         }
+        if (wire.has("left") && !hud.has("cine")) {
+            int left = number(wire, "left");
+            hud.addProperty("timer", String.format(java.util.Locale.ROOT, "%d:%02d", left / 60, left % 60));
+        }
+        if (wire.has("count") && !hud.has("cine")) {
+            hud.addProperty("count", wire.get("count").getAsString());
+        }
         if (missing > 0) {
             hud.addProperty("missing", Math.max(0, (Mission.MISSING_LIMIT - missing) / 20 + 1));
         }
@@ -367,7 +434,7 @@ public final class MissionClient {
         net.minecraft.client.gui.screens.Screen open = minecraft.gui.screen();
         if (open != null && !(open instanceof CutsceneScreen) && !(open instanceof MissionCardScreen) && !(open instanceof TalkScreen)) {
             // A chest, the inventory or the pause menu is open: nothing of the HUD on top of it.
-            for (String part : new String[] {"marker", "prompt", "doc", "toast", "passed", "caption", "speaker", "title", "clock"}) {
+            for (String part : new String[] {"marker", "prompt", "doc", "toast", "passed", "caption", "speaker", "title", "clock", "timer", "count"}) {
                 hud.remove(part);
             }
         }
@@ -385,10 +452,13 @@ public final class MissionClient {
         double t = Cinema.time();
         for (int shot = 1; shot < Cinema.shots(); shot++) {
             double start = Cinema.shotStart(shot);
-            if (t >= start - 0.5 && sentShot < shot) {
+            if (t >= start - (Cinema.script().travels() ? 0.5 : 0.0) && sentShot < shot) {
                 sentShot = shot;
                 player.connection.sendCommand("unstable briefing shot " + shot);
             }
+        }
+        if (!Cinema.script().travels()) {
+            return 0.0F;
         }
         int next = -1;
         for (int shot = 1; shot < Cinema.shots(); shot++) {
@@ -410,7 +480,7 @@ public final class MissionClient {
         }
         if (Cinema.held()) {
             long held = Util.getMillis() - holdStarted;
-            if (held > (Cinema.script() == Cinema.CITY ? 12_000 : 4000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
+            if (held > (Cinema.script() == Cinema.OUTPOST ? 4000 : 9_000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
                 Cinema.resume();
             }
             return 1.0F;
@@ -422,18 +492,31 @@ public final class MissionClient {
      * Whether a shot's ground is drawn: the place it looks at first, and in the city, where there's far
      * more to draw, everything along the way from the camera to where it looks last too.
      */
+    /** The fade the game gives new ground, so that ground is only counted as there once it's all there. */
+    static long solid(Minecraft minecraft) {
+        return (long) (minecraft.options.chunkSectionFadeInTime().get() * 3300);
+    }
+
     private static boolean drawn(Minecraft minecraft, Cinema.Script script, int shot) {
         Cinema.Shot view = script.shots()[shot];
-        if (!minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(view.lookFrom()), 0L)) {
-            return false;
+        if (view.on() != null) {
+            return view.base(1.0F) != null; // someone close up: their ground's whatever is there
         }
-        if (script == Cinema.CITY) {
-            for (Vec3 end : new Vec3[] {view.lookFrom(), view.lookTo()}) {
-                for (double along = 0.25; along <= 1.0; along += 0.25) {
-                    Vec3 at = view.from().lerp(end, along);
-                    if (!minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at.x, 40, at.z), 0L)) {
-                        return false;
-                    }
+        if (script == Cinema.OUTPOST) {
+            return minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(view.lookFrom()), solid(minecraft));
+        }
+        // What's near the camera: farther off, the far view stands in for the ground (FarView).
+        double reach = Mth.clamp(view.from().distanceTo(view.lookFrom()), 44, 70);
+        Vec3 way = view.lookFrom().subtract(view.from()).normalize();
+        for (double along = 0.3; along <= 1.0; along += 0.35) {
+            for (int side = -1; side <= 1; side++) {
+                Vec3 at = view.from().add(way.yRot(side * 0.55F).scale(reach * along));
+                boolean there = false;
+                for (int down = 0; down < 5 && !there; down++) {
+                    there = minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at.x, at.y - down * 16, at.z), solid(minecraft));
+                }
+                if (!there) {
+                    return false;
                 }
             }
         }
@@ -476,6 +559,12 @@ public final class MissionClient {
                 saying.add(new String[] {line.get("who").getAsString(), line.get("text").getAsString()});
             }
             newest = Math.max(newest, number);
+        }
+        while (saying.size() > 4) {
+            // Behind the times: what's on the screen stays, the oldest after it goes.
+            String[] shown = saying.removeFirst();
+            saying.removeFirst();
+            saying.addFirst(shown);
         }
         lastSaid = Math.max(0, newest);
     }
@@ -564,6 +653,60 @@ public final class MissionClient {
         buttons.add(button);
     }
 
+    /** The card's one big button: the next mission. */
+    private static void big(JsonObject passed, String action, String label, String under, int mission) {
+        JsonObject big = new JsonObject();
+        big.addProperty("action", action);
+        big.addProperty("label", label);
+        big.addProperty("under", under);
+        big.addProperty("mission", mission);
+        passed.add("big", big);
+    }
+
+    /** The outlined places, as the server marks them; the same ones may be dug or built on (Spots). */
+    private static void readSpots() {
+        java.util.List<Object[]> found = new java.util.ArrayList<>();
+        java.util.Set<BlockPos> dig = new java.util.HashSet<>(), place = new java.util.HashSet<>();
+        if (wire.has("spots")) {
+            for (com.google.gson.JsonElement element : wire.getAsJsonArray("spots")) {
+                com.google.gson.JsonArray one = element.getAsJsonArray();
+                Object[] spot = new Object[8];
+                spot[0] = one.get(0).getAsString();
+                for (int i = 1; i < 7; i++) {
+                    spot[i] = one.get(i).getAsDouble();
+                }
+                spot[7] = one.get(7).getAsString();
+                found.add(spot);
+                java.util.Set<BlockPos> into = spot[0].equals("dig") ? dig : place;
+                for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing((Double) spot[1], (Double) spot[2], (Double) spot[3]),
+                        BlockPos.containing((Double) spot[4] - 0.5, (Double) spot[5] - 0.5, (Double) spot[6] - 0.5))) {
+                    into.add(pos.immutable());
+                }
+            }
+        }
+        spots = found;
+        Spots.set(dig, place);
+    }
+
+    /** Which scene is playing, and how far into its shot (seconds), for what's drawn only in scenes (Orbital). */
+    /** A scene's on: everyone in it is drawn however far off they are, and nothing of the game's own edges shows. */
+    public static boolean filming() {
+        return Cinema.active();
+    }
+
+    static double sceneTime(Cinema.Script script, int shot) {
+        if (!Cinema.active() || Cinema.script() != script) {
+            return -1;
+        }
+        double t = Cinema.time() - Cinema.shotStart(shot);
+        return t;
+    }
+
+    /** Whether the land beyond the render distance is drawn in play too: round the council, where the mountains stand over it all. */
+    static boolean vista() {
+        return lastStage == Mission.Stage.M4_PLAY.ordinal();
+    }
+
     /** The result card (a mission passed, a replay finished) and the missions card from the pause menu. */
     private static void card(Minecraft minecraft, ClientLevel level, Objective objective, int stage, JsonObject hud, long now) {
         JsonObject run = part("run");
@@ -574,11 +717,21 @@ public final class MissionClient {
             hud.addProperty("clockBest", best > 0 ? "Best " + clock(best) : "No best time yet");
         }
         boolean passedOne = stage == Mission.Stage.PASSED.ordinal();
-        boolean passedTwo = stage == Mission.Stage.M2_DONE.ordinal() && now - m2DoneAt < 9000;
+        boolean passedTwo = stage == Mission.Stage.M2_DONE.ordinal() && !cityClosed;
+        boolean passedThree = stage == Mission.Stage.M3_PASSED.ordinal();
+        boolean passedFour = stage == Mission.Stage.M4_DONE.ordinal();
         if (cardOpen && !(minecraft.gui.screen() instanceof MissionCardScreen)) {
             cardOpen = false;
         }
-        if (!passedOne && !passedTwo && !cardOpen) {
+        if (goOn && !hud.has("cine")) {
+            goOn = false;
+            boolean over = stage == Mission.Stage.PASSED.ordinal() || stage == Mission.Stage.M2_DONE.ordinal() || stage == Mission.Stage.M3_PASSED.ordinal();
+            if (over && !replaying && !flag(run, "back")) {
+                cardAction("continue"); // the menu's button said the next mission's name: no card in between
+                return;
+            }
+        }
+        if (hud.has("cine") || !passedOne && !passedTwo && !passedThree && !passedFour && !cardOpen) {
             return;
         }
         JsonObject passed = new JsonObject();
@@ -587,8 +740,36 @@ public final class MissionClient {
         int best = number(run, "best");
         String level2 = new String[] {"Easy", "Medium", "Hard"}[Mth.clamp(score(level, objective, "#difficulty"), 0, 2)];
         boolean next = true;
-        if (cardOpen && !passedOne) {
+        boolean finished = flag(wire, "finished");
+        if (passedThree || passedFour) {
+            next = now - passedLater > 1200;
+            if (passedThree) {
+                passed.addProperty("title", "MISSION PASSED");
+                passed.addProperty("name", "Breaking Wemmbu Out");
+                line(lines, "Wemmbu is free. Nobody has ever broken out of there before.", "#7cf0a2");
+                line(lines, "Next: Mission 04, The Northern Council", "#ffd479");
+                big(passed, "continue", "PLAY NEXT MISSION", "04  The Northern Council", 4);
+                if (finished) {
+                    button(buttons, "play 3", "Play Mission 03 Again");
+                }
+            } else {
+                passed.addProperty("title", "CHAPTER ONE COMPLETE");
+                passed.addProperty("name", "The Northern Council");
+                line(lines, "The prison is broken, the Law\u2019s army is gone, and LettuceK is in chains.", "#7cf0a2");
+                line(lines, "Good job. Seriously. Your journey is not over: Chapter Two is coming.", "#ffd479");
+                button(buttons, "play 4", "Play the Law Fight Again");
+                button(buttons, "play 3", "Play the Prison Break Again");
+                button(buttons, "play 2", "Capital City");
+                button(buttons, "replay", "Mission 01");
+            }
+            button(buttons, "inventory", "Inventory");
+            button(buttons, "menu", "Main Menu");
+            if (next && minecraft.gui.screen() == null) {
+                minecraft.gui.setScreen(new MissionCardScreen(false));
+            }
+        } else if (cardOpen && !passedOne) {
             int done = Integer.bitCount(number(part("city"), "done"));
+            boolean city = stage >= Mission.Stage.M2_BRIEF.ordinal() && stage <= Mission.Stage.M2_DONE.ordinal();
             passed.addProperty("title", "MISSIONS");
             if (replaying) {
                 passed.addProperty("name", "Replaying The Prison Book");
@@ -596,22 +777,40 @@ public final class MissionClient {
                 button(buttons, "resume", "Keep Playing");
                 button(buttons, "quitreplay", "Quit Replay");
             } else {
-                passed.addProperty("name", stage >= Mission.Stage.M2_DONE.ordinal() ? "Capital City is yours to explore" : "The Market Run \u00B7 " + done + "/" + Deals.SHOPS.length + " trades");
+                boolean two = stage >= Mission.Stage.M2_DONE.ordinal(), three = finished || stage >= Mission.Stage.M3_PASSED.ordinal();
+                passed.addProperty("name", stage == Mission.Stage.M2_DONE.ordinal() ? "Capital City is yours to explore" : "Chapter One");
                 line(lines, "01  The Prison Book  \u00B7  passed" + (best > 0 ? "  \u00B7  best on " + level2 + " " + clock(best) : ""), "#ffffff");
-                line(lines, "02  The Market Run  \u00B7  " + (done == Deals.SHOPS.length ? "passed" : done + "/" + Deals.SHOPS.length + " trades"), "#ffffff");
+                line(lines, "02  The Market Run  \u00B7  " + (two ? "passed" : done + "/" + Deals.SHOPS.length + " trades"), "#ffffff");
+                line(lines, "03  Breaking Wemmbu Out  \u00B7  " + (three ? "passed" : two ? "open" : "locked"), "#ffffff");
+                line(lines, "04  The Northern Council  \u00B7  " + (finished ? "passed" : three ? "open" : "locked"), "#ffffff");
+                if (stage == Mission.Stage.M2_DONE.ordinal()) {
+                    big(passed, "continue", "PLAY NEXT MISSION", "03  Breaking Wemmbu Out", 3);
+                }
                 button(buttons, "resume", "Keep Playing");
-                button(buttons, "replay", "Replay Mission 01");
+                if (city) {
+                    button(buttons, "replay", "Replay Mission 01");
+                }
+                if (finished) {
+                    button(buttons, "play 3", "Mission 03");
+                    button(buttons, "play 4", "Mission 04");
+                }
             }
             button(buttons, "menu", "Main Menu");
         } else if (passedTwo) {
-            next = false;
+            next = now - m2DoneAt > 5200;
             passed.addProperty("title", "MISSION PASSED");
             passed.addProperty("name", "The Market Run");
-            line(lines, "Netherite chestplate \u00B7 Netherite sword \u00B7 Protection IV all round", "#7cf0a2");
-            line(lines, "Capital City is open: look around as long as you like", "#ffd479");
-            if (now - m2DoneAt > 4000) {
+            line(lines, "Netherite \u00B7 Sharpness V \u00B7 Totems \u00B7 Strength II \u00B7 Invisibility \u00B7 TNT", "#7cf0a2");
+            line(lines, "Next: Mission 03, Breaking Wemmbu Out", "#ffd479");
+            big(passed, "continue", "PLAY NEXT MISSION", "03  Breaking Wemmbu Out", 3);
+            button(buttons, "city", "Explore the City First");
+            button(buttons, "inventory", "Inventory");
+            button(buttons, "menu", "Main Menu");
+            if (!next) {
                 hud.addProperty("speaker", "maz_35");
-                hud.addProperty("caption", "Now you look like trouble. Next stop, the prison.");
+                hud.addProperty("caption", "NOW you look like trouble. Next stop, the prison. We gotta break Wemmbu out.");
+            } else if (minecraft.gui.screen() == null) {
+                minecraft.gui.setScreen(new MissionCardScreen(false));
             }
         } else {
             boolean replayed = score(level, objective, "rReplay") == 1;
@@ -639,7 +838,11 @@ public final class MissionClient {
                     line(lines, tray + " more in your supplies tray", "#ffd479");
                 }
             }
-            button(buttons, "continue", flag(run, "back") ? "Back to the City" : "Start Mission 02");
+            if (flag(run, "back")) {
+                button(buttons, "continue", "Back to Where You Were");
+            } else {
+                big(passed, "continue", "PLAY NEXT MISSION", "02  The Market Run", 2);
+            }
             button(buttons, "replay", replayed ? "Try Again" : "Replay Mission 01");
             button(buttons, "inventory", "Inventory");
             button(buttons, "menu", "Main Menu");
@@ -690,7 +893,11 @@ public final class MissionClient {
     public static void cardAction(String action) {
         switch (action) {
             case "leave" -> requestLeave();
-            case "replay", "quitreplay", "continue" -> {
+            case "city" -> {
+                cityClosed = true;
+                closeCard(Minecraft.getInstance());
+            }
+            case "replay", "quitreplay", "continue", "play 2", "play 3", "play 4" -> {
                 closeCard(Minecraft.getInstance());
                 passedAt = Util.getMillis();
                 ask = action;
@@ -727,14 +934,21 @@ public final class MissionClient {
 
     private static void startBriefing(Minecraft minecraft, LocalPlayer player, Cinema.Script script) {
         briefingStarted = true;
+        saying.clear(); // whatever was being said, this is what's happening now
+        sayingSince = 0;
         hudWasHidden = minecraft.gui.hud.isHidden();
         if (!hudWasHidden) {
             minecraft.gui.hud.toggle();
         }
         // The settle ends where play begins, wherever the unseen player stands meanwhile.
-        Vec3 begins = script == Cinema.CITY ? City.START : Mission.START;
-        Cinema.settleTo(begins.add(0, player.getEyeHeight(), 0), 180.0F, 0.0F);
-        Cinema.start(script);
+        if (script == Cinema.CITY || script == Cinema.OUTPOST) {
+            Vec3 begins = script == Cinema.CITY ? City.START : Mission.START;
+            Cinema.settleTo(begins.add(0, player.getEyeHeight(), 0), 180.0F, 0.0F);
+        }
+        Cinema.start(script, player.position());
+        if (scene >= 0) {
+            player.connection.sendCommand("unstable briefing shot 0");
+        }
         minecraft.gui.setScreen(new CutsceneScreen());
     }
 
@@ -777,6 +991,11 @@ public final class MissionClient {
         lastSaid = -1;
         lastTalk = -1;
         lastBriefed = false;
+        sceneSeen = -1;
+        scene = -1;
+        cityClosed = true;
+        spots = java.util.List.of();
+        Spots.set(java.util.Set.of(), java.util.Set.of());
         cardOpen = false;
         ask = "";
         lawWas = false;
@@ -868,9 +1087,11 @@ public final class MissionClient {
             case M2_CITY, M2_DONE -> {
                 JsonObject city = part("city");
                 int done = number(city, "done"), law = lawCount();
-                int shop = 0;
-                while (shop < Deals.SHOPS.length && (done & 1 << shop) != 0) {
-                    shop++;
+                int shop = Deals.SHOPS.length;
+                for (int one : Deals.ORDER) {
+                    if (shop == Deals.SHOPS.length && (done & 1 << one) == 0) {
+                        shop = one;
+                    }
                 }
                 if (law > 0) {
                     text = "The Law is after you \u00B7 " + law + " soldiers";
@@ -896,6 +1117,19 @@ public final class MissionClient {
                     }
                 }
             }
+            case M3_PLAY, M4_PLAY -> {
+                JsonObject goal = part("goal");
+                text = goal.has("text") ? goal.get("text").getAsString() : "";
+                icon = goal.has("icon") ? goal.get("icon").getAsString() : "diamond";
+                color = goal.has("color") ? goal.get("color").getAsString() : "gold";
+                if (goal.has("x")) {
+                    target = new Vec3(goal.get("x").getAsDouble(), goal.get("y").getAsDouble(), goal.get("z").getAsDouble());
+                    name = goal.get("name").getAsString();
+                }
+                if (goal.has("prompt")) {
+                    prompt = goal.get("prompt").getAsString();
+                }
+            }
             default -> {
                 text = "";
                 icon = "diamond";
@@ -910,6 +1144,9 @@ public final class MissionClient {
             target = droppedBook(minecraft);
             name = "The book";
             prompt = null;
+        }
+        if (text.isEmpty()) {
+            return;
         }
         JsonObject line = new JsonObject();
         line.addProperty("text", text);
@@ -974,7 +1211,7 @@ public final class MissionClient {
         double bestDistance = Double.MAX_VALUE;
         for (net.minecraft.world.entity.Entity entity : level.entitiesForRendering()) {
             if (entity instanceof net.minecraft.world.entity.decoration.Mannequin mannequin && mannequin.isAlive()
-                    && "Law Bandit".equals(mannequin.getProfile().name().orElse(""))) {
+                    && mannequin.getProfile().name().orElse("").startsWith("law_")) {
                 double distance = entity.distanceTo(player);
                 if (distance < bestDistance) {
                     bestDistance = distance;

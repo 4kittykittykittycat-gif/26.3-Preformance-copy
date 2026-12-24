@@ -511,6 +511,7 @@ sleep:3000
 until:!document.getElementById('unstable').hidden
 sleep:1500
 shot:build/ci-shots/88-menu-after.png
+until:document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 02'
 until:document.getElementById('u-next').hidden
 # The campaign's inventory in the menu: moves checked and saved at once (a split, a drag, a swap, shift to the grid).
 eval:document.querySelector('[data-act=inventory]').dispatchEvent(new MouseEvent('click', {bubbles: true}))

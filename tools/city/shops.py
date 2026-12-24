@@ -256,14 +256,69 @@ def lights(e):
     air = {e.id("air"), e.id("cave_air")}
     for y, spots in ((43, ((607, 1057), (613, 1057), (610, 1054), (754, 1055), (749, 1055), (759, 1055), (681, 1055), (675, 1060), (687, 1058))),
                      (44, ((657, 1059), (657, 1055), (653, 1057), (662, 1057), (657, 1051), (779, 1058), (774, 1058), (784, 1058), (779, 1054), (779, 1050))),
-                     (43, ((729, 1055), (733, 1058)))):
+                     (43, ((729, 1055), (733, 1058), (631, 1048), (635, 1048), (697, 1048), (701, 1048), (819, 1048), (823, 1048)))):
         for x, z in spots:
             if int(e.blocks[y, z, x]) in air:
                 e.set(x, y, z, "light[level=14,waterlogged=false]")
 
 
+
+def stall(e, x, floor, post, beam, a, b, back):
+    """An open-fronted shop nine across on the strip between two houses (x to x + 8, z 1043-1050)."""
+    e.fill(x - 1, 41, 1042, x + 9, 48, 1050, "air")
+    e.fill(x, 40, 1042, x + 8, 40, 1050, floor)
+    e.fill(x, 41, 1050, x + 8, 44, 1050, back)
+    e.fill(x, 41, 1047, x, 44, 1049, back)
+    e.fill(x + 8, 41, 1047, x + 8, 44, 1049, back)
+    for px in (x, x + 8):
+        e.fill(px, 41, 1043, px, 44, 1043, post)
+        e.set(px, 41, 1046, post)
+    e.fill(x, 45, 1043, x + 8, 45, 1050, beam)
+    e.fill(x + 1, 45, 1044, x + 7, 45, 1049, "smooth_stone_slab[type=top]")
+    e.awning(x - 1, x + 9, 45, 1041, 1042, a, b)
+    for lx in (x + 2, x + 6):
+        e.set(lx, 44, 1045, LAMP)
+        e.set(lx, 44, 1048, LAMP)
+
+
+def totems(e):
+    """Second Chances (x 629-637): a little chapel to not dying."""
+    stall(e, 629, "smooth_sandstone", "stripped_birch_log[axis=y]", "cut_sandstone", "yellow_wool", "white_wool", "chiseled_sandstone")
+    e.fill(631, 41, 1046, 635, 41, 1046, "cut_sandstone_slab[type=top]")
+    e.set(630, 41, 1046, "gold_block"); e.set(636, 41, 1046, "gold_block")
+    e.fill(632, 41, 1049, 634, 41, 1049, "smooth_quartz")
+    e.fill(633, 42, 1050, 633, 43, 1050, "gold_block")
+    for x in (630, 636):
+        e.set(x, 41, 1049, "smooth_quartz")
+        e.set(x, 42, 1049, "candle[candles=3,lit=true]")
+        e.set(x, 42, 1046, "candle[candles=2,lit=true]")
+
+
+def webs(e):
+    """The Web (x 695-703): cobwebs by the crate."""
+    stall(e, 695, "dark_oak_planks", "stripped_dark_oak_log[axis=y]", "dark_oak_planks", "black_wool", "light_gray_wool", "deepslate_bricks")
+    e.fill(697, 41, 1046, 701, 41, 1046, "dark_oak_slab[type=top]")
+    e.set(696, 41, 1046, BARREL_UP); e.set(702, 41, 1046, BARREL_UP)
+    for x, y, z in ((696, 44, 1049), (702, 44, 1049), (696, 43, 1049), (702, 44, 1044), (697, 44, 1049), (696, 44, 1044), (701, 44, 1049)):
+        e.set(x, y, z, "cobweb")
+    for x in (697, 699, 701):
+        e.set(x, 41, 1049, "barrel[facing=north,open=true]")
+        e.set(x, 42, 1049, "cobweb" if x != 699 else "skeleton_skull[rotation=8]")
+
+
+def boom(e):
+    """Boom & Sons (x 817-825): TNT, sold by the crate."""
+    stall(e, 817, "polished_blackstone_bricks", "red_nether_brick_wall", "red_nether_bricks", "red_wool", "white_wool", "bricks")
+    e.fill(819, 41, 1046, 823, 41, 1046, "polished_blackstone_slab[type=top]")
+    e.set(818, 41, 1046, "iron_block"); e.set(824, 41, 1046, "iron_block")
+    for x in (818, 819, 823, 824):
+        e.set(x, 41, 1049, "red_concrete"); e.set(x, 42, 1049, "red_concrete" if x in (818, 824) else BARREL_UP)
+    e.set(818, 41, 1048, BARREL_UP); e.set(824, 41, 1048, "red_concrete")
+    e.fill(820, 41, 1049, 822, 41, 1049, "barrel[facing=north,open=false]")
+
+
 def build(blocks, palette):
     e = Edit(blocks, palette)
-    for shop in (grocer, armory, pearls, alley, smith, potions, lights):
+    for shop in (grocer, armory, pearls, alley, smith, potions, totems, webs, boom, lights):
         shop(e)
     return e

@@ -156,7 +156,7 @@ public final class BrowserCheck {
      *   <li>{@code down:<code>} and {@code up:<code>}: hold a key, and let it go
      *   <li>{@code assert:<expression>}: fail unless a JavaScript expression is true (a promise's
      *       value counts)
-     *   <li>{@code waitfor:<expression>}: wait up to 30 seconds for an expression to be true
+     *   <li>{@code waitfor:<expression>}: wait up to 75 seconds for an expression to be true
      *   <li>{@code keyuntil:<code> <expression>}: press a key every second and a half until an
      *       expression is true, for up to a minute (a conversation, say)
      *   <li>{@code holds:<expression>} and {@code until:<expression>}: {@code assert} and
@@ -316,7 +316,7 @@ public final class BrowserCheck {
             }
             case "waitfor", "until" -> {
                 boolean gesture = kind.equals("waitfor");
-                long until = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(30));
+                long until = Math.min(deadline, System.nanoTime() + TimeUnit.SECONDS.toNanos(75));
                 String result = devTools.evaluate(value, gesture);
                 while (!result.equals("true") && System.nanoTime() < until) {
                     if (!console.idle(100, deadline)) {

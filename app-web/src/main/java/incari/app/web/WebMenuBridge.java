@@ -84,6 +84,22 @@ final class WebMenuBridge implements MenuBridge {
         return slim();
     }
 
+    @Override
+    public String asset(String name) {
+        return file(name);
+    }
+
+    @Override
+    public void campaign(String json) {
+        progress(json);
+    }
+
+    @JSBody(params = "json", script = "window.__unstable.campaign(json);")
+    private static native void progress(String json);
+
+    @JSBody(params = "name", script = "return window.__unstable.asset(name);")
+    private static native String file(String name);
+
     @JSBody(script = "return !!window.__unstable;")
     private static native boolean present();
 
