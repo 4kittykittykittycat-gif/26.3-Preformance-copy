@@ -188,7 +188,9 @@ final class Region {
                     tag.putInt("x", at.getX());
                     tag.putInt("y", at.getY());
                     tag.putInt("z", at.getZ());
-                    chunk.setBlockEntityNbt(tag);
+                    if (chunk.getBlockState(at).hasBlockEntity()) { // not what was filled in for being out of sight
+                        chunk.setBlockEntityNbt(tag);
+                    }
                 } catch (CommandSyntaxException e) {
                     LOGGER.warn("[Unstable] {}: the words at {} can't be read", this.root, at, e);
                 }

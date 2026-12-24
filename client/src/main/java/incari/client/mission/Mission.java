@@ -2745,6 +2745,9 @@ public final class Mission {
                     this.best[i] = times.get(i).getAsInt();
                 }
                 this.city.done = json.get("trades").getAsInt() & Deals.ALL;
+                if (this.stage == Stage.M2_DONE && this.city.done != Deals.ALL) {
+                    this.stage = Stage.M2_CITY; // saved when there were fewer shops: the new ones first
+                }
                 this.city.last = json.get("lastTrader").getAsInt();
                 if (json.has("replayFrom")) {
                     this.replayFrom = Stage.valueOf(json.get("replayFrom").getAsString());

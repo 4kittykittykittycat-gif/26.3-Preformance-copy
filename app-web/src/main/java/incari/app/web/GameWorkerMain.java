@@ -48,7 +48,7 @@ final class GameWorkerMain {
         LibraryDefaults.apply();
         // A background pool task that blocks gives the pool up, as on the page.
         Waits.beforeWait(WebPlatform::beforeWait);
-        WebFileSystem files = WebFileSystem.installDetached(List.of(ClassPathResources.ROOT, CityMap.ROOT));
+        WebFileSystem files = WebFileSystem.installDetached(List.of(ClassPathResources.ROOT, "/incari-city", "/incari-prison", "/incari-council"));
         int mounted = mountClientJar(files, !"all".equals(option(query, "workerjar")));
         System.out.println("[Incari] Worker (" + role + "): " + mounted + " of the client jar's resources mounted");
         if (role.equals("server")) {

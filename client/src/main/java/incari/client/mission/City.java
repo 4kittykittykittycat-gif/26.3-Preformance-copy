@@ -472,6 +472,25 @@ final class City implements CityPerson.Watcher {
 
     /** The gear the traders still want can't be lost: dropped, it comes back; gone, it's made again. */
     private void keepGear(ServerLevel level, ServerPlayer player) {
+        // What the rest still costs in food and the like, eaten or lost on the way: never short of it.
+        java.util.Map<net.minecraft.world.item.Item, Integer> owed = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < Deals.SHOPS.length; i++) {
+            if ((this.done & 1 << i) == 0) {
+                for (Deals.Price price : Deals.SHOPS[i].price()) {
+                    if (!price.law()) {
+                        owed.merge(price.item(), price.count(), Integer::sum);
+                    }
+                }
+            }
+        }
+        owed.forEach((item, count) -> {
+            int lacking = count - player.getInventory().countItem(item);
+            ItemStack held = player.containerMenu.getCarried();
+            if (lacking > 0 && !held.is(item)) {
+                this.mission.hand(player, new ItemStack(item, lacking));
+                LOGGER.info("[Unstable] Still owed to the traders: {} {}", lacking, item);
+            }
+        });
         for (int i = 0; i < Deals.SHOPS.length; i++) {
             if ((this.done & 1 << i) != 0) {
                 continue;

@@ -77,6 +77,10 @@ public final class StoryWorld {
                 }
                 begun |= stage.equals("M2_CITY") || stage.equals("M3_PLAY") || stage.equals("M4_PLAY");
                 fresh = stage.equals("BRIEF");
+                if (stage.equals("M2_DONE") && saved.has("trades") && Integer.bitCount(saved.get("trades").getAsInt()) < 9) {
+                    mission = 2; // saved when there were fewer shops
+                    begun = true;
+                }
                 done = stage.equals("M4_DONE") || saved.has("finished") && saved.get("finished").getAsBoolean();
             }
         } catch (java.io.IOException | RuntimeException e) {
