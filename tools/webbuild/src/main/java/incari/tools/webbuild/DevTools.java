@@ -222,7 +222,21 @@ final class DevTools implements AutoCloseable {
 
     /** Reloads the page, as the player's F5 or the browser's reload button would. */
     void reload() throws IOException, InterruptedException {
+        call("Page.enable", new JsonObject());
         call("Page.reload", new JsonObject());
+        // In a world the page asks first ("Leave site?"), and stands still until it's told: yes.
+        JsonObject yes = new JsonObject();
+        yes.addProperty("accept", true);
+        for (int i = 0; i < 6; i++) {
+            Thread.sleep(500);
+            try {
+                call("Page.handleJavaScriptDialog", yes);
+                System.out.println("==> Said yes to leaving the page");
+                break;
+            } catch (IOException e) {
+                // Nothing asked (yet).
+            }
+        }
     }
 
     /** Clears everything the browser keeps for {@code origin}: caches, service workers, storage. */
