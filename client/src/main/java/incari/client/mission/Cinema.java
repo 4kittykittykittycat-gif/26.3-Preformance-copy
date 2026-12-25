@@ -423,6 +423,9 @@ public final class Cinema {
         }
         lastBase = base;
         Vec3 at = shot.from.lerp(shot.to, k).add(base);
+        if (shot.on != null) {
+            at = clear(shot, at);
+        }
         Vec3 look = shot.lookFrom.lerp(shot.lookTo, k).add(base);
         float yaw = yaw(at, look);
         float pitch = pitch(at, look);
@@ -439,6 +442,37 @@ public final class Cinema {
         // Back in their own head: not looking at the inside of it.
         boolean outside = t < script.settle || target == null || at.distanceToSqr(target) > 1.2;
         camera.incariPose(at.x, at.y, at.z, yaw, pitch, outside);
+    }
+
+    private static @Nullable Shot liftedFor;
+    private static double lift;
+    private static long liftedAt;
+
+    /** Following someone down into a crater, the camera goes over its edge, never through the ground. */
+    private static Vec3 clear(Shot shot, Vec3 at) {
+        net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) {
+            return at;
+        }
+        double wanted = 0;
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int i = 0; i < 5; i++) {
+            double x = at.x + (i == 1 ? 0.6 : i == 2 ? -0.6 : 0), z = at.z + (i == 3 ? 0.6 : i == 4 ? -0.6 : 0);
+            for (int up = Mth.floor(at.y - 0.35); up < at.y + 7; up++) {
+                if (!level.getBlockState(pos.set(x, up, z)).getCollisionShape(level, pos).isEmpty()) {
+                    wanted = Math.max(wanted, up + 1.4 - at.y);
+                }
+            }
+        }
+        long now = Util.getMillis();
+        if (shot != liftedFor) {
+            liftedFor = shot;
+            lift = wanted;
+        }
+        double by = Math.min(1, (now - liftedAt) / 180.0);
+        lift = wanted > lift ? Math.max(lift + (wanted - lift) * by, wanted - 0.8) : lift + (wanted - lift) * by * 0.4;
+        liftedAt = now;
+        return at.add(0, lift, 0);
     }
 
     private static @Nullable Vec3 talkFrom;
