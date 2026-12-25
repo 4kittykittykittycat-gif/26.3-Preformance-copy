@@ -27,11 +27,11 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Mission 04, The Northern Council: alone in the circle against eight hundred for three minutes, then
- * Wemmbu's three orbital strikes, FlameFrags, seven hundred more with TheG0DofWar at their head, everyone
- * who comes to help ({@link Arrivals}), the battle, and LettuceK taken. Every explosion
+ * Mission 04, The Northern Council: in by the gate, alone against four thousand for a minute, then
+ * Wemmbu's three orbital strikes, FlameFrags, TheG0DofWar, everyone who comes to help ({@link Arrivals}),
+ * the battle, with twenty more strikes all over the field, and LettuceK taken. Every explosion
  * breaks the floor as it would, and it's whole again whenever the mission's begun anew ({@link Scars}). The
- * player can't die here: close to it they pearl clear. Server thread.
+ * player can't die here: close to it they get their breath back where they stand. Server thread.
  */
 final class Council extends Chapter {
 
@@ -47,8 +47,31 @@ final class Council extends Chapter {
 
     /** The middle of the circle under the snow, and how far out its edge is. */
     static final Vec3 MIDDLE = at(420, 7, 286);
-    static final double EDGE = 78;
-    private static final int HOLD_TICKS = 20 * 180, REST_TICKS = 20 * 30, BATTLE_TICKS = REST_TICKS + 20 * 300;
+    /** The whole yard, wall to wall: straight along three sides, and round where the steps go up. */
+    private static final double WEST = at(324, 0, 0).x, ROUND_X = at(412, 0, 0).x, ROUND_Z = at(0, 0, 286).z;
+
+    /** Whether a place is in the yard, and at least so far from its edge. */
+    static boolean inside(double x, double z, double margin) {
+        double dz = z - ROUND_Z;
+        return x > WEST + margin && (x < ROUND_X ? Math.abs(dz) < 111 - margin : (x - ROUND_X) * (x - ROUND_X) + dz * dz < (114 - margin) * (114 - margin));
+    }
+
+    /** The nearest place to it that is. */
+    static Vec3 within(Vec3 at, double margin) {
+        if (inside(at.x, at.z, margin)) {
+            return at;
+        }
+        double x = Math.max(at.x, WEST + margin + 0.1), dz = at.z - ROUND_Z, most = 114 - margin - 0.1;
+        if (x < ROUND_X) {
+            return new Vec3(x, at.y, ROUND_Z + Mth.clamp(dz, -110.9 + margin, 110.9 - margin));
+        }
+        double dx = x - ROUND_X, out = Math.hypot(dx, dz);
+        return out > most ? new Vec3(ROUND_X + dx / out * most, at.y, ROUND_Z + dz / out * most) : new Vec3(x, at.y, at.z);
+    }
+
+    /** Just in from the gate. */
+    static final Vec3 GATEWAY = at(521.5, 7, 286);
+    private static final int HOLD_TICKS = 20 * 60, REST_TICKS = 20 * 20, BATTLE_TICKS = REST_TICKS + 20 * 300;
     /** When each lot comes, in the battle's own ticks: the seven hundred (and the birds straight after), then the rest. */
     private static final int[][] COMING = {{REST_TICKS, MORE}, {REST_TICKS + 700, FIVE}, {REST_TICKS + 1500, JADEN}, {REST_TICKS + 2300, MINUTE}, {REST_TICKS + 4300, SLAIN}};
     /** Where Wemmbu calls it from, over the middle. */
@@ -63,9 +86,13 @@ final class Council extends Chapter {
     /** Where it ends: unbroken floor, east of the circle. */
     static final Vec3 FINALE = at(518, 7, 286);
     /** Them: at the start, taken by the strike, and sent for after it. */
-    private static final int FIRST = 800, REST = 700;
-    /** What each strike takes: four hundred between them. */
-    private static final int[] STRUCK = {134, 133, 133};
+    private static final int FIRST = 4000;
+    /** What each strike takes. */
+    private static final int STRUCK = 142;
+    /** Wemmbu's strikes in the battle, and the ticks between them. */
+    private static final int NUKES = Scars.STRIKES.length - Scars.SCENE, NUKE_EVERY = (BATTLE_TICKS - 300) / NUKES;
+    /** Ticks from the rod coming out to its breaking, and from that to the TNT going off. */
+    private static final int CAST = 26, FALL = 80;
     private static final int REAL = 66;
     private static final Vec3 THRONE = at(352, 7, 286);
 
@@ -78,15 +105,21 @@ final class Council extends Chapter {
     /** How many of {@link #COMING} have come. */
     private int come;
     private @Nullable Vec3 stood;
+    /** The battle's strike now in hand: which, when its rod came out, and which have been. */
+    private int nuke = -1;
+    private int nukeAt;
+    private int nuked;
+    private int used;
+    private final int[] worn = new int[4], last = new int[4];
+    private boolean fenced;
+    private int fenceAt = Mth.floor(WEST) - 3;
+    private int breath;
     private @Nullable Hero wemmbu;
     private @Nullable Hero flame;
     private @Nullable Hero lettuce;
-    private int toCome;
     /** Soldiers there was no ground for yet. */
     private int owed;
     private int began;
-    private int pearl;
-    private Vec3 pearlTo = Vec3.ZERO;
     private int said;
     private int left;
     private int swung;
@@ -109,7 +142,7 @@ final class Council extends Chapter {
 
     @Override
     Vec3 start() {
-        return MIDDLE;
+        return GATEWAY;
     }
 
     @Override
@@ -123,6 +156,66 @@ final class Council extends Chapter {
         this.whole(this.mission.level());
         this.mission.command("time set 4500");
         this.mission.command("weather clear 1000000");
+        // The whole yard is kept loaded: the army stands wall to wall, whatever the render distance.
+        this.mission.command("forceload add " + Mth.floor(WEST - 8) + " " + Mth.floor(ROUND_Z - 116) + " " + Mth.floor(ROUND_X + 120) + " " + Mth.floor(ROUND_Z + 116));
+    }
+
+    @Override
+    void leave(ServerLevel level) {
+        super.leave(level);
+        this.mission.command("forceload remove all");
+    }
+
+    /** Glass nobody sees along the yard's edge: no way out, and nothing to be thrown back by. */
+    private void fence(ServerLevel level) {
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        int from = Mth.floor(MIDDLE.y) - 6, put = 0, until = this.fenceAt + 12;
+        // A strip a tick: it's thirty thousand blocks.
+        for (int x = this.fenceAt; x < until; x++) {
+            for (int z = Mth.floor(ROUND_Z) - 115; z < ROUND_Z + 116; z++) {
+                if (inside(x + 0.5, z + 0.5, 0) || !(inside(x + 1.5, z + 0.5, 0) || inside(x - 0.5, z + 0.5, 0) || inside(x + 0.5, z + 1.5, 0) || inside(x + 0.5, z - 0.5, 0)
+                        || inside(x + 1.5, z + 1.5, 0) || inside(x - 0.5, z - 0.5, 0) || inside(x + 1.5, z - 0.5, 0) || inside(x - 0.5, z + 1.5, 0))) {
+                    continue;
+                }
+                for (int y = from; y < from + 40; y++) {
+                    if (level.getBlockState(pos.set(x, y, z)).isAir()) {
+                        level.setBlock(pos, net.minecraft.world.level.block.Blocks.BARRIER.defaultBlockState(), 2 | 16);
+                        put++;
+                    }
+                }
+            }
+        }
+        this.fenceAt = until;
+        this.fenced = until > ROUND_X + 118;
+    }
+
+    /** Everything they carry, whole again; and it's a long fight, so what they wear lasts eight times as long. */
+    private void mend(ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.isDamaged()) {
+                stack.setDamageValue(0);
+            }
+        }
+        java.util.Arrays.fill(this.last, 0);
+        java.util.Arrays.fill(this.worn, 0);
+    }
+
+    private static final EquipmentSlot[] WORN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    private void wear(ServerPlayer player) {
+        for (int i = 0; i < 4; i++) {
+            ItemStack piece = player.getItemBySlot(WORN[i]);
+            int now = piece.getDamageValue();
+            if (now > this.last[i] && now - this.last[i] < 60) {
+                this.worn[i] += now - this.last[i];
+                now = this.last[i] + this.worn[i] / 8;
+                this.worn[i] %= 8;
+                piece.setDamageValue(now);
+            }
+            this.last[i] = now;
+        }
     }
 
     /** The floor as it was, and the clock at its own pace. */
@@ -135,6 +228,11 @@ final class Council extends Chapter {
     /** How many of the strikes' holes are in the floor (the client draws the far side of them itself). */
     int holed() {
         return this.here ? this.scars.struck() : 0;
+    }
+
+    /** Which of the battle's strikes is falling or going off, or -1 (the client draws it). */
+    int nuke() {
+        return this.here && this.nuke >= 0 && this.age - this.nukeAt >= CAST ? this.nuke : -1;
     }
 
     /** Slow motion, by the game's own tick rate: everyone and everything slows together. */
@@ -154,34 +252,45 @@ final class Council extends Chapter {
     // Setting up.
 
     /** So many all over the field, none too near another, and room round the middle. */
-    private void crowd(ServerLevel level, int many, double from) {
-        this.owed = 0;
+    /** So many, wall to wall from the back of the yard forward, no two in step and nobody in a row. */
+    private void crowd(ServerLevel level, int many) {
         ItemStack[] kit = MissionKit.lawKit(level, 1, 1, true);
         RandomSource random = level.getRandom();
-        List<Vec3> taken = new ArrayList<>();
-        for (int tries = 0; taken.size() < many && tries < many * 12; tries++) {
-            double a = random.nextDouble() * Mth.TWO_PI, r = Math.sqrt(from * from + random.nextDouble() * (75 * 75 - from * from));
-            Vec3 at = MIDDLE.add(Math.cos(a) * r, 0, Math.sin(a) * r);
-            double room = tries < many * 6 ? 1.9 * 1.9 : 1.2 * 1.2;
-            boolean clear = true;
-            for (int i = 0; i < taken.size() && clear; i++) {
-                clear = taken.get(i).distanceToSqr(at) > room;
+        int put = 0;
+        double each = 2.45;
+        for (int n = 0; n < 240 * 100 && this.placed < many && put < 260; n++) {
+            int row = n / 91;
+            double x = WEST + 6 + row * each + random.nextDouble() * 1.5 - 0.75 + (n % 91 & 1) * 1.2, z = ROUND_Z + (n % 91 - 45) * each + random.nextDouble() * 1.5 - 0.75;
+            if (x > GATEWAY.x - 34) {
+                break;
             }
-            float yaw = (float) (Mth.atan2(MIDDLE.z - at.z, MIDDLE.x - at.x) * Mth.RAD_TO_DEG) - 90.0F + random.nextInt(70) - 35;
-            Army.Man man = clear ? this.law.enlist(level, at, yaw, kit) : null;
+            if (!inside(x, z, 2.5) || Math.hypot(x - THRONE.x - 5, z - THRONE.z) < 7 || this.spots.get(n)) {
+                continue;
+            }
+            Vec3 at = new Vec3(x, MIDDLE.y, z);
+            float yaw = -90 + random.nextInt(50) - 25;
+            Army.Man man = this.law.enlist(level, at, yaw, kit);
             if (man != null) {
                 man.post = at;
                 man.postYaw = yaw;
-                taken.add(at);
+                this.spots.set(n);
+                this.placed++;
+                put++;
             }
         }
         // Come here from the other end of the world, or past a skipped scene: the ground isn't loaded yet, and the rest follow with it.
-        this.owed = many - taken.size();
+        this.owed = many - this.placed;
+        if (put > 0) {
+            LOGGER.info("[Unstable] The army: {} of {}", this.placed, many);
+        }
     }
 
+    private final java.util.BitSet spots = new java.util.BitSet();
+    private int placed;
+
     private void owed(ServerLevel level) {
-        if (this.owed > 0 && this.age % 10 == 5) {
-            this.crowd(level, this.owed, 13);
+        if (this.owed > 0 && this.age % 3 == 1) {
+            this.crowd(level, this.placed + this.owed);
             for (Army.Man man : this.law.everyone()) {
                 man.post = null;
             }
@@ -215,9 +324,10 @@ final class Council extends Chapter {
     void begin(ServerLevel level, ServerPlayer player) {
         this.to(player, HOLD);
         if (this.law.standing() == 0) {
-            this.crowd(level, FIRST, 13);
+            this.crowd(level, FIRST);
         }
         this.lord(level);
+        this.mend(player);
         for (Army.Man man : this.law.everyone()) {
             man.post = null;
         }
@@ -243,10 +353,14 @@ final class Council extends Chapter {
             player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 260, 0, true, false, false));
         }
         this.stock(player);
+        this.wear(player);
+        if (!this.fenced) {
+            this.fence(level);
+        }
         if (this.step != CAPTURE) {
             this.keepIn(player);
         }
-        this.escape(level, player);
+        this.rescue(level, player);
         int hard = this.mission.hard();
         Army.Orders orders = this.law.orders;
         orders.engaged = 3 + hard * 2;
@@ -260,10 +374,7 @@ final class Council extends Chapter {
                 int over = HOLD_TICKS - this.age;
                 this.clock = Math.max(0, (over + 19) / 20);
                 this.count = this.law.fallen + " down";
-                this.goal = Goal.of("Hold the circle until help comes", "swords", "red");
-                if (this.law.standing() < FIRST - 10 && this.age % 6 == 0) {
-                    this.reinforce(level, 1);
-                }
+                this.goal = Goal.of("Hold out until help comes", "swords", "red");
                 this.talk();
                 if (over <= 0) {
                     this.mission.play(STRIKE);
@@ -272,10 +383,7 @@ final class Council extends Chapter {
             }
             case BATTLE -> {
                 this.clock = -1;
-                if (this.toCome > 0) {
-                    this.toCome -= this.reinforce(level, Math.min(8, this.toCome));
-                }
-                int men = this.law.standing() + this.toCome;
+                int men = this.law.standing();
                 this.count = this.law.fallen + " down";
                 this.goal = this.come == 0 ? Goal.of("Fight beside Wemmbu and FlameFrags", "swords", "red") : Goal.of("Break the Law\u2019s army \u00B7 " + men + " left", "swords", "red");
                 if (this.come < COMING.length && this.age >= COMING[this.come][0]) {
@@ -283,8 +391,8 @@ final class Council extends Chapter {
                     return;
                 }
                 this.shout();
+                this.nukes(level, player);
                 if (this.age > BATTLE_TICKS || men <= 40 && this.come >= COMING.length) {
-                    this.toCome = 0;
                     this.mission.play(SURRENDER);
                     return;
                 }
@@ -318,8 +426,8 @@ final class Council extends Chapter {
         if (this.age % 100 == 0) {
             StringBuilder kills = new StringBuilder();
             allies.forEach(hero -> kills.append(hero.who).append(' ').append(hero.kills).append('/').append(hero.most == Integer.MAX_VALUE ? 0 : hero.most).append(' '));
-            LOGGER.info("[Unstable] Mission 04: step {} age {} men {} ({} real) to come {} fell {} ms {} player hp {} at {} kills {}", this.step, this.age, this.law.standing(), this.law.men.size(),
-                    this.toCome, this.law.fallen, Math.round(this.law.spent / 1.0E6) / 100.0, Math.round(player.getHealth()), Math.round(player.position().distanceTo(MIDDLE)), kills);
+            LOGGER.info("[Unstable] Mission 04: step {} age {} men {} ({} real) fell {} ms {} player hp {} at {} kills {}", this.step, this.age, this.law.standing(), this.law.men.size(),
+                    this.law.fallen, Math.round(this.law.spent / 1.0E6) / 100.0, Math.round(player.getHealth()), Math.round(player.position().distanceTo(MIDDLE)), kills);
             this.law.spent = 0;
         }
     }
@@ -357,27 +465,75 @@ final class Council extends Chapter {
         this.mission.play(which);
     }
 
-    /** More of them, from the edge of the plaza in behind the rest. */
-    private int reinforce(ServerLevel level, int many) {
-        ItemStack[] kit = MissionKit.lawKit(level, 1, 1, true);
-        RandomSource random = level.getRandom();
-        int added = 0;
-        for (int i = 0; i < many; i++) {
-            double a = random.nextDouble() * Mth.TWO_PI, radius = 64 + random.nextDouble() * 14;
-            if (this.law.enlist(level, MIDDLE.add(Math.cos(a) * radius, 0, Math.sin(a) * radius), 0, kit) != null) {
-                added++;
-            }
+    /**
+     * Wemmbu's strikes in the battle itself, no scene: the rod comes out, the hook goes, it breaks, and four
+     * seconds after that the TNT's down, on whichever part of the field has the most of them left.
+     */
+    private void nukes(ServerLevel level, ServerPlayer player) {
+        Hero w = this.wemmbu;
+        if (w == null) {
+            return;
         }
-        return added;
+        if (this.nuke < 0) {
+            if (this.nuked < NUKES && this.age >= 40 + this.nuked * NUKE_EVERY) {
+                int best = -1;
+                double most = -1;
+                int[] near = this.law.about(Scars.STRIKES, 30);
+                for (int n = Scars.SCENE; n < Scars.STRIKES.length; n++) {
+                    Vec3 at = MIDDLE.add(Scars.STRIKES[n]);
+                    double worth = near[n] * (at.distanceTo(player.position()) < 26 ? 0.3 : 1);
+                    if ((this.used >> n & 1) == 0 && worth > most) {
+                        most = worth;
+                        best = n;
+                    }
+                }
+                this.nuke = best;
+                this.used |= 1 << best;
+                this.nuked++;
+                this.nukeAt = this.age;
+                w.cast(MIDDLE.add(Scars.STRIKES[best]).add(0, 30, 0), CAST + 6);
+                if (this.nuked == 1 || this.nuked % 5 == 0) {
+                    this.mission.say("Wemmbu", this.nuked == 1 ? "Oh, I\u2019ve got like TWENTY more of those." : this.nuked == NUKES ? "LAST ONE! Make it count!" : "ANOTHER ONE! Heads up!");
+                }
+            }
+            return;
+        }
+        int now = this.age - this.nukeAt;
+        Vec3 middle = MIDDLE.add(Scars.STRIKES[this.nuke]);
+        if (now == CAST) {
+            level.playSound(null, w.getX(), w.getY(), w.getZ(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 8.0F, 1.0F);
+            level.playSound(null, middle.x, middle.y + 30, middle.z, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 12.0F, 0.7F);
+        }
+        int since = now - CAST - FALL;
+        if (since == 0) {
+            int killed = this.law.blast(level, middle, 44, 900, w, STRUCK);
+            LOGGER.info("[Unstable] Strike {} of {}: {} caught", this.nuked, NUKES, killed);
+        }
+        if (since >= 0 && since < 14) {
+            this.crater(level, this.nuke, since);
+        } else if (since > 60) {
+            this.nuke = -1;
+        }
+    }
+
+    /** The floor goes as the TNT does, from the middle out. */
+    private void crater(ServerLevel level, int n, int since) {
+        double from = since * WAVE;
+        Vec3 middle = MIDDLE.add(Scars.STRIKES[n]);
+        this.scars.strike(level, n, from, from + WAVE);
+        this.law.ground.changed(middle, Math.min(42, from + WAVE + 1));
+        if (since % 3 == 0) {
+            double a = since * 2.4;
+            level.playSound(null, middle.x + Math.cos(a) * from, middle.y, middle.z + Math.sin(a) * from, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 14.0F,
+                    0.6F + level.getRandom().nextFloat() * 0.25F);
+        }
     }
 
     private void talk() {
         String[][] lines = {
-            {"300", "maz_35", "Okay, good news: they\u2019re definitely on their way. Probably. Keep swinging!"},
-            {"1100", "Law soldier", "How is this guy still standing?!"},
-            {"1900", "maz_35", "Quick update. They stopped for snacks."},
-            {"2700", "LettuceK", "Eight hundred of you. ONE of them. What am I looking at?"},
-            {"3300", "maz_35", "Thirty seconds! Uh. Maybe look up."},
+            {"160", "maz_35", "Okay, good news: they\u2019re definitely on their way. Probably. Keep swinging!"},
+            {"480", "LettuceK", "Four THOUSAND of you. ONE of them. What am I looking at?"},
+            {"800", "maz_35", "Twenty seconds! Uh. Maybe look up."},
         };
         if (this.said < lines.length && this.age > Integer.parseInt(lines[this.said][0])) {
             this.mission.say(lines[this.said][1], lines[this.said][2]);
@@ -387,8 +543,7 @@ final class Council extends Chapter {
 
     private void shout() {
         String[][] lines = {
-            {"120", "Wemmbu", "Catch your breath. That was only the first half."},
-            {"420", "FlameFrags", "Uh. Wemmbu? The ground\u2019s shaking."},
+            {"250", "FlameFrags", "There\u2019s SO many of them. This is the best day of my life."},
             {"900", "TheobaldTheBird", "Reloading. Somebody keep them off me!"},
             {"1700", "Wemmbu", "Flame, stop stealing my kills!"},
             {"2500", "TheG0DofWar", "Why are there MORE of them?!"},
@@ -423,61 +578,32 @@ final class Council extends Chapter {
         }
     }
 
+    /** The edge is a wall; this is only for whoever got round it somehow. */
     private void keepIn(ServerPlayer player) {
-        double dx = player.getX() - MIDDLE.x, dz = player.getZ() - MIDDLE.z;
-        double out = Math.hypot(dx, dz);
-        if (out > EDGE && this.age % 5 == 0) {
-            this.mission.shove(player, MIDDLE.x, MIDDLE.z, Math.min(2.0, 0.8 + (out - EDGE) * 0.1));
-            this.mission.hint(player, "You can\u2019t leave the circle");
-        }
-        if (out > EDGE + 14 || player.getY() < MIDDLE.y - 10) {
-            this.mission.move(player, this.on(this.mission.level(), MIDDLE.add(dx / out * (EDGE - 6), 0, dz / out * (EDGE - 6))), player.getYRot(), player.getXRot());
+        if (!inside(player.getX(), player.getZ(), -4) || player.getY() < MIDDLE.y - 14) {
+            this.mission.move(player, this.on(this.mission.level(), within(player.position(), 3)), player.getYRot(), player.getXRot());
         }
     }
 
     private void keepIn(Hero hero) {
-        double dx = hero.getX() - MIDDLE.x, dz = hero.getZ() - MIDDLE.z;
-        double out = Math.hypot(dx, dz);
-        if (out > EDGE + 2 && hero.mode == Hero.Mode.FIGHT) {
-            hero.setPos(MIDDLE.x + dx / out * (EDGE - 1), hero.getY(), MIDDLE.z + dz / out * (EDGE - 1));
+        if (hero.mode == Hero.Mode.FIGHT && !inside(hero.getX(), hero.getZ(), 1)) {
+            Vec3 at = within(hero.position(), 2);
+            hero.setPos(at.x, hero.getY(), at.z);
         }
     }
 
-    /** Under three hearts: a pearl, thrown for them, clear of the crowd. */
-    private void escape(ServerLevel level, ServerPlayer player) {
-        if (this.pearl > 0) {
-            if (--this.pearl == 0) {
-                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
-                this.mission.move(player, this.pearlTo, player.getYRot(), player.getXRot());
-                level.sendParticles(ParticleTypes.PORTAL, player.getX(), player.getY() + 1, player.getZ(), 40, 0.4, 0.9, 0.4, 0.4);
-                level.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
-                player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 2));
-                player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 60, 2));
-            }
+    /** Under three hearts: their breath back, where they stand, and a gust that throws whoever's on them off. */
+    private void rescue(ServerLevel level, ServerPlayer player) {
+        if (--this.breath > 0 || player.getHealth() > 6.0F || this.step == CAPTURE) {
             return;
         }
-        if (player.getHealth() > 6.0F || this.step == CAPTURE) {
-            return;
-        }
-        Vec3 best = MIDDLE;
-        double most = -1;
-        for (int i = 0; i < 12; i++) {
-            double a = i * Mth.TWO_PI / 12;
-            Vec3 at = player.position().add(Math.cos(a) * 24, 0, Math.sin(a) * 24);
-            if (at.subtract(MIDDLE).horizontalDistance() > EDGE - 6) {
-                continue;
-            }
-            double room = this.law.gap(at, 40);
-            if (room > most) {
-                most = room;
-                best = at;
-            }
-        }
-        this.pearlTo = this.on(level, best);
-        this.pearl = 9;
+        this.breath = 100;
         player.setHealth(Math.max(player.getHealth(), 6.0F));
-        level.playSound(null, player.blockPosition(), SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 1.0F, 1.0F);
-        this.mission.hint(player, "Pearled clear");
+        player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 3, true, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 3, true, false, false));
+        this.law.gust(player.position(), 7);
+        level.sendParticles(ParticleTypes.GUST_EMITTER_SMALL, player.getX(), player.getY() + 0.5, player.getZ(), 1, 0, 0, 0, 0);
+        level.playSound(null, player.blockPosition(), SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     @Override
@@ -525,7 +651,7 @@ final class Council extends Chapter {
     @Override
     @Nullable Vec3 anchor(int scene, int shot) {
         return switch (scene) {
-            case INTRO -> MIDDLE;
+            case INTRO -> shot == 3 ? THRONE.add(18, 0, 6) : GATEWAY;
             case STRIKE, FLAME -> ASIDE;
             case MORE, BIRDS, FIVE, JADEN, MINUTE, SLAIN -> MIDDLE.add(20, 0, 0);
             default -> null;
@@ -536,11 +662,14 @@ final class Council extends Chapter {
     void scene(ServerLevel level, ServerPlayer player, int scene, int shot, int time) {
         switch (scene) {
             case INTRO -> {
+                if (!this.fenced) {
+                    this.fence(level);
+                }
                 if (this.law.standing() == 0) {
-                    this.crowd(level, FIRST, 13);
+                    this.crowd(level, FIRST);
                     this.lord(level);
-                } else if (this.owed > 0 && time % 10 == 5) {
-                    this.crowd(level, this.owed, 13);
+                } else if (this.owed > 0 && time % 3 == 1) {
+                    this.crowd(level, this.placed + this.owed);
                 }
                 this.law.tick(level, player, List.of(), true);
             }
@@ -549,14 +678,22 @@ final class Council extends Chapter {
             case SURRENDER -> this.surrender(level, player, shot, time);
             case TAKEN -> this.taken(level, player, shot, time);
             default -> {
-                if (scene == MORE && this.toCome > 0) {
-                    this.toCome -= this.reinforce(level, Math.min(22, this.toCome));
-                } else if (scene == MORE && shot == 0 && time == 1) {
-                    this.toCome = REST;
-                }
                 this.others.scene(level, scene, shot, time);
                 this.law.tick(level, player, this.side(), true);
             }
+        }
+        // Whoever's being filmed is only sent to those near him: the unseen player goes along, however short the render distance.
+        Cinema.Shot[] shots = Cinema.SCENES[scene].shots();
+        String on = shots[Math.min(shot, shots.length - 1)].on();
+        Hero filmed = null;
+        for (Hero hero : new Hero[] {this.lettuce, this.wemmbu, this.flame, this.others.god}) {
+            filmed = hero != null && hero.who.title.equals(on) ? hero : filmed;
+        }
+        for (Hero hero : this.others.here.values()) {
+            filmed = hero.who.title.equals(on) ? hero : filmed;
+        }
+        if (filmed != null && time % 4 == 1 && Math.hypot(filmed.getX() - player.getX(), filmed.getZ() - player.getZ()) > 24) {
+            this.mission.follow(player, new Vec3(filmed.getX(), MIDDLE.y, filmed.getZ()));
         }
         for (Hero hero : this.side()) {
             hero.think(level);
@@ -624,16 +761,7 @@ final class Council extends Chapter {
                 this.lands(level, n, w);
             }
             if (n < this.struck && this.since[n] < 14) {
-                // The floor goes as the TNT does, from the middle out.
-                double from = this.since[n]++ * WAVE;
-                Vec3 middle = MIDDLE.add(Scars.STRIKES[n]);
-                this.scars.strike(level, n, from, from + WAVE);
-                this.law.ground.changed(middle, Math.min(42, from + WAVE + 1));
-                if (this.since[n] % 3 == 1) {
-                    double a = this.since[n] * 2.4;
-                    level.playSound(null, middle.x + Math.cos(a) * from, middle.y, middle.z + Math.sin(a) * from, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 14.0F,
-                            0.6F + level.getRandom().nextFloat() * 0.25F);
-                }
+                this.crater(level, n, this.since[n]++);
             }
         }
         this.law.tick(level, player, List.of(), true);
@@ -642,7 +770,7 @@ final class Council extends Chapter {
     private void lands(ServerLevel level, int n, @Nullable Hero by) {
         this.struck = n + 1;
         this.since[n] = 0;
-        int killed = this.law.blast(level, MIDDLE.add(Scars.STRIKES[n]), 44, 900, by, STRUCK[n]);
+        int killed = this.law.blast(level, MIDDLE.add(Scars.STRIKES[n]), 44, 900, by, STRUCK);
         LOGGER.info("[Unstable] Orbital strike {}: {} down", n + 1, killed);
     }
 
@@ -893,10 +1021,6 @@ final class Council extends Chapter {
             case TAKEN -> this.mission.passed(level, player);
             case MORE, BIRDS, FIVE, JADEN, MINUTE, SLAIN -> {
                 if (scene == MORE) {
-                    for (int tries = 0; tries < 40 && this.toCome > 0; tries++) {
-                        this.toCome -= this.reinforce(level, Math.min(60, this.toCome)); // skipped: they're here all the same
-                    }
-                    this.toCome = 0;
                 }
                 this.others.over(level, scene, this.age);
                 if (scene == MORE) {
@@ -933,9 +1057,12 @@ final class Council extends Chapter {
         this.wemmbu = null;
         this.flame = null;
         this.lettuce = null;
-        this.toCome = 0;
         this.owed = 0;
-        this.pearl = 0;
+        this.placed = 0;
+        this.spots.clear();
+        this.nuke = -1;
+        this.nuked = 0;
+        this.used = 0;
         this.clock = -1;
         this.count = "";
     }
@@ -947,10 +1074,12 @@ final class Council extends Chapter {
         this.age = 0;
         this.said = 0;
         this.lord(level);
-        this.mission.move(player, this.on(level, MIDDLE.add(6, 0, 0)), 90, 0);
+        this.mission.move(player, this.on(level, this.step == HOLD ? GATEWAY : at(500, 7, 286)), 90, 0);
+        this.fence(level);
+        this.mend(player);
         if (this.step == HOLD) {
             this.whole(level);
-            this.crowd(level, FIRST, 13);
+            this.crowd(level, FIRST);
             for (Army.Man man : this.law.everyone()) {
                 man.post = null;
             }
@@ -962,7 +1091,7 @@ final class Council extends Chapter {
             if (this.step == BATTLE) {
                 this.scars.strikes(level);
                 this.law.ground.forget();
-                this.crowd(level, 780, 9);
+                this.crowd(level, 1900);
                 for (Army.Man man : this.law.everyone()) {
                     man.post = null;
                 }
@@ -991,7 +1120,7 @@ final class Council extends Chapter {
         if (to == 10) {
             this.step = HOLD;
             this.clear(level);
-            this.crowd(level, FIRST, 13);
+            this.crowd(level, FIRST);
             this.lord(level);
             this.age = HOLD_TICKS - 40;
         } else if (to == 11) {

@@ -73,6 +73,45 @@ final class Prison extends Chapter {
     private static final int VENT_X = 396, VENT_Z = 292, VENT_TOP = 126;
     /** Wemmbu waits here, in his cell. */
     private static final Vec3 BUNK = at(416.5, 18, 299.5);
+    /** The way on foot to each gate from the one before it (the last: outside), a point every three steps ({@code tools/maps/walk.py}). */
+    private static final String[] WALKS = {
+        "267,18,292 264,18,292 261,18,292 258,18,292 255,18,292 252,18,292 251,18,290 251,18,287 251,18,284 251,18,281 251,18,278 251,20,275 251,23,272 251,26,269 251,29,266 251,32,263 251,35,260 251,37,257 252,37,255 255,37,255 257,37,255",
+        "257,37,255 260,37,255 263,37,255 266,37,255 269,37,255 272,37,255 275,37,255 278,37,255 281,37,255 284,37,255 287,37,255 290,37,255 293,37,255 293,37,255",
+        "293,37,255 295,37,256 298,37,256 300,37,257 303,37,257 304,37,259 305,37,261 308,37,261 311,37,261 314,37,261 317,37,261 320,37,261 323,37,261 326,37,261 329,37,261 332,37,261 335,37,261 338,37,261 341,37,261 344,37,261 347,37,261 347,37,264 347,40,267 346,42,269 345,43,267 344,45,265 341,46,265 338,46,265 335,46,265 332,46,265 329,46,265 326,46,265 324,46,264 324,46,261 324,46,258 324,46,255 324,46,252 324,46,249 324,46,246 326,46,245 329,46,245 332,46,245 335,46,245 338,47,245 341,47,245 344,47,245 347,47,245 347,47,245",
+        "347,47,245 349,47,244 350,47,242 353,47,242 356,47,242 358,47,243 358,47,246 357,47,248 354,47,248 352,47,247 352,50,244 353,52,242 356,55,242 358,57,243 358,60,246 357,62,248 354,65,248 351,67,248 351,69,245 351,72,242 351,72,241",
+        "351,72,241 353,72,242 356,75,242 358,77,243 358,80,246 357,82,248 354,85,248 352,87,247 352,90,244 352,92,241 355,94,241 358,97,241 359,97,241",
+        "359,97,241 358,97,243 358,100,246 357,102,248 354,105,248 352,107,247 352,110,244 352,112,241 355,114,241 358,117,241 359,117,241",
+        "359,117,241 362,117,241 364,117,241"
+    };
+    private int walkFor = -1;
+    private double[][] walk = {};
+
+    /** The next bit of the way, round the corners and up the right stairs; null once it's in plain reach. */
+    private @Nullable Vec3 along(int to, Vec3 me) {
+        if (to < 0 || to >= WALKS.length) {
+            return null;
+        }
+        if (this.walkFor != to) {
+            this.walkFor = to;
+            this.walk = java.util.Arrays.stream(WALKS[to].split(" ")).map(one -> java.util.Arrays.stream(one.split(",")).mapToDouble(Double::parseDouble).toArray()).toArray(double[][]::new);
+        }
+        int near = 0;
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < this.walk.length; i++) {
+            Vec3 at = at(this.walk[i][0] + 0.5, this.walk[i][1], this.walk[i][2] + 0.5);
+            double d = at.subtract(me).multiply(1, 3, 1).lengthSqr();
+            if (d < best) {
+                best = d;
+                near = i;
+            }
+        }
+        if (near >= this.walk.length - 4) {
+            return null;
+        }
+        double[] next = this.walk[near + 3];
+        return at(next[0] + 0.5, next[1] + 1.4, next[2] + 0.5);
+    }
+
     /** The way through, for the guards to come along: straight pieces between these. */
     private static final double[][] WAY = {
         {500, 18, 292.5}, {254.5, 18, 292.5}, {249.5, 18, 288.5}, {249.5, 37, 258.5}, {249.5, 37, 255.5}, {300.5, 37, 255.5}, {340.5, 37, 255.5}
@@ -364,7 +403,8 @@ final class Prison extends Chapter {
             this.outline(null);
         } else {
             this.waited = 0;
-            this.goal = Goal.to("Blow open: " + g.name, "stash", "red", mark, "Place TNT here").prompt(
+            Vec3 way = this.along(this.gate - 2, player.position());
+            this.goal = Goal.to("Blow open: " + g.name, "stash", "red", way == null ? mark : way, way == null ? "Place TNT here" : "This way").prompt(
                     player.position().distanceTo(mark) < 5 ? "Right Click \u2022 Place TNT in the red box" : "");
             this.outline(new Outline("tnt", mark.x - 0.5, g.ty, mark.z - 0.5, mark.x + 0.5, g.ty + 1, mark.z + 0.5, "PLACE TNT HERE"));
         }

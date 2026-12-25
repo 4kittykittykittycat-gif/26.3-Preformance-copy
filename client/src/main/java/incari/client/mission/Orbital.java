@@ -57,16 +57,23 @@ public final class Orbital {
     public static void submit(PoseStack poses, SubmitNodeCollector out, Vec3 camera) {
         double time = MissionClient.sceneTime(Cinema.ORBITAL, 0);
         if (time < 0) {
+            int one = MissionClient.nuke();
+            if (one >= 0) {
+                drop(poses, out, camera, Council.MIDDLE.add(Scars.STRIKES[one]), MissionClient.nukeTime());
+            }
             return;
         }
         for (int n = 0; n < Council.DROPS.length; n++) {
             Vec3 middle = Council.MIDDLE.add(Scars.STRIKES[n]);
-            double since = time - Council.DROPS[n];
-            if (since >= FUSE / 20.0) {
-                burst(poses, out, camera, middle, since - FUSE / 20.0);
-            } else if (since >= 0) {
-                fall(poses, out, camera, middle, since);
-            }
+            drop(poses, out, camera, middle, time - Council.DROPS[n]);
+        }
+    }
+
+    private static void drop(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double since) {
+        if (since >= FUSE / 20.0) {
+            burst(poses, out, camera, middle, since - FUSE / 20.0);
+        } else if (since >= 0) {
+            fall(poses, out, camera, middle, since);
         }
     }
 

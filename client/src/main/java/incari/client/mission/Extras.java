@@ -19,11 +19,11 @@ import org.jspecify.annotations.Nullable;
  */
 final class Extras {
 
-    static final int MOST = 1300;
+    static final int MOST = 4096;
     /** Ticks lying down before one's gone. */
     static final int DYING = 22;
     /** Ticks between what's sent. */
-    static final int EVERY = 3;
+    static final int EVERY = 4;
 
     static final class Extra extends Army.Man {
         final int slot;
@@ -35,6 +35,10 @@ final class Extras {
         /** His sword's on the ground: it's over. */
         boolean bare;
         int dying;
+        /** Caught by a blast: the ticks till it's his turn to go, or thrown so high that it's the landing that does it. */
+        int doom;
+        boolean plunge;
+        @Nullable LivingEntity by;
 
         Extra(int slot, int id, int name) {
             super(id);
@@ -62,6 +66,7 @@ final class Extras {
     final List<Extra> all = new ArrayList<>();
     private final boolean[] taken = new boolean[MOST];
     private int living;
+    private int free;
     private boolean told;
 
     Extras(Army army) {
@@ -73,13 +78,13 @@ final class Extras {
     }
 
     @Nullable Extra add(ServerLevel level, int id, int name, double x, double y, double z, float yaw) {
-        int slot = 0;
-        while (slot < MOST && this.taken[slot]) {
-            slot++;
+        int slot = this.free;
+        for (int looked = 0; this.taken[slot]; slot = (slot + 1) % MOST) {
+            if (++looked >= MOST) {
+                return null;
+            }
         }
-        if (slot == MOST) {
-            return null;
-        }
+        this.free = (slot + 1) % MOST;
         this.taken[slot] = true;
         Extra one = new Extra(slot, id, name);
         one.x = x;
@@ -103,6 +108,7 @@ final class Extras {
         this.all.clear();
         java.util.Arrays.fill(this.taken, false);
         this.living = 0;
+        this.free = 0;
     }
 
     void kill(Extra one) {
@@ -122,10 +128,21 @@ final class Extras {
                 level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, one.x, one.y + 0.4, one.z, 5, 0.3, 0.2, 0.3, 0.02);
                 continue;
             }
+            if (one.doom > 0 && --one.doom == 0) {
+                this.army.fell(one, one.by, false);
+            }
             if (one.air) {
                 this.fly(level, one);
-            } else if (one.dying == 0 && (tick + one.slot & 1) == 0) {
-                this.walk(level, one);
+                if (!one.air && one.plunge) {
+                    one.plunge = false;
+                    this.army.fell(one, one.by, true);
+                }
+            } else if (one.dying == 0 && one.doom == 0) {
+                // Those with nobody near think half as often, and take the longer step.
+                int every = one.rank == 99 && this.all.size() > 900 ? 4 : 2;
+                if ((tick + one.slot & every - 1) == 0) {
+                    this.walk(level, one, every);
+                }
             }
         }
     }
@@ -137,6 +154,12 @@ final class Extras {
         one.vx *= 0.95;
         one.vz *= 0.95;
         one.vy = (one.vy - 0.08) * 0.98;
+        if (!Council.inside(one.x, one.z, 1.5)) {
+            one.x -= one.vx * 1.6;
+            one.z -= one.vz * 1.6;
+            one.vx *= -0.3;
+            one.vz *= -0.3;
+        }
         if (one.vy < 0) {
             double floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
             if (Double.isNaN(floor) ? one.y < Council.MIDDLE.y - 8 : one.y <= floor) {
@@ -147,7 +170,7 @@ final class Extras {
     }
 
     /** Two ticks' walk, toward the place in the ranks (or where a scene has put it). */
-    private void walk(ServerLevel level, Extra one) {
+    private void walk(ServerLevel level, Extra one, int ticks) {
         LivingEntity prey = one.prey;
         Vec3 post = one.post;
         double px = prey == null ? one.x : prey.getX(), pz = prey == null ? one.z : prey.getZ();
@@ -162,7 +185,7 @@ final class Extras {
             wz = pz + Math.sin(one.angle) * one.radius - one.z;
         }
         double length = Math.hypot(wx, wz);
-        double speed = 2 * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.8 + one.slot % 7 * 0.05) : one.rank == 99 ? 0.2 : 0.13);
+        double speed = ticks * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.8 + one.slot % 7 * 0.05) : one.rank == 99 ? 0.2 : 0.13);
         if (length > (post != null ? 0.2 : 0.7)) {
             double run = Math.min(speed, length);
             wx = wx / length * run;
@@ -172,12 +195,12 @@ final class Extras {
             wz = 0;
         }
         double[] push = this.army.room(one.x, one.z, one);
-        wx += push[0] * 2;
-        wz += push[1] * 2;
+        wx += push[0] * ticks;
+        wz += push[1] * ticks;
         double floor = one.y;
         if (wx * wx + wz * wz > 1.0E-4) {
             double there = this.army.ground.column(level, Mth.floor(one.x + wx), Mth.floor(one.z + wz));
-            if (!Double.isNaN(there) && there - one.y < 2.6) {
+            if (!Double.isNaN(there) && there - one.y < 2.6 && Council.inside(one.x + wx, one.z + wz, 1)) {
                 one.x += wx;
                 one.z += wz;
                 floor = there;

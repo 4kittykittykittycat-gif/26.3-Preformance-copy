@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Fri, 25 Dec 2026 02:12:04 -0500
+Subject: [PATCH] client: Scenes without passers-by in the lens, and lighter
+ explosions for the player
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 268fa0a96bf54a9886115a3aa289184961036607..51ac7c2c7807aeba9bfc2d53c1748193bd741ffa 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -1294,3 +1294,3 @@
+         for (SectionRenderDispatcher.RenderSection section : this.visibleSections) {
+-            if (section.sectionMesh.get() != CompiledSectionMesh.UNCOMPILED) {
++            if (section.sectionMesh.get().hasRenderableLayers()) {
+                 into.add(section.getSectionNode());
+diff --git a/src/main/java/net/minecraft/server/level/ServerPlayer.java b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+index 168a967a634aead3fc9523bf2a247435b3b0bda7..7ba58d9c8436777a98c4f5fcc247c839e350b831 100644
+--- a/src/main/java/net/minecraft/server/level/ServerPlayer.java
++++ b/src/main/java/net/minecraft/server/level/ServerPlayer.java
+@@ -1009,3 +1009,3 @@
+                     ? false
+-                    : super.hurtServer(level, source, damage);
++                    : super.hurtServer(level, source, incari.client.mission.Mission.eased(source, damage)); // Incari
+             }
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index c94236e06b8fe53c6470efa2833a62a2e5d4cf5b..4627bf4e9d5ad50f16bebb9e651b38613b3a1686 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -2092,4 +2092,4 @@
+     public boolean shouldRenderAtSqrDistance(final double distance) {
+-        if (incari.client.mission.MissionClient.filming()) { // Incari: a scene shows everyone in it
+-            return true;
++        if (incari.client.mission.MissionClient.filming()) { // Incari: a scene shows everyone in it, but nobody who's got in front of the camera
++            return !incari.client.mission.MissionClient.unseen(this) && (distance > 6.0 || !incari.client.mission.MissionClient.passer(this));
+         }

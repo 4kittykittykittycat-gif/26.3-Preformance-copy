@@ -60,8 +60,8 @@ public final class Throng {
     private static @Nullable DynamicTexture texture;
     private static boolean broken;
     private static int drawn;
-    private static final GpuBufferSlice[] parts = new GpuBufferSlice[3];
-    private static final int[] each = new int[3];
+    private static final GpuBufferSlice[] parts = new GpuBufferSlice[8];
+    private static final int[] each = new int[8];
 
     private Throng() {}
 
@@ -155,6 +155,8 @@ public final class Throng {
         float k = (float) Mth.clamp((now - toldAt) / every, 0, 1.4);
         float ox = (float) (Council.MIDDLE.x - camera.x), oy = (float) (Council.MIDDLE.y - camera.y), oz = (float) (Council.MIDDLE.z - camera.z);
         GpuBuffer buffer = ring.currentBuffer();
+        boolean filming = Cinema.active();
+        org.joml.Vector3fc look = minecraft.gameRenderer.mainCamera().forwardVector();
         try (GpuBufferSlice.MappedView view = buffer.map(false, true)) {
             Std140Builder to = Std140Builder.intoBuffer(view.data());
             int most = ThrongShader.EACH * parts.length;
@@ -172,6 +174,13 @@ public final class Throng {
                 }
                 x[i] = nx;
                 z[i] = nz;
+                float ax = nx + ox, ay = y[i] + 1 + oy, az = nz + oz;
+                if (filming && ax * ax + ay * ay + az * az < 6) {
+                    continue; // in front of the camera
+                }
+                if (ax * look.x() + ay * look.y() + az * look.z() < 0.35F * Mth.sqrt(ax * ax + ay * ay + az * az) - 3) {
+                    continue; // behind, or well off to the side
+                }
                 int bits = flags[i] & 255, dying = bits >> 1 & 31;
                 float fall = dying == 0 ? 0 : Math.min(1, Mth.sqrt(Math.max(0.05F, (dying + k * every - 1) / 20.0F * 1.6F)));
                 to.putVec4(nx + ox, y[i] + oy, nz + oz, yaw[i] * Mth.DEG_TO_RAD);

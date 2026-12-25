@@ -73,14 +73,13 @@ public final class RealView {
     private int drawn;
     /** The pieces the game hasn't drawn itself, as of the last look. */
     private boolean[] wanted = new boolean[0];
-    private long looked;
     /** The council's floor, whose blocks the strikes take: each column's material, and the mesh of what's left of it. */
     private short @Nullable [] floor;
     private @Nullable GpuBuffer pit;
     private int pitQuads;
     private int[] pitRuns = new int[0];
     private int holes = -1;
-    private static final int AREA = 88, ACROSS = AREA * 2;
+    private static final int AREA = 120, ACROSS = AREA * 2;
 
     private RealView(Region region) {
         this.region = region;
@@ -434,11 +433,6 @@ public final class RealView {
         }
         now = view;
         view.dig(out, stage);
-        long time = net.minecraft.util.Util.getMillis();
-        if (time - view.looked > 60) {
-            view.looked = time;
-            view.choose();
-        }
     }
 
     private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet DRAWN = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
@@ -488,6 +482,8 @@ public final class RealView {
         if (land == null || land.mesh == null) {
             return;
         }
+        // By what's really about to be drawn this very frame: a camera that's just jumped leaves no gaps.
+        land.choose();
         land.aim(view, camera);
         float dx = (float) (land.region.x + land.left - camera.x), dy = (float) (land.bottom - camera.y), dz = (float) (land.region.z + land.top - camera.z);
         Matrix4f placed = new Matrix4f(view).translate(dx, dy, dz);

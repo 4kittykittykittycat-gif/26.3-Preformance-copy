@@ -53,7 +53,7 @@ final class Ground {
         if (known == UNKNOWN) {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
             int y = net.minecraft.util.Mth.floor(Council.MIDDLE.y);
-            if (Math.abs(x - Council.MIDDLE.x) > 120 || Math.abs(z - Council.MIDDLE.z) > 120 || !level.isLoaded(pos)) {
+            if (Math.abs(x - Council.MIDDLE.x) > 124 || Math.abs(z - Council.MIDDLE.z) > 124 || !level.isLoaded(pos)) {
                 return Double.NaN;
             }
             known = Float.NaN;

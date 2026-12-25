@@ -481,6 +481,21 @@ public final class MissionClient {
             }
         }
         if (!Cinema.script().travels()) {
+            // Whoever this shot's on isn't here yet: black, and the clock waits, rather than a picture of nobody.
+            Cinema.Shot on = Cinema.now();
+            boolean gone = on.on() != null && on.base(1.0F) == null;
+            if (gone && lostShot != on) {
+                lostShot = on;
+                lostSubject = Util.getMillis();
+                Cinema.hold();
+            }
+            if (lostSubject > 0) {
+                if (gone && Util.getMillis() - lostSubject < 3000) {
+                    return 1.0F;
+                }
+                lostSubject = 0;
+                Cinema.resume();
+            }
             return 0.0F;
         }
         int next = -1;
@@ -518,6 +533,16 @@ public final class MissionClient {
     /** The fade the game gives new ground, so that ground is only counted as there once it's all there. */
     static long solid(Minecraft minecraft) {
         return scenery() ? 0 : (long) (minecraft.options.chunkSectionFadeInTime().get() * 3300);
+    }
+
+    /** Someone who only happens to be there while a scene's filmed: not the player, and not whoever the shot's on. */
+    public static boolean passer(net.minecraft.world.entity.Entity one) {
+        return one instanceof net.minecraft.world.entity.decoration.Mannequin && !one.getName().getString().equals(Cinema.now().on());
+    }
+
+    /** The player's own body in the battle's scenes: it only waits near whoever they're on. */
+    public static boolean unseen(net.minecraft.world.entity.Entity one) {
+        return one instanceof LocalPlayer && (scene == Council.STRIKE || scene == Council.FLAME || scene >= Council.MORE);
     }
 
     /** Whether a scene's camera is up where the clouds are. */
@@ -738,12 +763,33 @@ public final class MissionClient {
 
     /** How far out each strike's hole reaches by now. */
     static double[] holes() {
-        double[] out = new double[Council.DROPS.length];
+        double[] out = new double[Scars.STRIKES.length];
         double time = sceneTime(Cinema.ORBITAL, 0);
         for (int n = 0; n < out.length; n++) {
-            out[n] = time >= 0 ? Math.max(0, time - Council.DROPS[n] - 4) * 20 * Council.WAVE : n < number(wire, "hole") ? 200 : 0;
+            out[n] = (number(wire, "hole") >> n & 1) != 0 && time < 0 ? 200
+                    : time >= 0 && n < Council.DROPS.length ? Math.max(0, time - Council.DROPS[n] - 4) * 20 * Council.WAVE : 0;
         }
         return out;
+    }
+
+    private static Cinema.@Nullable Shot lostShot;
+    private static long lostSubject;
+    private static int nuke = -1;
+    private static long nukeSince;
+
+    /** Which strike of the battle's is on its way down or going off, or -1. */
+    static int nuke() {
+        int now = wire.has("nuke") ? number(wire, "nuke") : -1;
+        if (now != nuke) {
+            nuke = now;
+            nukeSince = Util.getMillis();
+        }
+        return nuke;
+    }
+
+    /** Seconds since its rod broke. */
+    static double nukeTime() {
+        return (Util.getMillis() - nukeSince) / 1000.0;
     }
 
     static double sceneTime(Cinema.Script script, int shot) {

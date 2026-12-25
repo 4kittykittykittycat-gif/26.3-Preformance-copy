@@ -52,8 +52,8 @@ final class Deals {
                     "Welcome to the Golden Orchard! Fresh, shiny, and technically still fruit.",
                     "-I need golden apples. A lot of them.",
                     "Ooh, are those Law pickaxes? My orchard is nothing but rocks. Rocks!",
-                    "Two of those, and twenty golden apples are yours."},
-                new String[] {"Twenty of my best! Don't eat them all at once. I did. Never again."},
+                    "Two of those, and FOUR STACKS of golden apples are yours."},
+                new String[] {"Four stacks of my best! Don't eat them all at once. I did. Never again."},
                 new String[] {"Back already? Next harvest isn't ready yet, hon."},
                 List.of(law(Items.DIAMOND_PICKAXE))),
         new Shop("Kairo", "Rib & Plate", "kairo", at(657.5, 42, 1059.5), 180, at(657.5, 44, 1050), "Get the netherite chestplate at Rib & Plate",
@@ -70,8 +70,8 @@ final class Deals {
                     "You blinked. I like that. Most people run when they see the purple.",
                     "-I'm after ender pearls.",
                     "Everyone is after them. The Law bought me out for months and never paid.",
-                    "Two of their shields. I want to hang them upside down. Sixteen pearls."},
-                new String[] {"Sixteen. Throw them far, and never look down."},
+                    "Two of their shields. I want to hang them upside down. Sixteen pearls, and five stacks of wind charges."},
+                new String[] {"There. Throw them far, and never look down."},
                 new String[] {"The shields look perfect. Upside down, just like I said."},
                 List.of(law(Items.SHIELD))),
         new Shop("Twitchy Pete", "Nobody's House", "pete", at(732.5, 41, 1056.5), 125, at(727.5, 42.5, 1051), "Find the guy under the stilt house",
@@ -135,11 +135,19 @@ final class Deals {
 
     private Deals() {}
 
+    private static List<ItemStack> stacks(Item item, int many) {
+        List<ItemStack> all = new java.util.ArrayList<>();
+        for (int i = 0; i < many; i++) {
+            all.add(new ItemStack(item, 64));
+        }
+        return all;
+    }
+
     /** What a trader gives. */
     static List<ItemStack> goods(int shop, HolderLookup.Provider registries) {
         HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
         return switch (shop) {
-            case GROCER -> List.of(new ItemStack(Items.GOLDEN_APPLE, 20));
+            case GROCER -> stacks(Items.GOLDEN_APPLE, 4);
             case ARMORY -> {
                 ItemStack plate = armour(Items.NETHERITE_CHESTPLATE, enchantments);
                 plate.set(DataComponents.TRIM, new ArmorTrim(
@@ -147,7 +155,11 @@ final class Deals {
                         registries.lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(TrimPatterns.RIB)));
                 yield List.of(plate);
             }
-            case PEARLS -> List.of(new ItemStack(Items.ENDER_PEARL, 16));
+            case PEARLS -> {
+                List<ItemStack> all = new java.util.ArrayList<>(stacks(Items.WIND_CHARGE, 5));
+                all.add(new ItemStack(Items.ENDER_PEARL, 16));
+                yield all;
+            }
             case ALLEY -> List.of(armour(Items.DIAMOND_HELMET, enchantments), armour(Items.DIAMOND_LEGGINGS, enchantments),
                     armour(Items.DIAMOND_BOOTS, enchantments));
             case SMITH -> {

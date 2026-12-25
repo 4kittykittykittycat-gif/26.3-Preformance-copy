@@ -139,7 +139,7 @@ final class Hero extends Mannequin {
         this.who = who;
         this.foes = foes;
         this.ground = foes.ground;
-        Mission.introduce(this, "vip_" + who.skin);
+        Mission.introduce(this, who == Who.WEMMBU ? "vip_3" : "vip_" + who.skin); // his own skin, everywhere
         this.setCustomName(Component.literal(who.title));
         this.setCustomNameVisible(true);
         set(Attributes.MAX_HEALTH, 40.0);
@@ -463,6 +463,38 @@ final class Hero extends Mannequin {
         }
     }
 
+    private int casting;
+    private Vec3 castAt = Vec3.ZERO;
+
+    /** The rod out, the hook thrown up over a place, and it breaks (the strike's the council's to drop). */
+    void cast(Vec3 at, int ticks) {
+        this.casting = ticks;
+        this.castAt = at;
+    }
+
+    private boolean casts(ServerLevel level) {
+        if (this.casting <= 0) {
+            return false;
+        }
+        this.casting--;
+        this.halt();
+        this.face(this.castAt, 30);
+        if (this.casting > 6) {
+            this.hold(new ItemStack(Items.FISHING_ROD));
+        } else if (this.casting == 6) {
+            level.sendParticles(new net.minecraft.core.particles.ItemParticleOption(ParticleTypes.ITEM, net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.FISHING_ROD))),
+                    this.getX(), this.getEyeY() - 0.4, this.getZ(), 16, 0.2, 0.3, 0.2, 0.08);
+            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        } else if (this.casting == 0) {
+            this.hold(this.own());
+        }
+        if (this.casting == 18) {
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 3.0F, 0.8F);
+        }
+        return true;
+    }
+
     private void halt() {
         this.zza = 0;
         this.xxa = 0;
@@ -569,6 +601,9 @@ final class Hero extends Mannequin {
     // Fighting.
 
     private void fight(ServerLevel level) {
+        if (this.onGround() && this.casts(level)) {
+            return;
+        }
         if (this.eating > 0) {
             this.eat(level);
             return;

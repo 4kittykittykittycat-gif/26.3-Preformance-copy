@@ -270,7 +270,7 @@ final class Army implements CityPerson.Watcher {
 
     /** Him, real if he wasn't. */
     Man real(ServerLevel level, Man man) {
-        if (man instanceof Extras.Extra one && one.dying == 0) {
+        if (man instanceof Extras.Extra one && one.dying == 0 && one.doom == 0 && !one.plunge) {
             this.rise(level, one);
             return this.men.get(this.men.size() - 1);
         }
@@ -300,7 +300,7 @@ final class Army implements CityPerson.Watcher {
                     close = Math.min(close, one.off(this.focus) * 0.5);
                 }
                 one.far = close;
-                if (close < 15 * 15) {
+                if (close < 15 * 15 && one.doom == 0 && !one.plunge && !one.air) {
                     near.add(one);
                 }
             }
@@ -308,7 +308,7 @@ final class Army implements CityPerson.Watcher {
         near.sort(Comparator.comparingDouble(one -> one.far));
         for (Extras.Extra one : near) {
             boolean reach = one.far < 5.5 * 5.5;
-            if (rises >= (reach ? 12 : 4) || this.men.size() >= this.real && !reach) {
+            if (rises >= (reach ? 6 : 4) || this.men.size() >= this.real + (reach ? 24 : 0)) {
                 break;
             }
             this.rise(level, one);
@@ -455,11 +455,14 @@ final class Army implements CityPerson.Watcher {
     }
 
     /** One of the far ones is down: the same words, the same cry. */
-    private void fell(Extras.Extra one, @Nullable LivingEntity by) {
+    void fell(Extras.Extra one, @Nullable LivingEntity by, boolean landed) {
+        if (one.dying > 0) {
+            return;
+        }
         this.extras.kill(one);
         this.fallen++;
         this.changed = true;
-        Fallen.announce(Skins.name(one.name), by == null ? "blew up" : "was blown up by", by == null ? "" : by.getName().getString(), new Vec3(one.x, one.y, one.z));
+        Fallen.announce(Skins.name(one.name), landed ? by == null ? "fell from a high place" : "was doomed to fall by" : by == null ? "blew up" : "was blown up by", by == null ? "" : by.getName().getString(), new Vec3(one.x, one.y, one.z));
     }
 
     private void tellOf(Fighter man) {
@@ -468,6 +471,9 @@ final class Army implements CityPerson.Watcher {
 
     /** Who goes after whom, and everyone's place in the ranks. */
     private void muster(ServerPlayer player) {
+        if (this.orders.scatter && this.standing() > 1500 && this.tick % 20 != 1) {
+            return;
+        }
         if (this.orders.scatter) {
             this.loose(player);
             return;
@@ -583,15 +589,10 @@ final class Army implements CityPerson.Watcher {
 
     private void roam(Man man, LivingEntity toward) {
         double x = toward.getX() - man.x(), z = toward.getZ() - man.z(), d = Math.max(1, Math.hypot(x, z));
-        double lean = d > 30 ? 7 : d < 16 ? -3 : 1, a = this.dice.nextDouble() * Mth.TWO_PI, far = 4 + this.dice.nextDouble() * 11;
-        double gx = man.x() + x / d * lean + Math.cos(a) * far - Council.MIDDLE.x, gz = man.z() + z / d * lean + Math.sin(a) * far - Council.MIDDLE.z;
-        double out = Math.hypot(gx, gz);
-        if (out > 74) {
-            gx *= 70 / out;
-            gz *= 70 / out;
-        }
-        man.roamX = Council.MIDDLE.x + gx;
-        man.roamZ = Council.MIDDLE.z + gz;
+        double lean = d > 55 ? 26 : d > 30 ? 12 : d < 16 ? -3 : 1, a = this.dice.nextDouble() * Mth.TWO_PI, far = 4 + this.dice.nextDouble() * 11;
+        Vec3 to = Council.within(new Vec3(man.x() + x / d * lean + Math.cos(a) * far, man.y(), man.z() + z / d * lean + Math.sin(a) * far), 4);
+        man.roamX = to.x;
+        man.roamZ = to.z;
         Vec3 off = this.stage;
         if (off != null && this.onStage(man.roamX, man.roamZ)) {
             double sx = man.x() - off.x, sz = man.z() - off.z, s = Math.max(0.1, Math.hypot(sx, sz));
@@ -1056,6 +1057,31 @@ final class Army implements CityPerson.Watcher {
     }
 
     /** A blast among them: the nearest are killed, up to so many, the rest thrown. Returns how many it killed. */
+    /** How many stand about each of some places round the middle. */
+    int[] about(Vec3[] places, double radius) {
+        int[] many = new int[places.length];
+        for (Man man : this.everyone()) {
+            for (int i = 0; i < places.length; i++) {
+                double x = man.x() - Council.MIDDLE.x - places[i].x, z = man.z() - Council.MIDDLE.z - places[i].z;
+                if (x * x + z * z < radius * radius) {
+                    many[i]++;
+                }
+            }
+        }
+        return many;
+    }
+
+    /** Whoever's close is thrown off. */
+    void gust(Vec3 at, double radius) {
+        for (Fighter man : this.men) {
+            double x = man.x() - at.x, z = man.z() - at.z, d = Math.max(0.3, Math.hypot(x, z));
+            if (d < radius) {
+                double by = (1.2 - d / radius) * 0.9;
+                man.body.setDeltaMovement(x / d * by, 0.42, z / d * by);
+            }
+        }
+    }
+
     int blast(ServerLevel level, Vec3 at, double radius, float power, @Nullable LivingEntity by, int most) {
         int killed = 0;
         List<Man> caught = new ArrayList<>();
@@ -1082,9 +1108,24 @@ final class Army implements CityPerson.Watcher {
                 one.vz = az;
                 one.vy = up;
                 one.air = true;
-                if (killed < most && power * (0.35 + near) > 20) {
-                    this.fell(one, by);
+                if (killed < most && power * (0.35 + near) > 20 && one.doom == 0 && !one.plunge && one.dying == 0) {
                     killed++;
+                    one.by = by;
+                    if (radius > 20) {
+                        // Never all at once: from the middle out, as the TNT goes, each a little after the next; and
+                        // some are only thrown, a very long way up, and it's coming down that does it.
+                        double out = Math.sqrt(man.far);
+                        if (level.getRandom().nextInt(4) == 0) {
+                            one.plunge = true;
+                            one.vy = 1.7 + level.getRandom().nextDouble() * 1.5;
+                            one.vx *= 0.8;
+                            one.vz *= 0.8;
+                        } else {
+                            one.doom = 1 + (int) (out / Council.WAVE) + level.getRandom().nextInt(26);
+                        }
+                    } else {
+                        one.doom = 1 + level.getRandom().nextInt(7);
+                    }
                 }
             } else if (man instanceof Fighter fighter) {
                 fighter.body.setDeltaMovement(ax, up, az);

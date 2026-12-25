@@ -361,7 +361,7 @@ sleep:9000
 shot:build/ci-shots/99c-eight-hundred.png
 eval:window.__f = 0; window.__t = performance.now(); (function n() { window.__f++; requestAnimationFrame(n); })(); 'counting'
 sleep:6000
-eval:'eight hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:'four thousand men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
 eval:window.__unstable.dev('unstable dev chapter 4 10')
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('want to MOVE') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1200
@@ -388,11 +388,11 @@ sleep:3000
 shot:build/ci-shots/99h-insta-cart.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('ten')
 shot:build/ci-shots/99h-ten.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Half of them')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('hundred to go')
 sleep:1500
 shot:build/ci-shots/99h-half.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('hundred MORE')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('DENT')
 sleep:2500
 shot:build/ci-shots/99h-more.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Watch.')
@@ -403,7 +403,7 @@ sleep:5000
 shot:build/ci-shots/99i-battle.png
 eval:window.__f = 0; window.__t = performance.now(); 'counting'
 sleep:8000
-eval:'twelve hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:'thirty-five hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
 eval:window.__unstable.dev('unstable dev chapter 4 13')
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Spoke is here')
 shot:build/ci-shots/99i-five.png

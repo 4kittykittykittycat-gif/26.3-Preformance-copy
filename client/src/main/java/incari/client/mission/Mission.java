@@ -392,6 +392,11 @@ public final class Mission {
         START, new Vec3(0.5, 65, 98.5), new Vec3(0.5, 65, 25.5), new Vec3(-50.5, 65, -27.5), START
     };
 
+    /** The unseen player, along with whoever a scene's on. */
+    void follow(ServerPlayer player, Vec3 to) {
+        this.teleport(player, to, player.getYRot(), 0.0F);
+    }
+
     private void briefingShot(int shot) {
         Chapter chapter = this.chapter();
         if (this.scene >= 0) {
@@ -966,7 +971,7 @@ public final class Mission {
         chapter.sceneOver(level, player, over);
         if (this.stage == Stage.M3_BRIEF || this.stage == Stage.M4_BRIEF) {
             this.stage = this.stage == Stage.M3_BRIEF ? Stage.M3_PLAY : Stage.M4_PLAY;
-            this.teleport(player, chapter.start(), chapter == this.prison ? 0.0F : 270.0F, 0.0F);
+            this.teleport(player, chapter.start(), chapter == this.prison ? 0.0F : chapter == this.council ? 90.0F : 270.0F, 0.0F);
             chapter.begin(level, player);
             this.save();
         }
@@ -1460,7 +1465,16 @@ public final class Mission {
         return players.isEmpty() ? null : players.get(0);
     }
 
+    /** A tenth of an explosion is all the player ever feels: this campaign's full of them. */
+    public static float eased(net.minecraft.world.damagesource.DamageSource source, float damage) {
+        return instance != null && source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) ? damage * 0.1F : damage;
+    }
+
     private void joined(ServerLevel level, ServerPlayer player) {
+        net.minecraft.world.entity.ai.attributes.AttributeInstance falls = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FALL_DAMAGE_MULTIPLIER);
+        if (falls != null) {
+            falls.setBaseValue(0.2);
+        }
         player.setGameMode(GameType.ADVENTURE);
         if (!this.inventoryLive) {
             // The campaign's one inventory: the file's, exactly (edited in the menu, maybe); the kit
@@ -2150,6 +2164,7 @@ public final class Mission {
         }
         now.addProperty("scenes", this.scenes);
         now.addProperty("hole", this.council.holed());
+        now.addProperty("nuke", this.council.nuke());
         now.addProperty("finished", this.finished);
         String text = now.toString();
         if (text.equals(this.wire)) {

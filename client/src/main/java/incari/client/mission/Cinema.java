@@ -137,17 +137,17 @@ public final class Cinema {
     /** Mission 04's opening. */
     private static final Script SUMMIT = new Script(new Shot[] {
         new Shot(0.0, 6.4, snow(760, 175, 300), snow(620, 96, 290), snow(280, 62, 286), snow(300, 40, 286)),
-        new Shot(6.4, 11.4, snow(482, 46, 352), snow(462, 30, 336), snow(420, 8, 286), snow(420, 8, 286)),
-        new Shot(11.4, 17.6, snow(425.2, 8.7, 288.4), snow(423.6, 8.6, 287.6), snow(420, 8.5, 286), snow(420, 8.5, 286)),
+        new Shot(6.4, 11.4, snow(548, 30, 318), snow(538, 21, 304), snow(400, 8, 286), snow(400, 8, 286)),
+        new Shot(11.4, 17.6, snow(526.4, 8.9, 288.6), snow(525.0, 8.8, 287.8), snow(521.5, 8.5, 286), snow(521.5, 8.5, 286)),
         new Shot(17.6, 22.0, snow(357.0, 9.0, 289.0), snow(355.6, 8.8, 288.0), snow(352, 8.6, 286), snow(352, 8.6, 286)),
-        new Shot(22.0, 26.4, snow(416.0, 9.6, 281.6), snow(415.0, 10.4, 280.0), snow(424, 8.4, 290), snow(432, 8.0, 300)),
+        new Shot(22.0, 26.4, snow(531.0, 11.0, 291.0), snow(533.0, 12.6, 292.5), snow(516, 8.4, 285), snow(490, 8.0, 283)),
     }, 26.4, 27.8, new double[][] {{0.4, 6.1}, {6.6, 11.2}, {11.7, 14.3}, {14.6, 17.4}, {17.8, 21.8}, {22.2, 26.2}}, new String[] {
         "The northern council. The Law\u2019s whole army is here. So is LettuceK.",
         "Relax. Everyone\u2019s meeting us. Big army. Huge. They\u2019ll be standing right behind you.",
         "...",
         "Uhh. Okay. So everyone else was supposed to be here by now.",
-        "LettuceK|Eight hundred of us, and one of you. Did your friends get lost?",
-        "New plan! Hold them off. Three minutes. You\u2019ll be FINE. Probably.",
+        "LettuceK|FOUR THOUSAND of us, and one of you. Did your friends get lost?",
+        "New plan! Hold them off. One minute. You\u2019ll be FINE. Probably.",
     }, "THE NORTHERN COUNCIL");
 
     private static double strike(int shot) {
@@ -185,7 +185,7 @@ public final class Cinema {
         "FlameFrags|You two started without me?",
         "FlameFrags|Carts are loaded. Bow\u2019s lit. Watch this.",
         "FlameFrags|That\u2019s ten.",
-        "Wemmbu|Half of them left. Let\u2019s GO!",
+        "Wemmbu|That\u2019s four hundred. Only thirty-six hundred to go. Let\u2019s GO!",
     }, "", false, false);
 
     private static Vec3 end(double x, double y, double z) {
@@ -231,7 +231,7 @@ public final class Cinema {
         new Shot(4.2, 7.4, by(-4.6, 0.5, -1.6), by(-3.0, 1.0, -1.1), by(0, 1.2, 0), by(0, 1.35, 0), "TheG0DofWar"),
         new Shot(7.4, 10.4, by(2.6, 2.3, 1.7), by(4.4, 4.0, 2.6), by(-8, 1.0, 0), by(-40, 0, 0), "TheG0DofWar"),
     }, 10.4, 10.41, new double[][] {{0.5, 4.0}, {4.5, 7.2}, {7.6, 10.2}}, new String[] {
-        "Wemmbu|Oh, you have GOT to be kidding me. Seven hundred MORE?",
+        "Wemmbu|Four hundred down, and it didn\u2019t even make a DENT?",
         "TheG0DofWar|I turn my back for five minutes.",
         "TheG0DofWar|Nobody walks out of this circle. Nobody!",
     }, "", false, false);
@@ -419,7 +419,7 @@ public final class Cinema {
         k = k * k * (3 - 2 * k);
         Vec3 base = shot.base(partialTicks);
         if (base == null) {
-            base = lastBase;
+            base = lastBase == null || lastBase.lengthSqr() < 1 ? Council.MIDDLE.add(80, 1, 0) : lastBase;
         }
         lastBase = base;
         Vec3 at = shot.from.lerp(shot.to, k).add(base);
@@ -442,6 +442,17 @@ public final class Cinema {
         // Back in their own head: not looking at the inside of it.
         boolean outside = t < script.settle || target == null || at.distanceToSqr(target) > 1.2;
         camera.incariPose(at.x, at.y, at.z, yaw, pitch, outside);
+    }
+
+    /** The shot that's on. */
+    static Shot now() {
+        double t = time();
+        for (Shot one : script.shots) {
+            if (t < one.end) {
+                return one;
+            }
+        }
+        return script.shots[script.shots.length - 1];
     }
 
     private static @Nullable Shot liftedFor;

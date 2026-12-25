@@ -30,11 +30,18 @@ final class Scars {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** How far down a cart may dig: many on one spot make a pit, not a shaft. */
     private static final int DEEPEST = 4;
-    /** No cart breaks the floor farther out than this: the end's scenes are there. */
-    private static final double CARTS = 86;
-    private static final int REACH = 40, ACROSS = REACH * 2 + 1, AREA = 90;
-    /** Where the three strikes land, from the middle. */
-    static final Vec3[] STRIKES = {new Vec3(20, 0, 35), new Vec3(-40, 0, 0), new Vec3(20, 0, -35)};
+    private static final int REACH = 40, ACROSS = REACH * 2 + 1, AREA = 120;
+    /** Where strikes land, from the middle: the scene's three first. */
+    static final Vec3[] STRIKES = {
+        new Vec3(20, 0, 35), new Vec3(-40, 0, 0), new Vec3(20, 0, -35),
+        // Wemmbu's twenty in the battle, wherever the most of them are.
+        new Vec3(-72, 0, -84), new Vec3(-72, 0, -46), new Vec3(-76, 0, -6), new Vec3(-72, 0, 40), new Vec3(-72, 0, 82),
+        new Vec3(-34, 0, -88), new Vec3(-34, 0, -48), new Vec3(-34, 0, 46), new Vec3(-34, 0, 86), new Vec3(4, 0, -84),
+        new Vec3(2, 0, -52), new Vec3(-6, 0, 4), new Vec3(2, 0, 54), new Vec3(4, 0, 86), new Vec3(38, 0, -84),
+        new Vec3(46, 0, -52), new Vec3(40, 0, 2), new Vec3(46, 0, 50), new Vec3(38, 0, 82), new Vec3(-52, 0, 22)
+    };
+    /** How many of them are the scene's. */
+    static final int SCENE = 3;
     /** Eight carts' holes, eleven by eleven: how deep each column goes. */
     private static final String[] CARTED = {
         "0000000000000000000000000011110000001111100000111221100001122210000011222110000011111000000111110000000000000000000000000",
@@ -96,7 +103,7 @@ final class Scars {
             }
             for (int dy = -down; dy < down; dy++) {
                 BlockPos pos = middle.offset(x, dy, z);
-                if (pos.getY() > floor() - DEEPEST && Math.hypot(pos.getX() - Council.MIDDLE.x, pos.getZ() - Council.MIDDLE.z) < CARTS
+                if (pos.getY() > floor() - DEEPEST && Council.inside(pos.getX(), pos.getZ(), 2) && Math.hypot(pos.getX() - Council.FINALE.x, pos.getZ() - Council.FINALE.z) > 14
                         && !level.getBlockState(pos).isAir() && !level.getBlockState(pos).hasBlockEntity()) {
                     this.breaks(level, pos);
                 }
@@ -104,9 +111,9 @@ final class Scars {
         }
     }
 
-    /** How many of the three have landed. */
+    /** Which have landed. */
     int struck() {
-        return this.struck;
+        return this.struck; // a bit for each
     }
 
     /** How deep a strike's hole is in a column, by its place from that strike's middle. */
@@ -136,7 +143,7 @@ final class Scars {
 
     /** The nth strike's hole, the part of it between two distances from its middle. */
     void strike(ServerLevel level, int n, double from, double to) {
-        this.struck = Math.max(this.struck, n + 1);
+        this.struck |= 1 << n;
         BlockPos middle = BlockPos.containing(Council.MIDDLE.add(STRIKES[n]));
         int most = Math.min(REACH, Mth.ceil(to));
         for (int dz = -most; dz <= most; dz++) {
@@ -147,7 +154,7 @@ final class Scars {
                 }
                 for (int down = depth(dx, dz); down > 0; down--) {
                     BlockPos pos = middle.offset(dx, -down, dz);
-                    if (!level.getBlockState(pos).isAir()) {
+                    if (!level.getBlockState(pos).isAir() && Council.inside(pos.getX(), pos.getZ(), 1)) {
                         this.breaks(level, pos);
                     }
                 }
@@ -155,9 +162,9 @@ final class Scars {
         }
     }
 
-    /** All three, whole. */
+    /** The scene's three, whole. */
     void strikes(ServerLevel level) {
-        for (int n = 0; n < STRIKES.length; n++) {
+        for (int n = 0; n < SCENE; n++) {
             this.strike(level, n, 0, REACH + 1);
         }
     }
@@ -167,7 +174,7 @@ final class Scars {
         int most = 0;
         for (int n = 0; n < STRIKES.length; n++) {
             double x = dx - STRIKES[n].x, z = dz - STRIKES[n].z;
-            if (x * x + z * z < out[n] * out[n]) {
+            if (out[n] > 0 && x * x + z * z < out[n] * out[n]) {
                 most = Math.max(most, depth(Mth.floor(x), Mth.floor(z)));
             }
         }
@@ -211,7 +218,7 @@ final class Scars {
 
     private static int put(ServerLevel level, BlockPos pos) {
         BlockState was = Region.COUNCIL.block(pos.getX(), pos.getY(), pos.getZ());
-        if (level.getBlockState(pos) == was || was.hasBlockEntity()) {
+        if (level.getBlockState(pos) == was || level.getBlockState(pos).is(Blocks.BARRIER) || was.hasBlockEntity()) {
             return 0;
         }
         level.setBlock(pos, was, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
