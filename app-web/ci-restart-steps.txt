@@ -247,10 +247,10 @@ shot:build/ci-shots/95b-free-roam.png
 # Two blows at someone with others looking on bring the Law, fifty strong, in a ring.
 eval:window.__unstable.dev('unstable dev at 640 43 1031')
 sleep:9000
-# The netherite sword, wherever the first run's rearranging left it (a bare hand only gets an "Ow!").
+# The netherite sword, wherever the first run's rearranging left it (a bare hand only gets an "Ow!"); hotbar 1 is on Z here.
 key:Digit8
 sleep:600
-eval:(() => { const n = +/(\d)=netherite_swordx1/.exec(JSON.parse(window.__unstable.lastHud || '{}').inv)[1] + 1; const to = document.querySelector('canvas') || document.body; for (const type of ['keydown', 'keyup']) to.dispatchEvent(new KeyboardEvent(type, {code: 'Digit' + n, key: String(n), keyCode: 48 + n, which: 48 + n, bubbles: true, cancelable: true})); return 'slot ' + n; })()
+eval:(() => { const n = +/(\d)=netherite_swordx1/.exec(JSON.parse(window.__unstable.lastHud || '{}').inv)[1] + 1; const to = document.querySelector('canvas') || document.body; for (const type of ['keydown', 'keyup']) to.dispatchEvent(new KeyboardEvent(type, {code: n === 1 ? 'KeyZ' : 'Digit' + n, key: n === 1 ? 'z' : String(n), keyCode: n === 1 ? 90 : 48 + n, which: n === 1 ? 90 : 48 + n, bubbles: true, cancelable: true})); return 'slot ' + n; })()
 sleep:600
 until:/ (\d)=netherite_swordx1 .*sel=\1/.test(' ' + JSON.parse(window.__unstable.lastHud || '{}').inv)
 eval:window.__city = JSON.parse(window.__unstable.lastHud || '{}').inv
