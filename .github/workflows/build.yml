@@ -123,6 +123,21 @@ jobs:
             -Pweb.out="$PWD/app-web/build/web-single" -Pweb.html="$PWD/dist/minecraft.html"
           ls -la dist/
 
+      # Before the checks: the file can be played while they run.
+      - name: Encrypt
+        run: |
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BUILD_PASSWORD \
+            -in dist/minecraft.html -out dist/minecraft.html.enc
+          ls -la dist/
+
+      - name: Attach the encrypted build to this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-26.3-singleplayer-encrypted
+          path: dist/minecraft.html.enc
+          retention-days: 7
+          if-no-files-found: error
+
       # Plays the file in headless Chrome (SwiftShader): the Unstable SMP menu at several window
       # sizes, a skin upload, then Start Your Journey into the story world (app-web/ci-steps.txt).
       # A failure here doesn't stop the build from being attached.
@@ -197,18 +212,3 @@ jobs:
             commit -qm "Browser check for ${{ github.sha }} (run ${{ github.run_number }})"
           git push -fq "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-results
           echo "Published to the ci-results branch: $(ls *.png 2>/dev/null | wc -l) screenshots"
-
-      - name: Encrypt
-        run: |
-          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BUILD_PASSWORD \
-            -in dist/minecraft.html -out dist/minecraft.html.enc
-          rm dist/minecraft.html
-          ls -la dist/
-
-      - name: Attach the encrypted build to this run
-        uses: actions/upload-artifact@v4
-        with:
-          name: minecraft-26.3-singleplayer-encrypted
-          path: dist/minecraft.html.enc
-          retention-days: 7
-          if-no-files-found: error
