@@ -59,31 +59,56 @@ public final class Orbital {
         if (time < 0) {
             int one = MissionClient.nuke();
             if (one >= 0) {
-                drop(poses, out, camera, Council.MIDDLE.add(Scars.STRIKES[one]), MissionClient.nukeTime());
+                drop(poses, out, camera, one, MissionClient.nukeTime());
             }
             return;
         }
         for (int n = 0; n < Council.DROPS.length; n++) {
-            Vec3 middle = Council.MIDDLE.add(Scars.STRIKES[n]);
-            drop(poses, out, camera, middle, time - Council.DROPS[n]);
+            drop(poses, out, camera, n, time - Council.DROPS[n]);
         }
     }
 
-    private static void drop(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double since) {
+    /** How far under the yard's floor each TNT comes down, by strike: where there's been one before, there's a hole. */
+    private static final float[][] UNDER = new float[Scars.STRIKES.length][];
+    private static final double[] SEEN = new double[Scars.STRIKES.length];
+
+    private static float[] under(int n, double since) {
+        if (UNDER[n] == null || since < SEEN[n]) {
+            double[] holes = MissionClient.holesBefore();
+            float[] under = new float[ANGLES.length];
+            int at = 0;
+            for (int ring = 0; ring < COUNT.length; ring++) {
+                double away = SPEED[ring] * OUT[FUSE];
+                for (int i = 0; i < COUNT[ring]; i++, at++) {
+                    under[at] = Scars.depth(Math.floor(Scars.STRIKES[n].x + Math.cos(ANGLES[at]) * away), Math.floor(Scars.STRIKES[n].z + Math.sin(ANGLES[at]) * away), holes);
+                }
+            }
+            UNDER[n] = under;
+        }
+        SEEN[n] = since;
+        return UNDER[n];
+    }
+
+    private static void drop(PoseStack poses, SubmitNodeCollector out, Vec3 camera, int n, double since) {
+        if (since < 0) {
+            SEEN[n] = 1.0E9; // looked at afresh as it falls
+            return;
+        }
+        Vec3 middle = Council.MIDDLE.add(Scars.STRIKES[n]);
+        float[] under = under(n, since);
         if (since >= FUSE / 20.0) {
-            burst(poses, out, camera, middle, since - FUSE / 20.0);
+            burst(poses, out, camera, middle, under, since - FUSE / 20.0);
         } else if (since >= 0) {
-            fall(poses, out, camera, middle, since);
+            fall(poses, out, camera, middle, under, since);
         }
     }
 
-    private static void fall(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double seconds) {
+    private static void fall(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, float[] under, double seconds) {
         double ticks = seconds * 20;
         int whole = (int) ticks;
         double part = ticks - whole;
         double fall = Mth.lerp(part, FALL[whole], FALL[whole + 1]), slide = Mth.lerp(part, OUT[whole], OUT[whole + 1]);
-        double floor = middle.y;
-        double y = Math.max(floor, floor + 70 + fall);
+        float high = (float) (70 + fall);
         float left = (float) (FUSE - ticks);
         // As a lit TNT: swelling at the very end, and white every other five ticks.
         float g = 1 - Mth.clamp((left + 1) / 10.0F, 0, 1);
@@ -96,7 +121,7 @@ public final class Orbital {
             }
         }
         poses.pushPose();
-        poses.translate(middle.x - camera.x, y - camera.y, middle.z - camera.z);
+        poses.translate(middle.x - camera.x, middle.y - camera.y, middle.z - camera.z);
         for (int face = 0; face < 3; face++) {
             int which = face;
             out.submitCustomGeometry(poses, FACES[face], (pose, to) -> {
@@ -105,10 +130,10 @@ public final class Orbital {
                 for (int ring = 0; ring < COUNT.length; ring++) {
                     double away = SPEED[ring] * slide;
                     for (int i = 0; i < COUNT[ring]; i++) {
-                        float a = ANGLES[at++];
+                        float deep = under[at], a = ANGLES[at++];
                         float x = (float) (Math.cos(a) * away), z = (float) (Math.sin(a) * away);
                         // A little of each one's own height, so the rings aren't flat sheets.
-                        float low = (at * 37 % 11 - 5) * 0.06F;
+                        float low = Math.max(-deep, high) + (at * 37 % 11 - 5) * 0.06F;
                         box(pose, to, which, x - r, low, z - r, x + r, low + 2 * r, z + r, overlay);
                     }
                 }
@@ -159,7 +184,7 @@ public final class Orbital {
      * lifetimes, scattered up to four blocks round it over eight ticks), drawn together since the game's
      * particles can't hold a thousand explosions. Outward from the middle, as the floor goes ({@link Council#WAVE}).
      */
-    private static void burst(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double seconds) {
+    private static void burst(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, float[] under, double seconds) {
         double ticks = seconds * 20;
         if (ticks > SPEED[SPEED.length - 1] * OUT[FUSE] / Council.WAVE + GOING + 12) {
             return;
@@ -182,7 +207,7 @@ public final class Orbital {
                     float life = all[at + 4];
                     if (t >= 0 && t < life && (int) (t * 16 / life) == which) {
                         int c = (int) all[at + 5];
-                        puff(pose, to, eye, all[at], all[at + 1], all[at + 2], 4.0, 0xFF000000 | c << 16 | c << 8 | c);
+                        puff(pose, to, eye, all[at], all[at + 1] - under[at / (6 * PUFFS)], all[at + 2], 4.0, 0xFF000000 | c << 16 | c << 8 | c);
                     }
                 }
             });

@@ -75,6 +75,12 @@ public final class FarView {
         return region == null || (land(region) != null || LANDS.containsKey(region)) && RealView.ready(region);
     }
 
+    /** Whether the map's own land stands in for whatever ground isn't built yet, seen from here: then there's nothing to wait for. */
+    static boolean whole(Vec3 from) {
+        Region region = region(from);
+        return region != null && !(region == Region.PRISON && from.y < 100) && RealView.ready(region) && RealView.covers(region, region.x + region.width / 2, region.z + region.depth / 2, 1);
+    }
+
     /** Each frame, once the camera's in place. */
     public static void prepare(Vec3 camera) {
         on = false;

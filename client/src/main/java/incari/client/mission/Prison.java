@@ -936,9 +936,8 @@ final class Prison extends Chapter {
     @Nullable Vec3 anchor(int scene, int shot) {
         return switch (scene) {
             case INTRO -> switch (shot) {
-                case 0 -> at(296.5, 118, 30.5);
-                case 1 -> at(300.5, 122, 150.5);
-                case 2 -> at(398.5, 18, 292.5);
+                // The land over the first two is the map's own; only the cell has to be there, so he's there from the start.
+                case 0, 1, 2 -> at(398.5, 18, 292.5);
                 default -> BACK[SNEAK];
             };
             case AWAY -> BACK[SNEAK];

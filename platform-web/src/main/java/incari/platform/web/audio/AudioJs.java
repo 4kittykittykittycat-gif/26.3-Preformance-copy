@@ -107,10 +107,18 @@ final class AudioJs {
 
     // --- The device --------------------------------------------------------------------------
 
-    /** The device's master gain, into the page's output. */
+    /**
+     * The device's master gain, into the page's output through a limiter: dozens of loud sounds at once
+     * would otherwise add up past full scale and crackle. The compressor makes up the gain it expects to
+     * take (Web Audio's own formula, 3.4 dB at these settings), so that's taken off again behind it and
+     * anything quieter than the threshold sounds as it did.
+     */
     @JSBody(
             params = {"ctx", "hrtf"},
-            script = "var m = ctx.createGain(); m.connect(ctx.destination); globalThis.incariAudio.master = m;"
+            script = "var m = ctx.createGain(), c = ctx.createDynamicsCompressor(), g = ctx.createGain();"
+                    + " c.threshold.value = -6; c.knee.value = 0; c.ratio.value = 20; c.attack.value = 0.002; c.release.value = 0.2;"
+                    + " g.gain.value = Math.pow(10, -5.7 * 0.6 / 20); m.connect(c); c.connect(g); g.connect(ctx.destination);"
+                    + " globalThis.incariAudio.master = m;"
                     + " return { ctx: ctx, master: m, hrtf: hrtf };")
     static native JSObject createBus(JSObject ctx, boolean hrtf);
 

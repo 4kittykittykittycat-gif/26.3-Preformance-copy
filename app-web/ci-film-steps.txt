@@ -156,7 +156,9 @@ shot:build/ci-shots/F04-away-06.png
 sleep:250
 shot:build/ci-shots/F04-away-07.png
 sleep:250
+sleep:9000
 eval:window.__unstable.dev('unstable dev chapter 4 -1')
+sleep:3000
 sleep:1500
 until:JSON.parse(window.__unstable.lastHud || '{}').cine && JSON.parse(window.__unstable.lastHud || '{}').caption && !JSON.parse(window.__unstable.lastHud || '{}').fade
 shot:build/ci-shots/F05-summit-00.png

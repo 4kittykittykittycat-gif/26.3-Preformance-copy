@@ -179,7 +179,7 @@ public final class Mission {
     private @Nullable ServerPlayer lastPlayer;
     /** Died: the next live player entity goes back to the stage's checkpoint. */
     private boolean died;
-    private Vec3 briefAnchor = START;
+    private Vec3 briefAnchor = HALFWAY;
     private Vec3 safe = START;
     private int patrolTick;
     /** The sentry's call: ticks until the patroller joins (the sentry fights at once). */
@@ -384,12 +384,12 @@ public final class Mission {
     }
 
     /**
-     * Where the unseen player stands during each briefing shot, so the server sends the client that
-     * shot's terrain: the bridge, the road before the gate, the courtyard before the vault, the
-     * back-left awning, and back at the start.
+     * Where the unseen player stands during each briefing shot: on the road, halfway between all of
+     * them, so the whole outpost is there before the first and nothing's waited for at a cut.
      */
+    private static final Vec3 HALFWAY = new Vec3(0.5, 65, 66.5);
     private static final Vec3[] BRIEF_ANCHORS = {
-        START, new Vec3(0.5, 65, 98.5), new Vec3(0.5, 65, 25.5), new Vec3(-50.5, 65, -27.5), START
+        HALFWAY, HALFWAY, HALFWAY, HALFWAY, HALFWAY
     };
 
     /** The unseen player, along with whoever a scene's on. */
@@ -1908,6 +1908,7 @@ public final class Mission {
         this.command("setblock -51 67 -48 minecraft:air");
         this.putBook(level);
         this.stage = Stage.BRIEF;
+        this.briefAnchor = HALFWAY;
         this.briefAnchor = START;
         this.guards.spawn(level, this.guardsDown);
         player.setHealth(player.getMaxHealth());
@@ -2203,6 +2204,7 @@ public final class Mission {
         this.guards.clear(level);
         this.removeBooks(level, player);
         this.stage = Stage.BRIEF;
+        this.briefAnchor = HALFWAY;
         this.briefAnchor = START;
         this.down.clear();
         this.guardsDown.clear();

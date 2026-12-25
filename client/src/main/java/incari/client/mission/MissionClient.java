@@ -220,6 +220,7 @@ public final class MissionClient {
         int count = number(wire, "scenes");
         if (called >= 0 && count != sceneSeen) {
             sceneSeen = count;
+            chained = 0;
             scene = Math.min(called, Cinema.SCENES.length - 1);
             briefingDone = false;
             briefingStarted = false;
@@ -254,12 +255,17 @@ public final class MissionClient {
             hud.addProperty("cine", true); // under black until the first shot's ground is drawn
             hud.addProperty("fade", 1.0F);
             hud.addProperty("wait", told || opening);
+            Cinema.peek(opening && scene < 0 ? null : next);
             if (minecraft.gui.screen() instanceof PauseMenuScreen) {
                 // Opened under the black (the window lost the mouse): it would stop the world that's being waited for.
                 minecraft.gui.setScreen(null);
             }
         }
         // The briefing.
+        if (stage == Mission.Stage.BRIEF.ordinal() && !briefingDone && near8 == 0 && minecraft.options.renderDistance().get() < 8) {
+            near8 = minecraft.options.renderDistance().get();
+            minecraft.options.renderDistance().set(8);
+        }
         if (briefing && !briefingDone) {
             long waited = Util.getMillis() - worldAt;
             boolean begin;
@@ -272,7 +278,7 @@ public final class MissionClient {
                 Vec3 stand = told ? city ? City.START : Mission.START : null;
                 boolean drawn = drawn(minecraft, next, 0) && (stand == null || player.position().distanceTo(stand) < 400);
                 boolean dense = next != Cinema.OUTPOST;
-                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 14_000 : drawn || framesInWorld > 240 || waited > 15000);
+                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 14_000 : drawn || waited > 15000);
             }
             if (!briefingStarted && begin) {
                 // Whatever's open under the black (the pause menu, from a window that lost the mouse) can't
@@ -307,6 +313,11 @@ public final class MissionClient {
             }
         } else if (Cinema.active()) {
             finishBriefing(minecraft);
+        }
+        if (!hud.has("cine") && Util.getMillis() < chained) {
+            // Straight on into the next scene, which the server's about to call for: no glimpse of the game between them.
+            hud.addProperty("cine", true);
+            hud.addProperty("fade", 1.0F);
         }
         lastBriefed |= hud.has("cine") && briefingStarted;
         talk(minecraft, hud);
@@ -518,7 +529,7 @@ public final class MissionClient {
         }
         if (Cinema.held()) {
             long held = Util.getMillis() - holdStarted;
-            if (held > (Cinema.script() == Cinema.OUTPOST ? 4000 : 5_000) || (held > 600 && drawn(minecraft, Cinema.script(), next))) {
+            if (held > (Cinema.script() == Cinema.OUTPOST ? 2000 : 4000) || (held > 150 && drawn(minecraft, Cinema.script(), next))) {
                 Cinema.resume();
             }
             return 1.0F;
@@ -542,7 +553,7 @@ public final class MissionClient {
 
     /** The player's own body in the battle's scenes: it only waits near whoever they're on. */
     public static boolean unseen(net.minecraft.world.entity.Entity one) {
-        return one instanceof LocalPlayer && (scene == Council.STRIKE || scene == Council.FLAME || scene >= Council.MORE);
+        return one instanceof LocalPlayer && (Cinema.active() && Cinema.script() == Cinema.OUTPOST || scene == Council.STRIKE || scene == Council.FLAME || scene >= Council.MORE);
     }
 
     /** Whether a scene's camera is up where the clouds are. */
@@ -561,13 +572,24 @@ public final class MissionClient {
             return view.base(1.0F) != null; // someone close up: their ground's whatever is there
         }
         if (script == Cinema.OUTPOST) {
-            return minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(view.lookFrom()), solid(minecraft));
+            // From just before the camera to as far as it looks.
+            Vec3 far = view.lookFrom().subtract(view.from());
+            for (double along : shot == 0 ? new double[] {0.35, 0.7, 1, 1.7} : new double[] {1}) {
+                Vec3 at = view.from().add(far.scale(along));
+                if (!minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at), solid(minecraft)) || !minecraft.levelRenderer.isSectionCompiledAndVisible(BlockPos.containing(at.x, 62, at.z), solid(minecraft))) {
+                    return false;
+                }
+            }
+            return true;
         }
         // What's near the camera: farther off, the far view stands in for the ground (FarView).
         double reach = Mth.clamp(view.from().distanceTo(view.lookFrom()), 44, 70);
         Vec3 way = view.lookFrom().subtract(view.from()).normalize();
         if (!FarView.ready(view.from())) {
             return false;
+        }
+        if (FarView.whole(view.from())) {
+            return script != Cinema.SUMMIT || shot != 3 || Cinema.find("LettuceK") != null;
         }
         // Ground past what the server sends round the player never comes: the far view is all there'll be of it.
         LocalPlayer player = minecraft.player;
@@ -757,11 +779,27 @@ public final class MissionClient {
 
     /** Which scene is playing, and how far into its shot (seconds), for what's drawn only in scenes (Orbital). */
     /** A scene's on: everyone in it is drawn however far off they are, and nothing of the game's own edges shows. */
+    /** Whether a scene's people stand in daylight on land whose own light hasn't come yet. */
+    public static boolean daylit() {
+        return Cinema.active() && scenery() && FarView.whole(Minecraft.getInstance().gameRenderer.mainCamera().position());
+    }
+
     public static boolean filming() {
         return Cinema.active();
     }
 
     /** How far out each strike's hole reaches by now. */
+    /** The holes there already are, without whichever's being made. */
+    static double[] holesBefore() {
+        double[] out = new double[Scars.STRIKES.length];
+        if (sceneTime(Cinema.ORBITAL, 0) < 0) {
+            for (int n = 0; n < out.length; n++) {
+                out[n] = (number(wire, "hole") >> n & 1) != 0 ? 200 : 0;
+            }
+        }
+        return out;
+    }
+
     static double[] holes() {
         double[] out = new double[Scars.STRIKES.length];
         double time = sceneTime(Cinema.ORBITAL, 0);
@@ -772,6 +810,10 @@ public final class MissionClient {
         return out;
     }
 
+    /** Until when the screen stays black for a scene that follows this one at once. */
+    private static long chained;
+    /** The render distance to go back to after the first briefing, which needs all of the outpost at once. */
+    private static int near8;
     private static Cinema.@Nullable Shot lostShot;
     private static long lostSubject;
     private static int nuke = -1;
@@ -1061,6 +1103,11 @@ public final class MissionClient {
             return;
         }
         briefingDone = true;
+        chained = Cinema.script() == Cinema.ORBITAL || Cinema.script() == Cinema.SENT ? Util.getMillis() + 4000 : 0;
+        if (near8 > 0) {
+            minecraft.options.renderDistance().set(near8);
+            near8 = 0;
+        }
         Cinema.stop();
         if (minecraft.gui.screen() instanceof CutsceneScreen) {
             minecraft.gui.setScreen(null);
@@ -1081,6 +1128,11 @@ public final class MissionClient {
         }
         briefingDone = false;
         briefingStarted = false;
+        chained = 0;
+        if (near8 > 0) {
+            minecraft.options.renderDistance().set(near8);
+            near8 = 0;
+        }
         sentShot = 0;
         heldShot = 0;
         passedAt = 0;

@@ -27,6 +27,12 @@ class SmallSoundsTest {
     }
 
     @Test
+    void leavesTheWithersSpawnAsItIs() {
+        assertThat(SmallSounds.whole("minecraft/sounds/mob/wither/spawn.ogg")).isTrue();
+        assertThat(SmallSounds.whole("minecraft/sounds/mob/wither/hurt1.ogg")).isFalse();
+    }
+
+    @Test
     void encodesSmallerOnceAndKeepsTheResult() throws Exception {
         assumeTrue(SmallSounds.available(), "ffmpeg with libvorbis");
         Path objects = dir.resolve("assets/objects");

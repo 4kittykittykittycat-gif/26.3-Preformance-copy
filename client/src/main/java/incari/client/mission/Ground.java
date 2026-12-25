@@ -28,7 +28,7 @@ final class Ground {
 
     // Open ground, one height a column: what's under the sky at the council, craters and all.
 
-    private static final int SPAN = 256;
+    private static final int SPAN = 512;
     private static final float UNKNOWN = Float.NEGATIVE_INFINITY;
     private final float[] tops = new float[SPAN * SPAN];
 
@@ -38,6 +38,7 @@ final class Ground {
 
     /** The floor's changed round here. */
     void changed(Vec3 at, double radius) {
+        this.cells.clear(); // or they'd go on standing where the floor was
         int r = net.minecraft.util.Mth.ceil(radius), cx = net.minecraft.util.Mth.floor(at.x), cz = net.minecraft.util.Mth.floor(at.z);
         for (int z = cz - r; z <= cz + r; z++) {
             for (int x = cx - r; x <= cx + r; x++) {
@@ -53,15 +54,24 @@ final class Ground {
         if (known == UNKNOWN) {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
             int y = net.minecraft.util.Mth.floor(Council.MIDDLE.y);
-            if (Math.abs(x - Council.MIDDLE.x) > 124 || Math.abs(z - Council.MIDDLE.z) > 124 || !level.isLoaded(pos)) {
+            if (Math.abs(x - Council.MIDDLE.x) > 230 || Math.abs(z - Council.MIDDLE.z) > 230 || !level.isLoaded(pos)) {
                 return Double.NaN;
             }
             known = Float.NaN;
-            // Open from head height down to the first thing that can be stood on.
+            // Open from head height down to the first thing that can be stood on (a crater's floor, the steps out of
+            // the gate); where that's no way down, the stands and the steps up.
             if (GridPath.open(level, pos.set(x, y + 2, z)) && GridPath.open(level, pos.set(x, y + 1, z))) {
-                for (int at = y; at > y - 9; at--) {
+                for (int at = y; at > y - 24; at--) {
                     VoxelShape shape = level.getBlockState(pos.set(x, at, z)).getCollisionShape(level, pos);
                     if (!shape.isEmpty()) {
+                        known = (float) (at + shape.max(Direction.Axis.Y));
+                        break;
+                    }
+                }
+            } else if (!Council.inside(x + 0.5, z + 0.5, 0)) {
+                for (int at = y + 1; at < y + 26; at++) {
+                    VoxelShape shape = level.getBlockState(pos.set(x, at, z)).getCollisionShape(level, pos);
+                    if (!shape.isEmpty() && GridPath.open(level, pos.set(x, at + 1, z)) && GridPath.open(level, pos.set(x, at + 2, z))) {
                         known = (float) (at + shape.max(Direction.Axis.Y));
                         break;
                     }

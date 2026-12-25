@@ -26,16 +26,21 @@ public final class Cinema {
             if (this.on == null) {
                 return origin;
             }
-            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
-            if (level != null) {
-                for (net.minecraft.world.entity.Entity one : level.entitiesForRendering()) {
-                    if (one.getName().getString().equals(this.on)) {
-                        return one.getPosition(partialTicks);
-                    }
+            net.minecraft.world.entity.Entity one = find(this.on);
+            return one == null ? null : one.getPosition(partialTicks);
+        }
+    }
+
+    static net.minecraft.world.entity.@Nullable Entity find(String name) {
+        net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level != null) {
+            for (net.minecraft.world.entity.Entity one : level.entitiesForRendering()) {
+                if (one.getName().getString().equals(name)) {
+                    return one;
                 }
             }
-            return null;
         }
+        return null;
     }
 
     /**
@@ -106,7 +111,7 @@ public final class Cinema {
     private static final Script JAIL = new Script(new Shot[] {
         new Shot(0.0, 6.2, jail(330, 184, -170), jail(300, 166, -30), jail(270, 128, 320), jail(270, 138, 320)),
         new Shot(6.2, 11.0, jail(286, 152, 118), jail(281, 146, 168), jail(270, 138, 330), jail(270, 142, 330)),
-        new Shot(11.0, 16.4, jail(410.5, 20.4, 291.6), jail(414.6, 19.9, 292.4), jail(416.5, 19.2, 299.5), jail(416.5, 19.3, 299.5)),
+        new Shot(11.0, 16.4, jail(419.5, 20.5, 296.6), jail(418.7, 19.8, 297.3), jail(416.3, 19.0, 299.8), jail(416.4, 19.2, 299.7)),
         new Shot(16.4, 21.0, jail(301.5, 121.0, 38.0), jail(300.5, 120.6, 38.8), jail(296.5, 119.2, 45), jail(296.5, 119.4, 60)),
     }, 21.0, 22.4, new double[][] {{0.4, 5.9}, {6.4, 10.8}, {11.3, 16.2}, {16.6, 20.8}}, new String[] {
         "The Law\u2019s prison. Nobody\u2019s ever walked out of it. We\u2019re about to.",
@@ -135,7 +140,7 @@ public final class Cinema {
     }, "", false, false);
 
     /** Mission 04's opening. */
-    private static final Script SUMMIT = new Script(new Shot[] {
+    static final Script SUMMIT = new Script(new Shot[] {
         new Shot(0.0, 6.4, snow(760, 175, 300), snow(620, 96, 290), snow(280, 62, 286), snow(300, 40, 286)),
         new Shot(6.4, 11.4, snow(548, 30, 318), snow(538, 21, 304), snow(400, 8, 286), snow(400, 8, 286)),
         new Shot(11.4, 17.6, snow(526.4, 8.9, 288.6), snow(525.0, 8.8, 287.8), snow(521.5, 8.5, 286), snow(521.5, 8.5, 286)),
@@ -164,7 +169,7 @@ public final class Cinema {
         new Shot(strike(6), strike(7), mid(6, 26, 44), mid(12, 32, 48), mid(-40, 8, 0), mid(-40, 2, 0)),
         new Shot(strike(7), strike(8), mid(6, 78, 8), mid(2, 84, 14), mid(20, 0, -34), mid(20, 0, -35)),
         new Shot(strike(8), 21.6, mid(96, 30, 34), mid(92, 58, -34), mid(0, 0, 0), mid(-4, 0, 0)),
-    }, 21.6, 22.8, new double[][] {{0.6, 3.8}, {4.4, 6.8}, {8.95, 9.45}, {11.6, 12.25}, {18.0, 21.4}}, new String[] {
+    }, 21.6, 21.61, new double[][] {{0.6, 3.8}, {4.4, 6.8}, {8.95, 9.45}, {11.6, 12.25}, {18.0, 21.4}}, new String[] {
         "Wemmbu|HEYYY! You might want to MOVE!",
         "Wemmbu|Orbital strike. Away.",
         "Wemmbu|Two.",
@@ -185,7 +190,7 @@ public final class Cinema {
         "FlameFrags|You two started without me?",
         "FlameFrags|Carts are loaded. Bow\u2019s lit. Watch this.",
         "FlameFrags|That\u2019s ten.",
-        "Wemmbu|That\u2019s four hundred. Only thirty-six hundred to go. Let\u2019s GO!",
+        "Wemmbu|That\u2019s SIX hundred. Only thirty-four hundred to go. Let\u2019s GO!",
     }, "", false, false);
 
     private static Vec3 end(double x, double y, double z) {
@@ -193,7 +198,7 @@ public final class Cinema {
     }
 
     private static final Script YIELD = new Script(new Shot[] {
-        new Shot(0.0, 5.6, end(5.2, 2.6, 5.4), end(4.2, 2.1, 4.4), end(-9, 1.6, 0), end(-1, 1.6, 0)),
+        new Shot(0.0, 5.6, end(2.4, 2.4, 6.8), end(1.4, 2.0, 5.4), end(-9, 1.6, 0), end(-1, 1.6, 0)),
         new Shot(5.6, 9.4, end(2.6, 1.8, 2.2), end(2.2, 1.7, 1.8), end(-1.5, 1.5, 0), end(0, 1.5, 0)),
     }, 9.4, 10.4, new double[][] {{0.5, 5.2}, {5.9, 9.2}}, new String[] {
         "LettuceK|Enough! ENOUGH! Weapons down, all of you!",
@@ -226,12 +231,12 @@ public final class Cinema {
     }
 
     /** Seven hundred more, and TheG0DofWar. */
-    private static final Script SENT = new Script(new Shot[] {
+    static final Script SENT = new Script(new Shot[] {
         new Shot(0.0, 4.2, mid(20, 46, 60), mid(4, 30, 40), mid(6, 0, 0), mid(30, 0, -20)),
         new Shot(4.2, 7.4, by(-4.6, 0.5, -1.6), by(-3.0, 1.0, -1.1), by(0, 1.2, 0), by(0, 1.35, 0), "TheG0DofWar"),
         new Shot(7.4, 10.4, by(2.6, 2.3, 1.7), by(4.4, 4.0, 2.6), by(-8, 1.0, 0), by(-40, 0, 0), "TheG0DofWar"),
     }, 10.4, 10.41, new double[][] {{0.5, 4.0}, {4.5, 7.2}, {7.6, 10.2}}, new String[] {
-        "Wemmbu|Four hundred down, and it didn\u2019t even make a DENT?",
+        "Wemmbu|All that, and it didn\u2019t even make a DENT?",
         "TheG0DofWar|I turn my back for five minutes.",
         "TheG0DofWar|Nobody walks out of this circle. Nobody!",
     }, "", false, false);
@@ -323,7 +328,15 @@ public final class Cinema {
         return origin;
     }
 
+    private static @Nullable Script early;
+
+    /** Under the black before a scene: the camera's already where it'll begin, so it's that ground that's built first. */
+    static void peek(@Nullable Script next) {
+        early = next;
+    }
+
     static void start(Script next, Vec3 player) {
+        early = null;
         script = next;
         origin = next.near ? player : Vec3.ZERO;
         started = Util.getMillis();
@@ -332,6 +345,7 @@ public final class Cinema {
     }
 
     static void stop() {
+        early = null;
         active = false;
     }
 
@@ -396,6 +410,12 @@ public final class Cinema {
 
     /** Camera.alignWithEntity's hook: during the briefing, the shot's pose instead of the player's. */
     public static void camera(Camera camera, float partialTicks) {
+        Script soon = early;
+        if (!active && soon != null) {
+            Shot first = soon.shots[0];
+            camera.incariPose(first.from.x, first.from.y, first.from.z, yaw(first.from, first.lookFrom), pitch(first.from, first.lookFrom), true);
+            return;
+        }
         if (!active) {
             Vec3 from = talkFrom;
             Vec3 at = talkAt;

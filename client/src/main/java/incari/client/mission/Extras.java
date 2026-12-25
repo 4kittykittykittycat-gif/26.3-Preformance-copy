@@ -35,10 +35,8 @@ final class Extras {
         /** His sword's on the ground: it's over. */
         boolean bare;
         int dying;
-        /** Caught by a blast: the ticks till it's his turn to go, or thrown so high that it's the landing that does it. */
-        int doom;
+        /** Thrown so high that it's the landing that does it. */
         boolean plunge;
-        @Nullable LivingEntity by;
 
         Extra(int slot, int id, int name) {
             super(id);
@@ -129,6 +127,9 @@ final class Extras {
                 continue;
             }
             if (one.doom > 0 && --one.doom == 0) {
+                this.army.burst(level, one);
+                one.air = true;
+                one.vy = Math.max(one.vy, 0.42);
                 this.army.fell(one, one.by, false);
             }
             if (one.air) {
@@ -137,9 +138,9 @@ final class Extras {
                     one.plunge = false;
                     this.army.fell(one, one.by, true);
                 }
-            } else if (one.dying == 0 && one.doom == 0) {
+            } else if (one.dying == 0) {
                 // Those with nobody near think half as often, and take the longer step.
-                int every = one.rank == 99 && this.all.size() > 900 ? 4 : 2;
+                int every = one.radius > 34 && this.all.size() > 900 ? 4 : 2;
                 if ((tick + one.slot & every - 1) == 0) {
                     this.walk(level, one, every);
                 }
@@ -154,7 +155,7 @@ final class Extras {
         one.vx *= 0.95;
         one.vz *= 0.95;
         one.vy = (one.vy - 0.08) * 0.98;
-        if (!Council.inside(one.x, one.z, 1.5)) {
+        if (!Bounds.in(one.x, one.z)) {
             one.x -= one.vx * 1.6;
             one.z -= one.vz * 1.6;
             one.vx *= -0.3;
@@ -162,7 +163,7 @@ final class Extras {
         }
         if (one.vy < 0) {
             double floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
-            if (Double.isNaN(floor) ? one.y < Council.MIDDLE.y - 8 : one.y <= floor) {
+            if (Double.isNaN(floor) ? one.y < Council.MIDDLE.y - 24 : one.y <= floor) {
                 one.y = Double.isNaN(floor) ? Council.MIDDLE.y : floor;
                 one.air = false;
             }
@@ -185,7 +186,7 @@ final class Extras {
             wz = pz + Math.sin(one.angle) * one.radius - one.z;
         }
         double length = Math.hypot(wx, wz);
-        double speed = ticks * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.8 + one.slot % 7 * 0.05) : one.rank == 99 ? 0.2 : 0.13);
+        double speed = ticks * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.8 + one.slot % 7 * 0.05) : one.radius > 34 ? 0.2 : 0.13);
         if (length > (post != null ? 0.2 : 0.7)) {
             double run = Math.min(speed, length);
             wx = wx / length * run;
@@ -200,7 +201,7 @@ final class Extras {
         double floor = one.y;
         if (wx * wx + wz * wz > 1.0E-4) {
             double there = this.army.ground.column(level, Mth.floor(one.x + wx), Mth.floor(one.z + wz));
-            if (!Double.isNaN(there) && there - one.y < 2.6 && Council.inside(one.x + wx, one.z + wz, 1)) {
+            if (!Double.isNaN(there) && there - one.y < 2.6 && Bounds.in(one.x + wx, one.z + wz)) {
                 one.x += wx;
                 one.z += wz;
                 floor = there;
@@ -214,8 +215,7 @@ final class Extras {
             one.y = Mth.clamp(floor, one.y - 1.2, one.y + 0.9);
         }
         boolean still = wx * wx + wz * wz < 0.02;
-        boolean ahead = this.army.orders.scatter && one.rank == 99 && !still && post == null;
-        float yaw = post != null && length < 0.3 ? one.postYaw : (float) (Mth.atan2(ahead ? wz : pz - one.z, ahead ? wx : px - one.x) * Mth.RAD_TO_DEG) - 90.0F;
+        float yaw = post != null && length < 0.3 ? one.postYaw : (float) (Mth.atan2(pz - one.z, px - one.x) * Mth.RAD_TO_DEG) - 90.0F;
         one.yaw = Mth.approachDegrees(one.yaw, yaw, 40);
         one.guard = post == null && one.rank < 90 && (still || length < 3) && (one.slot * 7 + this.army.age() / 60) % 3 != 0;
     }

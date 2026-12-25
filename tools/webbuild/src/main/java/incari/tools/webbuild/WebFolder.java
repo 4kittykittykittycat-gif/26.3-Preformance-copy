@@ -409,7 +409,7 @@ public final class WebFolder {
     private static void encodeSmaller(JsonObject kept, Path objects, Path out, Set<String> written) throws IOException {
         Map<String, String> sounds = new TreeMap<>();
         for (Map.Entry<String, JsonElement> entry : kept.entrySet()) {
-            if (entry.getKey().endsWith(".ogg")) {
+            if (entry.getKey().endsWith(".ogg") && !SmallSounds.whole(entry.getKey())) {
                 sounds.put(
                         entry.getKey(),
                         entry.getValue().getAsJsonObject().get("hash").getAsString());

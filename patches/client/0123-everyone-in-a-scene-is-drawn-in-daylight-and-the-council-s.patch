@@ -1,0 +1,41 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Fri, 25 Dec 2026 12:19:34 -0500
+Subject: [PATCH] client: Everyone in a scene is drawn, in daylight, and the
+ council's edge is a wall
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/entity/EntityRenderer.java b/src/main/java/net/minecraft/client/renderer/entity/EntityRenderer.java
+index dea13897554ede0106fb0113c1c5e9f2f83387b8..d1ac2d7985e3e38778c298b517849b8ee86a70cc 100644
+--- a/src/main/java/net/minecraft/client/renderer/entity/EntityRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/entity/EntityRenderer.java
+@@ -49,3 +49,7 @@
+         BlockPos blockPos = BlockPos.containing(entity.getLightProbePosition(partialTickTime));
+-        return LightCoordsUtil.pack(this.getBlockLightLevel(entity, blockPos), this.getSkyLightLevel(entity, blockPos));
++        // Incari start: a scene's people on the scene's own land, before the light there has come
++        int incariSky = this.getSkyLightLevel(entity, blockPos);
++        if (incariSky < 12 && incari.client.mission.MissionClient.daylit()) incariSky = 14;
++        return LightCoordsUtil.pack(this.getBlockLightLevel(entity, blockPos), incariSky);
++        // Incari end
+     }
+diff --git a/src/main/java/net/minecraft/client/renderer/extract/LevelExtractor.java b/src/main/java/net/minecraft/client/renderer/extract/LevelExtractor.java
+index 1f49f9350d45dacf189177e662dcc633c481134f..d7d84a25d017ea9a0b63cc7e8948db62147a977c 100644
+--- a/src/main/java/net/minecraft/client/renderer/extract/LevelExtractor.java
++++ b/src/main/java/net/minecraft/client/renderer/extract/LevelExtractor.java
+@@ -299,2 +299,3 @@
+             || this.minecraft.player != null && entity.hasIndirectPassenger(this.minecraft.player)) {
++            if (incari.client.mission.MissionClient.filming()) return true; // Incari: a scene's people stand on the scene's own land, whatever ground's been built by now
+             BlockPos blockPos = entity.blockPosition();
+diff --git a/src/main/java/net/minecraft/world/entity/Entity.java b/src/main/java/net/minecraft/world/entity/Entity.java
+index 4627bf4e9d5ad50f16bebb9e651b38613b3a1686..7e3e49d2066a05721862b7afcdfeaebc101df9c4 100644
+--- a/src/main/java/net/minecraft/world/entity/Entity.java
++++ b/src/main/java/net/minecraft/world/entity/Entity.java
+@@ -1264,2 +1264,8 @@
+ 
++        if (source instanceof net.minecraft.world.entity.player.Player) { // Incari: the northern council's edge
++            List<VoxelShape> walls = new java.util.ArrayList<>();
++            incari.client.mission.Bounds.walls(source.getX(), source.getZ(), boundingBox, walls);
++            colliders.addAll(walls);
++        }
++
+         colliders.addAll(level.getBlockCollisions(source, boundingBox));

@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 final class Fallen {
 
     /** Sounds a tick at most, and lines of chat. */
-    private static final int SOUNDS = 3, LINES = 5;
+    private static final int SOUNDS = 2, LINES = 5;
 
     private record One(Component line, Vec3 at) {}
 

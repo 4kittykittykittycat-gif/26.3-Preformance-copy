@@ -30,6 +30,9 @@ final class SmallSounds {
 
     private static final List<String> LEFT_OUT = List.of("music/", "records/");
 
+    /** Carried exactly as they are, at full quality: the sound of every death in the missions. */
+    private static final List<String> WHOLE = List.of("mob/wither/spawn");
+
     private static final String SOUNDS = "minecraft/sounds/";
 
     private SmallSounds() {}
@@ -46,6 +49,11 @@ final class SmallSounds {
             }
         }
         return true;
+    }
+
+    /** Whether {@code name} is one of the few that are never encoded again. */
+    static boolean whole(String name) {
+        return WHOLE.stream().anyMatch(sound -> name.startsWith(SOUNDS + sound));
     }
 
     /** Whether ffmpeg runs here, with its Vorbis encoder. */
