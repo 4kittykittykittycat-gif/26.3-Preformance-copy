@@ -250,7 +250,9 @@ sleep:9000
 # The netherite sword, wherever the first run's rearranging left it (a bare hand only gets an "Ow!").
 key:Digit8
 sleep:600
-until:/ 7=netherite_swordx1 .*sel=7/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+eval:(() => { const n = +/(\d)=netherite_swordx1/.exec(JSON.parse(window.__unstable.lastHud || '{}').inv)[1] + 1; const to = document.querySelector('canvas') || document.body; for (const type of ['keydown', 'keyup']) to.dispatchEvent(new KeyboardEvent(type, {code: 'Digit' + n, key: String(n), keyCode: 48 + n, which: 48 + n, bubbles: true, cancelable: true})); return 'slot ' + n; })()
+sleep:600
+until:/ (\d)=netherite_swordx1 .*sel=\1/.test(' ' + JSON.parse(window.__unstable.lastHud || '{}').inv)
 eval:window.__city = JSON.parse(window.__unstable.lastHud || '{}').inv
 eval:window.__blows = setInterval(() => { if (JSON.parse(window.__unstable.lastHud || '{}').cine) clearInterval(window.__blows); else window.__unstable.dev('unstable dev hit'); }, 1300); 'hitting'
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Do that again')
