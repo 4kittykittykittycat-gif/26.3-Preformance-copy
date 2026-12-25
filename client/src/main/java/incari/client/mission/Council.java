@@ -88,7 +88,7 @@ final class Council extends Chapter {
     /** Them: at the start, taken by the strike, and sent for after it. */
     private static final int FIRST = 4000;
     /** What each strike takes. */
-    private static final int STRUCK = 142;
+    private static final int STRUCK = 125;
     /** Wemmbu's strikes in the battle, and the ticks between them. */
     private static final int NUKES = Scars.STRIKES.length - Scars.SCENE, NUKE_EVERY = (BATTLE_TICKS - 300) / NUKES;
     /** Ticks from the rod coming out to its breaking, and from that to the TNT going off. */
@@ -481,8 +481,9 @@ final class Council extends Chapter {
                 int[] near = this.law.about(Scars.STRIKES, 30);
                 for (int n = Scars.SCENE; n < Scars.STRIKES.length; n++) {
                     Vec3 at = MIDDLE.add(Scars.STRIKES[n]);
-                    double worth = near[n] * (at.distanceTo(player.position()) < 26 ? 0.3 : 1);
-                    if ((this.used >> n & 1) == 0 && worth > most) {
+                    // Somewhere new if there's anything like as many there: by the end they're all in a few places.
+                    double worth = near[n] * (at.distanceTo(player.position()) < 26 ? 0.3 : 1) * ((this.used >> n & 1) == 0 ? 1 : 0.6);
+                    if (worth > most) {
                         most = worth;
                         best = n;
                     }
