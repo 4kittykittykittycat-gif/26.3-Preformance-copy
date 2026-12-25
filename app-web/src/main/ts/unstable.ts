@@ -623,7 +623,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     asset(name: string) {
       const had = files[name];
       if (had !== undefined) {
-        if (had.length > 1) files[name] = "-"; // the game has it now
+        if (had.length > 1) files[name] = undefined; // the game has it now: fetched again if it asks again
         return had;
       }
       files[name] = "";

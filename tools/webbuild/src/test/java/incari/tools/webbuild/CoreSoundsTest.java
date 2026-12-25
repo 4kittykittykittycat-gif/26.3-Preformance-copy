@@ -16,6 +16,12 @@ class CoreSoundsTest {
         assertThat(CoreSounds.keeps("minecraft/sounds/block/chest/open.ogg")).isTrue();
         assertThat(CoreSounds.keeps("minecraft/sounds/mob/creeper/say1.ogg")).isTrue();
 
+        // What the missions play: the cry at every death above all.
+        assertThat(CoreSounds.keeps("minecraft/sounds/mob/wither/spawn.ogg")).isTrue();
+        assertThat(CoreSounds.keeps("minecraft/sounds/block/bell/resonate.ogg")).isTrue();
+        assertThat(CoreSounds.keeps("minecraft/sounds/block/shulker_box/open.ogg")).isTrue();
+        assertThat(CoreSounds.keeps("minecraft/sounds/block/enderchest/open.ogg")).isTrue();
+
         assertThat(CoreSounds.keeps("minecraft/sounds/music/game/calm1.ogg")).isFalse();
         assertThat(CoreSounds.keeps("minecraft/sounds/records/cat.ogg")).isFalse();
         assertThat(CoreSounds.keeps("minecraft/sounds/ambient/cave/cave1.ogg")).isFalse();

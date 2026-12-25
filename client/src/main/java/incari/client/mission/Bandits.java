@@ -283,6 +283,10 @@ final class Bandits {
             if (alive[id] == null) {
                 // Dead (fire included) or gone: it counts once, by its ID.
                 fallen.add(id);
+                Brain brain = this.brains[id];
+                if (brain != null && brain.body != null && brain.body.isDeadOrDying()) {
+                    Fallen.tell(Skins.name((this.kind == GUARDS ? 150 : 155) + id), brain.body);
+                }
             } else {
                 count++;
                 if (this.brains[id] == null) {

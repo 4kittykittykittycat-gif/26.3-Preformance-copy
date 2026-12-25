@@ -462,23 +462,8 @@ final class Army implements CityPerson.Watcher {
         Fallen.announce(Skins.name(one.name), by == null ? "blew up" : "was blown up by", by == null ? "" : by.getName().getString(), new Vec3(one.x, one.y, one.z));
     }
 
-    /** The death message: by whom and how. */
     private void tellOf(Fighter man) {
-        net.minecraft.world.damagesource.DamageSource source = man.body.getLastDamageSource();
-        String who = Skins.name(man.body.index);
-        net.minecraft.world.entity.Entity by = source == null ? null : source.getEntity();
-        String how = "died";
-        if (source != null && source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) {
-            how = by == null ? "blew up" : "was blown up by";
-        } else if (source != null && source.is(net.minecraft.world.damagesource.DamageTypes.MACE_SMASH)) {
-            how = "was smashed by";
-        } else if (source != null && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
-            how = "went up in flames";
-            by = null;
-        } else if (by != null) {
-            how = "was slain by";
-        }
-        Fallen.announce(who, how, by == null ? "" : by.getName().getString(), man.body.position());
+        Fallen.tell(Skins.name(man.body.index), man.body);
     }
 
     /** Who goes after whom, and everyone's place in the ranks. */

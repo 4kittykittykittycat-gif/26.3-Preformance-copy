@@ -190,6 +190,9 @@ public final class ThrongShader {
                 vec2 dv = dFdy(blocks) * 16.0 * one;
                 vec2 uv = (picture + clamp(fract(blocks) * 16.0, 0.02, 15.98)) * one;
                 vec4 color = sampleNearest(Sampler0, uv, one, du, dv, max(sqrt(du * du + dv * dv), vec2(0.0000001)));
+                if (vertexColor.a < 0.9 && color.a < 0.5) {
+                    discard;
+                }
                 color = vec4(color.rgb * vertexColor.rgb, 1.0) * ColorModulator;
                 fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
             }

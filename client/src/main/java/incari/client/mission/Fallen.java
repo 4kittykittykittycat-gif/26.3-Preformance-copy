@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
@@ -33,6 +32,24 @@ final class Fallen {
         CRIES.add(at); // every one of them is heard
     }
 
+    /** The death message: by whom and how. */
+    static void tell(String who, net.minecraft.world.entity.LivingEntity body) {
+        net.minecraft.world.damagesource.DamageSource source = body.getLastDamageSource();
+        net.minecraft.world.entity.Entity by = source == null ? null : source.getEntity();
+        String how = "died";
+        if (source != null && source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)) {
+            how = by == null ? "blew up" : "was blown up by";
+        } else if (source != null && source.is(net.minecraft.world.damagesource.DamageTypes.MACE_SMASH)) {
+            how = "was smashed by";
+        } else if (source != null && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+            how = "went up in flames";
+            by = null;
+        } else if (by != null) {
+            how = "was slain by";
+        }
+        announce(who, how, by == null ? "" : by.getName().getString(), body.position());
+    }
+
     static void tick(MinecraftServer server) {
         for (int i = 0; i < LINES && !WAITING.isEmpty(); i++) {
             One one = WAITING.poll();
@@ -43,10 +60,13 @@ final class Fallen {
         if (CRIES.isEmpty() || server.getPlayerList().getPlayers().isEmpty()) {
             return;
         }
-        ServerLevel level = server.overworld();
-        for (int i = 0; i < SOUNDS && !CRIES.isEmpty(); i++) {
-            Vec3 at = CRIES.poll();
-            level.playSound(null, at.x, at.y, at.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 9.0F, 1.0F);
+        // As the SMP's own death sound: to everyone, at full volume, wherever they are.
+        for (int i = 0; i < SOUNDS && CRIES.poll() != null; i++) {
+            for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                        net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.WITHER_SPAWN), SoundSource.MASTER,
+                        player.getX(), player.getEyeY(), player.getZ(), 1.0F, 1.0F, player.getRandom().nextLong()));
+            }
         }
     }
 

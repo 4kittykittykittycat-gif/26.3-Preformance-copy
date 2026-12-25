@@ -20,4 +20,17 @@ k=np.zeros(len(pal),np.uint8)
 for i,s in enumerate(pal):
     n=s.split('[')[0]
     k[i]=0 if n in('','air','cave_air','void_air','light','barrier','structure_void') or (re.search(skip,n) and n not in('dried_kelp_block','sea_lantern','redstone_lamp','muddy_mangrove_roots','jack_o_lantern')) else 1
-k.tofile(out+'/kind.bin'); pickle.dump((pal,W,D,Y,x0,z0),open(out+'/meta.pkl','wb')); print(m,W,D,Y,len(pal),k.sum(),w[:,D//2,W//2][:40].tolist()[:5])
+PART='_slab|_stairs|_wall$|_wall\\[|farmland|dirt_path|snow$|composter|cauldron|anvil|grindstone|stonecutter|enchanting_table|daylight|sculk_sensor|chest|_bed|cactus|bamboo$|azalea$'
+for i,s in enumerate(pal):
+    n=s.split('[')[0]
+    if k[i] and re.search('_slab|_stairs|_wall$|farmland|dirt_path|stonecutter|enchanting_table|cactus$|chest$|_bed$|anvil',n) and 'type=double' not in s and not n.endswith('cactus_flower'): k[i]=2
+    elif not k[i] and n not in('','air','cave_air','void_air','light','barrier','structure_void'): k[i]=3
+EM=dict(glowstone=15,sea_lantern=15,shroomlight=15,lantern=15,soul_lantern=10,torch=14,wall_torch=14,soul_torch=10,soul_wall_torch=10,jack_o_lantern=15,end_rod=14,lava=15,beacon=15,campfire=15,ochre_froglight=15,verdant_froglight=15,pearlescent_froglight=15,copper_lantern=15,fire=15,redstone_lamp=0,crying_obsidian=10,magma_block=3)
+e=np.zeros(len(pal),np.uint8)
+for i,s in enumerate(pal):
+    n=s.split('[')[0]; e[i]=EM.get(n,0)
+    if 'lit=true' in s: e[i]=15 if 'candle' not in n else 9
+    if 'lit=false' in s: e[i]=0
+    if 'copper_lantern' in n: e[i]=15
+e.tofile(out+'/emit.bin')
+k.tofile(out+'/kind.bin'); pickle.dump((pal,W,D,Y,x0,z0),open(out+'/meta.pkl','wb')); print(m,W,D,Y,len(pal),(k>0).sum(),w[:,D//2,W//2][:40].tolist()[:5])

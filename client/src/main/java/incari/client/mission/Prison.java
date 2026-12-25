@@ -58,12 +58,17 @@ final class Prison extends Chapter {
         new Gate(420, 420, 18, 19, 295, 295, 420, 18, 294, CELL, "Wemmbu\u2019s cell"),
         new Gate(265, 265, 18, 20, 291, 293, 267, 18, 292, HALLS, "Solitary gate"),
         new Gate(259, 259, 37, 39, 254, 256, 257, 37, 255, HALLS, "Basement gate"),
-        new Gate(295, 295, 37, 39, 254, 256, 293, 37, 255, HALLS, "Cell block gate"),
+        new Gate(295, 296, 37, 39, 254, 256, 293, 37, 255, HALLS, "Cell block gate"),
         new Gate(349, 349, 47, 49, 244, 246, 347, 47, 245, CLIMB, "Service stairs"),
-        new Gate(353, 353, 72, 74, 240, 242, 351, 72, 241, CLIMB, "Second wall"),
-        new Gate(358, 360, 97, 99, 243, 243, 359, 97, 241, CLIMB, "Third wall"),
+        new Gate(353, 353, 72, 75, 240, 242, 351, 72, 241, CLIMB, "Second wall"),
+        new Gate(358, 360, 97, 100, 243, 243, 359, 97, 241, CLIMB, "Third wall"),
         new Gate(361, 362, 117, 119, 240, 242, 359, 117, 241, CLIMB, "The way out"),
     };
+    /** Behind these the stairs begin right in the gateway: which way up they go. */
+    private static net.minecraft.core.@Nullable Direction stairs(Gate g) {
+        return g.y0 == 72 ? net.minecraft.core.Direction.EAST : g.y0 == 97 ? net.minecraft.core.Direction.SOUTH : null;
+    }
+
     private static final Vec3 VENT = at(396.5, 127, 292.5);
     private static final int VENT_X = 396, VENT_Z = 292, VENT_TOP = 126;
     /** Wemmbu waits here, in his cell. */
@@ -257,7 +262,11 @@ final class Prison extends Chapter {
         }
     }
 
+    /** The whole way through, however thick it is: walked, block by block, on the map ({@code tools/maps/walk.py}). */
     private void open(ServerLevel level, Gate g, boolean shown) {
+        net.minecraft.core.Direction up = stairs(g);
+        BlockState bottom = up == null ? Blocks.AIR.defaultBlockState()
+                : Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, up);
         for (int x = g.x0; x <= g.x1; x++) {
             for (int y = g.y0; y <= g.y1; y++) {
                 for (int z = g.z0; z <= g.z1; z++) {
@@ -265,7 +274,7 @@ final class Prison extends Chapter {
                     if (shown) {
                         level.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(level.getBlockState(pos)));
                     }
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    level.setBlock(pos, y == g.y0 ? bottom : Blocks.AIR.defaultBlockState(), 2 | 16);
                 }
             }
         }
@@ -410,21 +419,21 @@ final class Prison extends Chapter {
                         .prompt(close ? "Hold the shulker and press Q \u2022 Drop it for Wemmbu" : "");
             }
             case HALLS -> {
-                this.share(Math.min(5, 1 + this.playerKills / 3 + this.age / 900));
+                this.share(4 + this.playerKills * 4 + this.age / 240);
                 this.flood(level, player, 20, 2400, 5);
                 if (this.gates(level, player)) {
                     this.goal = Goal.to("Fight your way to the cell block", "swords", "red", at(312.5, 39, 255.5), "Cell block");
                     if (me.x > at(303.5, 0, 0).x && me.y > 30) {
                         this.ranks(level);
                         this.to(level, player, BLOCK);
-                        this.mission.say("Wemmbu", "That\u2019s a lot of guards. I\u2019ll take four. You get the rest.");
+                        this.mission.say("Wemmbu", "That\u2019s a lot of guards. Cover me. I\u2019ve got this.");
                     }
                 }
                 this.chatter();
             }
             case BLOCK -> this.block(level, player);
             case CLIMB -> {
-                this.share(Math.min(5, 1 + this.playerKills / 3 + this.age / 900));
+                this.share(4 + this.playerKills * 4 + this.age / 240);
                 this.flood(level, player, 14, 2600, 4);
                 if (this.gates(level, player)) {
                     this.goal = Goal.to("Get outside", "diamond", "gold", at(366.5, 118.5, 241.5), "Outside");
@@ -701,10 +710,10 @@ final class Prison extends Chapter {
     /** Wemmbu's part of this step's guards, so far: the rest are the player's to finish. */
     private void share(int his) {
         if (this.wemmbu != null) {
-            // He helps; it's the player's fight. Past his share he only shoves them about.
+            // Four in five are his. Past his share he only shoves them about.
             this.wemmbu.most = this.killsBefore + his;
-            this.wemmbu.spares = 15;
-            this.wemmbu.drive = 0.45;
+            this.wemmbu.spares = 6;
+            this.wemmbu.might = 2.4F;
         }
     }
 
@@ -715,7 +724,7 @@ final class Prison extends Chapter {
         }
         if (this.said == 0 && this.age > 80) {
             this.said = 1;
-            this.mission.say("Wemmbu", "Guards are coming both ways. I\u2019m rusty, so these are mostly yours.");
+            this.mission.say("Wemmbu", "Guards are coming both ways. Stay behind me.");
         } else if (this.said == 1 && this.gate == 2) {
             this.said = 2;
             this.mission.say("Wemmbu", "Up the stairs! Keep that TNT handy.");
@@ -773,16 +782,16 @@ final class Prison extends Chapter {
         this.goal = Goal.to("Clear the cell block \u00B7 " + left + " left", "swords", "red", at(323.5, 40, 255.5), "Cell block");
         if (w != null) {
             int his = w.kills - this.killsBefore;
-            // Four for him, eleven for the player; if the player's still at it after three minutes, he jumps in.
-            this.share(this.age >= 3600 ? 99 : Math.min(4, 1 + this.playerKills / 3));
-            boolean enough = his >= 4 && this.playerKills < 11 && this.age < 3600;
+            // Twelve for him, three for the player; if the player's still at it a minute and a half in, he finishes it.
+            this.share(this.age >= 1800 ? 99 : 12);
+            boolean enough = his >= 12 && this.age < 1800;
             w.mode = !go || enough ? Hero.Mode.FOLLOW : Hero.Mode.FIGHT;
             if (enough && this.said == 0) {
                 this.said = 1;
-                this.mission.say("Wemmbu", "That\u2019s my four. The rest are yours. Go on.");
+                this.mission.say("Wemmbu", "That\u2019s my twelve. The rest are yours. Go on.");
             }
-            if (this.age == 3600 && left > 0) {
-                this.mission.say("Wemmbu", "Alright, alright, I\u2019m jumping in.");
+            if (this.age == 1800 && left > 0) {
+                this.mission.say("Wemmbu", "Alright, alright, I\u2019ll finish this.");
             }
         }
         if (go && left == 0) {
@@ -856,9 +865,9 @@ final class Prison extends Chapter {
 
     /** Wemmbu overhead: round and down on whoever is closest behind the player, mace first, and up again. */
     private void cover(ServerLevel level, ServerPlayer player, Hero w) {
-        int beat = this.age % 240;
+        int beat = this.age % 150;
         Army.Fighter prey = this.guards.nearest(player.position(), 30);
-        if (beat < 190 || prey == null) {
+        if (beat < 100 || prey == null) {
             double a = this.age * 0.045;
             w.going = player.position().add(Math.cos(a) * 16, 22, Math.sin(a) * 16);
             return;
@@ -877,7 +886,7 @@ final class Prison extends Chapter {
             w.going = w.position().add(0, 30, 0);
             w.rocket(level);
             w.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FIREWORK_ROCKET, 64));
-            this.age += 240 - beat;
+            this.age += 150 - beat;
         }
     }
 

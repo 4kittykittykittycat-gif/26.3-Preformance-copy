@@ -92,6 +92,8 @@ final class Hero extends Mannequin {
     double drive = 1;
     /** How many he may finish by now. Past that he still throws them about, and leaves the last blow. */
     int most = Integer.MAX_VALUE;
+    /** How much harder his blows land than the kit says (Wemmbu in the prison). */
+    float might = 1;
     /** What he leaves a man at least once he's done his share. */
     float spares = 5;
     boolean armed;
@@ -604,15 +606,16 @@ final class Hero extends Mannequin {
                 return;
             }
         }
-        boolean maces = this.who.style == Style.MACE || this.who.style == Style.WINGS;
-        if (maces && !this.onGround()) {
+        boolean maces = this.who.style == Style.WINGS || this.who.style == Style.MACE && this.roomy(this.position());
+        if (!this.onGround() && !Double.isNaN(this.launchedAt)) {
             this.dive(level);
             return;
         }
         Vec3 at = prey.body.position();
         double reach = Math.sqrt(prey.body.getBoundingBox().distanceToSqr(this.getEyePosition()));
         double flat = Math.hypot(at.x - this.getX(), at.z - this.getZ());
-        if (maces && this.sinceLaunch > (this.who == Who.JADEN ? 60 : 34) / this.drive && flat < 7 && this.onGround()) {
+        if (maces && this.sinceLaunch > (this.who == Who.JADEN ? 60 : 34) / this.drive && flat < 7 && this.onGround()
+                && (this.who.style == Style.WINGS || this.roomy(at) && this.roomy(this.position().lerp(at, 0.5)))) {
             this.launch(level, at);
             return;
         }
@@ -642,6 +645,7 @@ final class Hero extends Mannequin {
     private boolean damage(ServerLevel level, Army.Fighter foe, DamageSource source, float amount, double knock) {
         foe.body.damageCooldownTime = 0;
         Vec3 before = foe.body.getDeltaMovement();
+        amount *= this.might;
         if (this.kills >= this.most) {
             amount = Math.min(amount, foe.body.getHealth() - this.spares);
         }
@@ -656,6 +660,17 @@ final class Hero extends Mannequin {
             return true;
         }
         return false;
+    }
+
+    /** Eight blocks of nothing over a place: a mace needs a fall, and under a ceiling there's none to be had. */
+    private boolean roomy(Vec3 at) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 8; i++) {
+            if (!GridPath.open((ServerLevel) this.level(), pos.set(at.x, at.y + 2.01 + i, at.z))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** A wind charge at his own feet: up as high as one sends you, and toward them. */
@@ -701,7 +716,7 @@ final class Hero extends Mannequin {
         boolean spear = this.spearFor > 21;
         if (speed.y < -0.35 && fallen > 1.5 && reach < (spear ? 4.4 : 3.0) && this.hasLineOfSight(prey.body)) {
             boolean heavy = fallen > 5;
-            boolean wind = this.sinceLaunch < 200;
+            boolean wind = this.sinceLaunch < 200 && (this.who.style == Style.WINGS || this.roomy(me));
             this.hold(wind ? this.density : this.breach);
             double blow = 6 + 4 * Math.min(3, fallen) + 2 * Mth.clamp(fallen - 3, 0, 5) + Math.max(0, fallen - 8) + 2.5 * fallen;
             this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);

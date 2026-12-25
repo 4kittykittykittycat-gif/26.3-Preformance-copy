@@ -39,9 +39,12 @@ final class CoreSounds {
             "tile/",
             "ui/",
             "block/barrel/",
+            "block/bell/",
             "block/beacon/",
             "block/brewing_stand/",
+            "block/chain/",
             "block/chest/",
+            "block/enderchest/",
             "block/enchantment_table/",
             "block/fence_gate/",
             "block/furnace/",
@@ -49,6 +52,7 @@ final class CoreSounds {
             "block/iron_door/",
             "block/iron_trapdoor/",
             "block/lantern/",
+            "block/shulker_box/",
             "block/smithing_table/",
             "block/wooden_door/",
             "block/wooden_trapdoor/",
@@ -56,6 +60,7 @@ final class CoreSounds {
             "mob/endermen/",
             "mob/skeleton/",
             "mob/spider/",
+            "mob/wither/spawn",
             "mob/zombie/");
 
     private static final String SOUNDS = "minecraft/sounds/";

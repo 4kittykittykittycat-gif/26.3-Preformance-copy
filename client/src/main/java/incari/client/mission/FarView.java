@@ -80,12 +80,16 @@ public final class FarView {
         on = false;
         Region region = Cinema.active() || MissionClient.vista() ? region(camera) : null;
         if (region == null || (region == Region.PRISON && camera.y < 100)) {
-            RealView.rest();
+            if (region == null) {
+                RealView.rest();
+            } else {
+                RealView.prepare(region, new double[3], 0); // deep under the prison: its own halls, but nothing far off
+            }
             if (mesh != null && Util.getMillis() - builtTime > 20_000) {
                 mesh.close();
                 mesh = null;
             }
-            if (Util.getMillis() - builtTime > 20_000) {
+            if (region == null && Util.getMillis() - builtTime > 20_000) {
                 RealView.forget();
             }
             return;

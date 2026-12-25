@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Fri, 25 Dec 2026 00:22:51 -0500
+Subject: [PATCH] client: Clear skies over a scene's camera, and no glow under
+ a map's edge
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/GameRenderer.java b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+index b76d77a1d984dfa10bef60e2b960bdc07615fd2d..95bf035c14edfacba16a5a27161be12493c8074f 100644
+--- a/src/main/java/net/minecraft/client/renderer/GameRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+@@ -772,3 +772,3 @@
+         optionsState.textBackgroundOpacity = options.textBackgroundOpacity().get().floatValue();
+-        optionsState.cloudStatus = options.getCloudStatus();
++        optionsState.cloudStatus = incari.client.mission.MissionClient.above() ? net.minecraft.client.CloudStatus.OFF : options.getCloudStatus(); // Incari: no cloud before a scene's camera
+         optionsState.cameraType = options.getCameraType();
+diff --git a/src/main/java/net/minecraft/client/renderer/SkyRenderer.java b/src/main/java/net/minecraft/client/renderer/SkyRenderer.java
+index b7b468f824e810b79aadd9af75e3fe08cd6c0501..f4c210923a002846fffe36585f132c0baa98fe0d 100644
+--- a/src/main/java/net/minecraft/client/renderer/SkyRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/SkyRenderer.java
+@@ -286,3 +286,3 @@
+     private void renderSunriseAndSunset(final RenderPass renderPass, final PoseStack poseStack, final float sunAngle, final Vector4fc sunriseAndSunsetColor) {
+-        float alpha = sunriseAndSunsetColor.w();
++        float alpha = incari.client.mission.MissionClient.inMission() ? 0.0F : sunriseAndSunsetColor.w(); // Incari: no glow under the edge of a map
+         if (!(alpha <= 0.001F)) {

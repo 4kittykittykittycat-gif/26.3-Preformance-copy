@@ -272,7 +272,7 @@ public final class MissionClient {
                 Vec3 stand = told ? city ? City.START : Mission.START : null;
                 boolean drawn = drawn(minecraft, next, 0) && (stand == null || player.position().distanceTo(stand) < 400);
                 boolean dense = next != Cinema.OUTPOST;
-                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 9_000 : drawn || framesInWorld > 240 || waited > 15000);
+                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 14_000 : drawn || framesInWorld > 240 || waited > 15000);
             }
             if (!briefingStarted && begin) {
                 // Whatever's open under the black (the pause menu, from a window that lost the mouse) can't
@@ -518,6 +518,11 @@ public final class MissionClient {
     /** The fade the game gives new ground, so that ground is only counted as there once it's all there. */
     static long solid(Minecraft minecraft) {
         return scenery() ? 0 : (long) (minecraft.options.chunkSectionFadeInTime().get() * 3300);
+    }
+
+    /** Whether a scene's camera is up where the clouds are. */
+    public static boolean above() {
+        return Cinema.active() && Minecraft.getInstance().gameRenderer.mainCamera().position().y > 95;
     }
 
     /** Whether a scene plays over the map's own ground ({@link RealView}). */

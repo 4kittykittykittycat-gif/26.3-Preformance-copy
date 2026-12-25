@@ -89,6 +89,7 @@ public final class RealView {
     /** Whether a region's is ready to draw (or never will be). */
     static boolean ready(Region region) {
         RealView view = VIEWS.computeIfAbsent(region, RealView::new);
+        wantedAt = net.minecraft.util.Util.getMillis();
         return view.failed || view.mesh != null || view.load();
     }
 
@@ -108,8 +109,13 @@ public final class RealView {
         return now != null;
     }
 
-    /** Only one map's is kept: they're a few megabytes each. */
+    private static long wantedAt;
+
+    /** Only one map's is kept, and not for long after its last scene: they're a few megabytes each. */
     static void forget() {
+        if (net.minecraft.util.Util.getMillis() - wantedAt < 30_000) {
+            return; // a scene's about to begin, or only just over
+        }
         now = null;
         VIEWS.values().removeIf(view -> {
             if (view.mesh != null) {
@@ -216,13 +222,16 @@ public final class RealView {
         }
         int until = this.quads + SLICE;
         while (this.at < this.data.length && this.quads < until) {
-            int gx = this.u8() * 16, gz = this.u8() * 16, gy = this.u8() * 16, n = this.u16();
+            int gx = this.u8() * 16, gz = this.u8() * 16, gy = this.u8() * 16, n = this.u16(), small = this.u16();
             if (this.count * 5 + 5 > this.groups.length) {
                 this.groups = java.util.Arrays.copyOf(this.groups, this.groups.length * 2);
             }
             int begins = this.quads;
             for (int i = 0; i < n; i++) {
                 this.quad(to, gx, gy, gz);
+            }
+            for (int i = 0; i < small; i++) {
+                this.small(to, gx, gy, gz);
             }
             int g = this.count++ * 5;
             this.groups[g] = this.region.x + this.left + gx;
@@ -249,6 +258,7 @@ public final class RealView {
         int first = this.u8(), corner = this.u8(), size = this.u8();
         int packed = this.u8() << 12 | this.u8() << 4;
         packed |= this.u8();
+        int corners = this.u8();
         int way = first >> 4, p = first & 15, a = corner & 15, b = corner >> 4, w = (size & 15) + 1, h = (size >> 4) + 1;
         int material = packed >> 4;
         float light = (packed & 15) / 15.0F;
@@ -267,35 +277,56 @@ public final class RealView {
                 return;
             }
         }
-        this.face(to, way, x, y, z, p, a, b, w, h, material, light);
+        this.face(to, way, x, y, z, p, a, b, w, h, material, light, corners);
+        this.quads++;
+    }
+
+    private static int dim(int tint, float shade, int crowded) {
+        float by = shade * (1 - 0.2F * crowded);
+        return 0xFF000000 | (int) ((tint >> 16 & 255) * by) << 16 | (int) ((tint >> 8 & 255) * by) << 8 | (int) ((tint & 255) * by);
+    }
+
+    /** A face of anything that isn't a whole block (a stair, a fence, a flower): any four corners, and see-through where its picture is. */
+    private void small(BufferBuilder to, int gx, int gy, int gz) {
+        int material = this.u16();
+        int tint = this.tints[material], picture = this.pictures[material];
+        int colour = dim(tint, this.u8() / 255.0F, 0) & 0xFFFFFF | 0x80000000;
+        int corner = this.at, uv = this.at + 24;
+        for (int i = 0; i < 4; i++) {
+            this.at = corner + i * 6;
+            float x = gx + (this.u16() - 1024) / 512.0F, y = gy + (this.u16() - 1024) / 512.0F, z = gz + (this.u16() - 1024) / 512.0F;
+            this.at = uv + i * 2;
+            point(to, x, y, z, this.u8() / 128.0F, this.u8() / 128.0F, colour, picture);
+        }
         this.quads++;
     }
 
     /** One face: which way it looks, its corner's plane and place in it, and how many blocks across and up. */
-    private void face(BufferBuilder to, int way, float x, float y, float z, int p, int a, int b, int w, int h, int material, float light) {
+    private void face(BufferBuilder to, int way, float x, float y, float z, int p, int a, int b, int w, int h, int material, float light, int corners) {
         int tint = this.tints[material], picture = this.pictures[material];
         float shade = SHADE[way] * light;
-        int colour = 0xFF000000 | (int) ((tint >> 16 & 255) * shade) << 16 | (int) ((tint >> 8 & 255) * shade) << 8 | (int) ((tint & 255) * shade);
+        // The game's own shading in the corners: a fifth darker for each block that crowds one.
+        int low = dim(tint, shade, corners & 3), lowRight = dim(tint, shade, corners >> 2 & 3), high = dim(tint, shade, corners >> 4 & 3), highRight = dim(tint, shade, corners >> 6 & 3);
         if (way < 2) {
             float at = x + p + (way == 0 ? 1 : 0), y0 = y + b, y1 = y0 + h, z0 = z + a, z1 = z0 + w;
             boolean turned = way == 0;
-            point(to, at, y1, turned ? z1 : z0, 0, 0, colour, picture);
-            point(to, at, y0, turned ? z1 : z0, 0, h, colour, picture);
-            point(to, at, y0, turned ? z0 : z1, w, h, colour, picture);
-            point(to, at, y1, turned ? z0 : z1, w, 0, colour, picture);
+            point(to, at, y1, turned ? z1 : z0, 0, 0, turned ? highRight : high, picture);
+            point(to, at, y0, turned ? z1 : z0, 0, h, turned ? lowRight : low, picture);
+            point(to, at, y0, turned ? z0 : z1, w, h, turned ? low : lowRight, picture);
+            point(to, at, y1, turned ? z0 : z1, w, 0, turned ? high : highRight, picture);
         } else if (way < 4) {
             float at = y + p + (way == 2 ? 1 : 0), x0 = x + a, x1 = x0 + w, z0 = z + b, z1 = z0 + h;
-            point(to, x0, at, z0, 0, 0, colour, picture);
-            point(to, x0, at, z1, 0, h, colour, picture);
-            point(to, x1, at, z1, w, h, colour, picture);
-            point(to, x1, at, z0, w, 0, colour, picture);
+            point(to, x0, at, z0, 0, 0, low, picture);
+            point(to, x0, at, z1, 0, h, high, picture);
+            point(to, x1, at, z1, w, h, highRight, picture);
+            point(to, x1, at, z0, w, 0, lowRight, picture);
         } else {
             float at = z + p + (way == 4 ? 1 : 0), x0 = x + a, x1 = x0 + w, y0 = y + b, y1 = y0 + h;
             boolean turned = way == 5;
-            point(to, turned ? x1 : x0, y1, at, 0, 0, colour, picture);
-            point(to, turned ? x1 : x0, y0, at, 0, h, colour, picture);
-            point(to, turned ? x0 : x1, y0, at, w, h, colour, picture);
-            point(to, turned ? x0 : x1, y1, at, w, 0, colour, picture);
+            point(to, turned ? x1 : x0, y1, at, 0, 0, turned ? highRight : high, picture);
+            point(to, turned ? x1 : x0, y0, at, 0, h, turned ? lowRight : low, picture);
+            point(to, turned ? x0 : x1, y0, at, w, h, turned ? low : lowRight, picture);
+            point(to, turned ? x0 : x1, y1, at, w, 0, turned ? high : highRight, picture);
         }
     }
 
@@ -343,7 +374,7 @@ public final class RealView {
                             while (x + run < cx + 16 && down[i + run] == d && (d > 0 ? flat[i + run] >= 0 : flat[i + run] == what)) {
                                 run++;
                             }
-                            this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.8F : 1);
+                            this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.8F : 1, 0);
                             this.pitQuads++;
                             for (int k = x; k < x + run; k++) {
                                 int j = z * ACROSS + k;
@@ -351,7 +382,7 @@ public final class RealView {
                                     int nx = k + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 4 ? 1 : way == 5 ? -1 : 0);
                                     int beside = nx < 0 || nz < 0 || nx >= ACROSS || nz >= ACROSS ? 0 : down[nz * ACROSS + nx];
                                     if (beside > d) {
-                                        this.face(to, way, ox + k, top - beside, oz + z, 0, 0, 0, 1, beside - d, stone, 0.85F);
+                                        this.face(to, way, ox + k, top - beside, oz + z, 0, 0, 0, 1, beside - d, stone, 0.85F, 0);
                                         this.pitQuads++;
                                     }
                                 }
