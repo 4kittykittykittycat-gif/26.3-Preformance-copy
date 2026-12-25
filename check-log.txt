@@ -1,0 +1,400 @@
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.nearby_closest
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.roar
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.sniff
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.sonic_boom
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.sonic_charge
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.warden.tendril_clicks
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.hanging_sign.waxed_interact_fail
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sign.waxed_interact_fail
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:weather.end_flash
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:weather.rain
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:weather.rain.above
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.wet_sponge.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.wet_sponge.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.wet_sponge.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.wet_sponge.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.wet_sponge.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither.shoot
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither_skeleton.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither_skeleton.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither_skeleton.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wither_skeleton.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.shake
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.baby_wolf.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_puglin.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_sad.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_angry.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_grumpy.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_big.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.growl
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.pant
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.wolf_cute.whine
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.angry
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.attack
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zoglin.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie.converted_to_drowned
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie.destroy_egg
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_horse.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_horse.angry
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_horse.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_horse.eat
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_horse.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.ambient_land
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.dash
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.dash_land
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.dash_ready
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.dash_ready_land
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.death_land
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.eat
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.hurt_land
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_nautilus.swim
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombified_piglin.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombified_piglin.angry
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombified_piglin.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombified_piglin.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_villager.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_villager.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.zombie_villager.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:item.saddle.unequip
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:item.nautilus_saddle_underwater_equip
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:item.nautilus_saddle_equip
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sulfur.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sulfur.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sulfur.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sulfur.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.sulfur.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.geyser_eruption
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.geyser_eruption_active
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.geyser_continuous_eruption
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.geyser_continuous_eruption_active
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.cinnabar.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.cinnabar.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.cinnabar.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.cinnabar.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.cinnabar.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.absorb
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.bounce
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.eject
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.jump
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.regular.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.regular.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.bouncy.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.bouncy.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_bouncy.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_bouncy.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_flat.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_flat.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.fast_flat.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.fast_flat.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.light.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.light.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.fast_sliding.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.fast_sliding.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_sliding.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.slow_sliding.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.sticky.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.sticky.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.high_resistance.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.high_resistance.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.explosive.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.explosive.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.hot.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.hot.push
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.sulfur_cube.squish
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.potent_sulfur.noxious_gas
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.small_sulfur_cube.death
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.small_sulfur_cube.hurt
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.small_sulfur_cube.jump
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.small_sulfur_cube.squish
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:entity.small_sulfur_cube.eat
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.shelf_mushroom.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.shelf_mushroom.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.shelf_mushroom.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.shelf_mushroom.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.shelf_mushroom.bounce
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.poplar_leaves.ambient
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.break_leave
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.step
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.place
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.hit
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.straw_bed.fall
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.red_shrub.break
+[console info] [21:19:23] [Render thread/WARN]: Missing sound for event: minecraft:block.red_shrub.place
+[console info] [21:19:23] [Render thread/INFO]: Sound output opened on device Browser audio output
+[console info] [21:19:23] [Render thread/INFO]: Sound engine started
+[console info] [21:19:23] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 1024x1024x0 minecraft:textures/atlas/blocks.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[console info] [21:19:23] [Render thread/INFO]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_left from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_oxidized_right from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_weathered_right from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/normal_right from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/normal_left from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/trapped_right from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/trapped from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_exposed_right from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_weathered from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/ender from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_exposed from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_right from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/trapped_left from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/normal from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/christmas_right from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_exposed_left from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/christmas_left from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_oxidized_left from atlas minecraft:textures/atlas/blocks.png, already defined in atlas minecraft:textures/atlas/chest.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/christmas from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_weathered_left from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [21:19:23] [Render thread/WARN]: Duplicate sprite minecraft:entity/chest/copper_oxidized from atlas minecraft:textures/atlas/chest.png, already defined in atlas minecraft:textures/atlas/blocks.png. This will be rejected in a future version
+[console info] [Incari] Stall: a 422 ms frame in which the render thread waited
+[console info] [Unstable] Menu shown
+[console info] [21:19:25] [Render thread/INFO]: [Unstable] Backdrop ready: 1280x720
+[console info] [Incari] Stall: a 174 ms frame in which the render thread waited
+==> Step until:!document.getElementById('unstable').hidden
+==> Holds: !document.getElementById('unstable').hidden
+==> Step until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+==> Holds: document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+==> Step eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+==> document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true})) = true
+==> Step wait:.*\[Unstable\] In a world.*
+[console info] [21:19:25] [Render thread/INFO]: Opening the story world
+[console info] [Incari] Stall: a 235 ms frame in which the render thread waited
+[console info] [Incari] Main loop running: 140 frames, 27 per second; 139 waited (0 for 50 ms or more, longest 0 ms); 3 over 50 ms (3 waiting, longest 422 ms), longest 422 ms
+[console info] [Unstable] Menu hidden
+[console info] [Incari] Main loop running: 120 frames, 24 per second; 259 waited (0 for 50 ms or more, longest 0 ms); 3 over 50 ms (3 waiting, longest 422 ms), longest 422 ms
+[console info] [Incari] Worker (server): 9890 of the client jar's resources mounted
+[console info] [21:19:32] [Render thread/INFO]: [Incari] Models loaded; 0 waiting to join a world
+[console info] [Unstable] Map city: 1766 files mounted
+[console info] [Unstable] Map prison: 602 files mounted
+[console info] [Unstable] Map council: 242 files mounted
+[console info] [21:19:33] [Worker-Main-1/INFO]: Loaded 1866 advancements
+[console info] [Incari] Stall: a 3006 ms frame in which the render thread waited
+[console info] [Incari] Main loop running: 43 frames, 9 per second; 302 waited (1 for 50 ms or more, longest 2682 ms); 4 over 50 ms (4 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:19:36] [Worker-Main-1/INFO]: Loaded 1866 advancements
+[console info] [21:19:36] [Server thread/INFO]: Starting singleplayer server version 26.3 in a worker
+[console info] [21:19:36] [Server thread/INFO]: Loading 380 persistent chunks...
+[console info] [21:19:36] [Server thread/INFO]: Preparing spawn area: 2%
+[console info] [21:19:37] [Server thread/INFO]: Preparing spawn area: 3%
+[console info] [21:19:37] [Server thread/INFO]: Preparing spawn area: 11%
+[console info] [21:19:38] [Server thread/INFO]: Preparing spawn area: 23%
+[console info] [21:19:38] [Server thread/INFO]: Preparing spawn area: 34%
+[console info] [21:19:39] [Server thread/INFO]: Preparing spawn area: 50%
+[console info] [21:19:39] [Server thread/INFO]: Preparing spawn area: 61%
+[console info] [21:19:40] [Server thread/INFO]: Preparing spawn area: 71%
+[console info] [Incari] Main loop running: 96 frames, 19 per second; 398 waited (1 for 50 ms or more, longest 2682 ms); 4 over 50 ms (4 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:19:40] [Server thread/INFO]: Preparing spawn area: 74%
+[console info] [21:19:41] [Server thread/INFO]: Preparing spawn area: 74%
+[console info] [21:19:41] [Worker-Main-1/INFO]: [Unstable] /incari-council: 1564 kinds of block
+[console info] [21:19:41] [Server thread/INFO]: Preparing spawn area: 74%
+[console info] [21:19:42] [Server thread/INFO]: Preparing spawn area: 74%
+[console info] [21:19:42] [Server thread/INFO]: Preparing spawn area: 74%
+[console info] [21:19:43] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:overworld
+[console info] [21:19:44] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_end
+[console info] [21:19:44] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_nether
+[console info] [21:19:44] [main/INFO]: Singleplayer's server is running; the page may connect
+[console info] [21:19:44] [Render thread/INFO]: Connecting to singleplayer's server in a worker
+[console info] [Incari] Stall: a 59 ms frame in which the render thread waited
+[console info] [21:19:45] [Server thread/INFO]: Loading 0 chunks for player spawn...
+[console info] [21:19:45] [Server thread/INFO]: Preparing spawn area: 88%
+[console info] [21:19:45] [Server thread/INFO]: Time elapsed: 8295 ms
+[console info] [Incari] Stall: a 149 ms frame in which the render thread waited
+[console info] [21:19:45] [Server thread/INFO]: Player[singleplayer] logged in with entity id 1 at (13003.5, 71.0, 12782.0)
+[console info] [21:19:45] [Server thread/INFO]: System chat: Player joined the game
+[console info] [21:19:45] [Server thread/INFO]: [Unstable] Capital City: 9525 street points
+[console info] [21:19:45] [Server thread/INFO]: [Unstable] Campaign inventory 25 put on the player
+[console info] [21:19:45] [Server thread/INFO]: Changing view distance to 4, from 10
+[console info] [21:19:45] [Server thread/INFO]: Changing simulation distance to 5, from 0
+[console info] [Incari] Main loop running: 97 frames, 19 per second; 495 waited (2 for 50 ms or more, longest 2682 ms); 6 over 50 ms (6 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:19:45] [Render thread/WARN]: Ignoring chat session from Player due to missing Services public key
+[console info] [21:19:45] [Render thread/INFO]: Loaded 26 advancements
+[console info] [21:19:45] [Render thread/INFO]: [Unstable] In a world
+==> Step until:!!document.querySelector('[data-next="play 3"]')
+[console info] [21:19:46] [Render thread/WARN]: Requested post effect does not exist: minecraft:end_of_frame
+[console info] [21:19:46] [Render thread/INFO]: Entity models are drawn instanced (first: 1 of entity_translucent)
+[console info] [21:19:46] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[console info] [Incari] Stall: a 107 ms frame in which the render thread waited
+[console info] [21:19:46] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[console info] [Incari] Stall: a 59 ms frame in which the render thread waited
+[console info] [Incari] Stall: a 53 ms frame in which the render thread waited
+[console info] [21:19:47] [Worker-Main-1/INFO]: Mesher tables read from the last start (11232 KB) in 221 ms
+[console info] [21:19:47] [Render thread/INFO]: [Unstable] Far view of /incari-council: 3 layers
+[console info] [Incari] Stall: a 263 ms frame in which the render thread waited
+[console info] [21:19:47] [Worker-Main-1/INFO]: Meshing in 3 workers
+[console info] [21:19:47] [Worker-Main-1/INFO]: Mesher tables sent to 3 workers (11232 KB)
+[console info] [Incari] Stall: a 128 ms frame in which the render thread waited
+[console info] [21:19:49] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[console info] [Incari] Stall: a 104 ms frame in which the render thread waited
+==> Holds: !!document.querySelector('[data-next="play 3"]')
+==> Step shot:build/ci-shots/L5-finished.png
+[console info] [21:19:50] [Render thread/INFO]: [Unstable] The true land of /incari-council: 447170 quads in 4718 pieces
+[console info] [Incari] Stall: a 111 ms frame in which the render thread waited
+==> Saved /home/runner/work/26.3-Preformance-copy/26.3-Preformance-copy/app-web/build/ci-shots/L5-finished.png
+==> Step eval:document.querySelector('[data-next="play 3"]').click()
+==> document.querySelector('[data-next="play 3"]').click() = undefined
+==> Step wait:.*Mission 03: M3_BRIEF.*
+[console info] [Incari] Main loop running: 25 frames, 5 per second; 520 waited (2 for 50 ms or more, longest 2682 ms); 13 over 50 ms (13 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:19:50] [Server thread/INFO]: [Unstable] Scene 2
+[console info] [21:19:50] [Server thread/INFO]: [Unstable] Mission 03: M3_BRIEF
+==> Step key:KeyE
+==> Step sleep:200
+==> Step key:Escape
+==> Step sleep:200
+==> Step key:KeyE
+==> Step until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('walked out of it') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+[console info] [21:19:54] [Render thread/INFO]: [Unstable] Far view of /incari-prison: 3 layers
+[console info] [Incari] Stall: a 150 ms frame in which the render thread waited
+[console info] [21:19:55] [Render thread/INFO]: [Unstable] The true land of /incari-prison: 260813 quads in 4127 pieces
+[console info] [Incari] Main loop running: 33 frames, 6 per second; 553 waited (2 for 50 ms or more, longest 2682 ms); 14 over 50 ms (14 waiting, longest 3006 ms), longest 3006 ms
+[console info] [Incari] Stall: a 74 ms frame in which the render thread waited
+==> Holds: (JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('walked out of it') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+==> Step resize:1600,700
+==> Step sleep:600
+==> Step shot:build/ci-shots/L6-resized.png
+[console info] [21:19:58] [Worker-Main-2/INFO]: [Unstable] /incari-prison: 2108 kinds of block
+==> Saved /home/runner/work/26.3-Preformance-copy/26.3-Preformance-copy/app-web/build/ci-shots/L6-resized.png
+==> Step resize:1280,720
+==> Step eval:window.__unstable.dev('unstable briefing')
+==> window.__unstable.dev('unstable briefing') = undefined
+==> Step until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+[console info] [21:20:00] [Server thread/INFO]: [Unstable] Mission 03: step 0
+[console info] [Incari] Main loop running: 13 frames, 3 per second; 566 waited (2 for 50 ms or more, longest 2682 ms); 15 over 50 ms (15 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:20:01] [Render thread/INFO]: Resizing Dynamic Transforms UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+==> Holds: !JSON.parse(window.__unstable.lastHud || '{}').cine
+==> Step until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+==> Holds: /^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+==> Step eval:window.__unstable.dev('client leave')
+==> window.__unstable.dev('client leave') = undefined
+==> Step sleep:3000
+[console info] [21:20:02] [Server thread/INFO]: Stopping server
+[console info] [21:20:02] [Server thread/INFO]: Saving players
+[console info] [21:20:02] [Server thread/INFO]: Player lost connection: Disconnected
+[console info] [21:20:02] [Server thread/INFO]: System chat: Player left the game
+[console info] [21:20:02] [Server thread/INFO]: Stopping singleplayer server as player logged out
+[console info] [21:20:02] [Server thread/INFO]: Saving worlds
+[console info] [Incari] Stall: a 57 ms frame in which the render thread waited
+[console info] [21:20:03] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:overworld
+[console info] [21:20:03] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_end
+[console info] [21:20:03] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_nether
+[console info] [Unstable] Menu shown
+[console info] [21:20:04] [Render thread/INFO]: [Unstable] Left the world
+[console info] [Incari] Stall: a 117 ms frame in which the render thread waited
+==> Step until:!document.getElementById('unstable').hidden
+==> Holds: !document.getElementById('unstable').hidden
+==> Step until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+==> Holds: document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Play it again'
+==> Step eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+==> document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true})) = true
+==> Step wait:.*\[Unstable\] In a world.*
+[console info] [21:20:05] [Render thread/INFO]: Opening the story world
+[console info] [Unstable] Menu hidden
+[console info] [Incari] Worker (server): 9890 of the client jar's resources mounted
+[console info] [Unstable] Map city: 1766 files mounted
+[console info] [Unstable] Map prison: 602 files mounted
+[console info] [Unstable] Map council: 242 files mounted
+[console info] [21:20:08] [Worker-Main-5/INFO]: Loaded 1866 advancements
+[console info] [Incari] Stall: a 2819 ms frame in which the render thread waited
+[console info] [Incari] Main loop running: 62 frames, 9 per second; 628 waited (4 for 50 ms or more, longest 2682 ms); 18 over 50 ms (18 waiting, longest 3006 ms), longest 3006 ms
+[console info] [21:20:11] [Worker-Main-1/INFO]: Loaded 1866 advancements
+[console info] [21:20:11] [Server thread/INFO]: Starting singleplayer server version 26.3 in a worker
+[console info] [21:20:11] [Server thread/INFO]: Loading 0 persistent chunks...
+[console info] [21:20:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:overworld
+[console info] [21:20:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_end
+[console info] [21:20:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[The Prison Book]'/minecraft:the_nether
+[console info] [21:20:12] [main/INFO]: Singleplayer's server is running; the page may connect
+[console info] [21:20:12] [Render thread/INFO]: Connecting to singleplayer's server in a worker
+[console info] [Incari] Stall: a 57 ms frame in which the render thread waited
+[console info] [21:20:12] [Server thread/INFO]: Loading 49 chunks for player spawn...
+[console info] [21:20:12] [Server thread/INFO]: Preparing spawn area: 16%
+[console info] [21:20:12] [Server thread/INFO]: Preparing spawn area: 16%
+[console info] [21:20:12] [Server thread/INFO]: Time elapsed: 820 ms
+[console info] [Incari] Stall: a 90 ms frame in which the render thread waited
+[console info] [21:20:12] [Server thread/INFO]: Player[singleplayer] logged in with entity id 1 at (9000.5, 118.0, 8748.5)
+[console info] [21:20:12] [Server thread/INFO]: System chat: Player joined the game
+[console info] [21:20:13] [Server thread/INFO]: [Unstable] Capital City: 9525 street points
+[console info] [21:20:13] [Server thread/INFO]: [Unstable] Campaign inventory 27 put on the player
+[console info] [21:20:13] [Render thread/WARN]: Ignoring chat session from Player due to missing Services public key
+[console info] [21:20:13] [Render thread/INFO]: Loaded 26 advancements
+[console info] [21:20:13] [Render thread/INFO]: [Unstable] In a world
+==> Step until:/^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+[console info] [21:20:13] [Server thread/INFO]: Changing view distance to 4, from 10
+[console info] [21:20:13] [Server thread/INFO]: Changing simulation distance to 5, from 0
+[console info] [Incari] Main loop running: 71 frames, 14 per second; 699 waited (6 for 50 ms or more, longest 2682 ms); 20 over 50 ms (20 waiting, longest 3006 ms), longest 3006 ms
+==> Holds: /^Drink/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+==> Passed: ran 209 steps
+BUILD SUCCESSFUL in 10m 10s
+10 actionable tasks: 1 executed, 9 up-to-date
+Configuration cache entry reused.
