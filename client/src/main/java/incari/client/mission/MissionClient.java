@@ -288,7 +288,7 @@ public final class MissionClient {
                         drawn = false;
                     }
                 }
-                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 14_000 : drawn || waited > 45_000);
+                begin = framesInWorld > 20 && (dense ? (drawn && waited > 1500) || waited > 14_000 : drawn || waited > 120_000);
             }
             if (!briefingStarted && begin) {
                 // Whatever's open under the black (the pause menu, from a window that lost the mouse) can't
