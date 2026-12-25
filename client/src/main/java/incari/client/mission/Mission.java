@@ -2149,6 +2149,7 @@ public final class Mission {
             now.addProperty("scene", this.scene);
         }
         now.addProperty("scenes", this.scenes);
+        now.addProperty("hole", this.council.holed());
         now.addProperty("finished", this.finished);
         String text = now.toString();
         if (text.equals(this.wire)) {

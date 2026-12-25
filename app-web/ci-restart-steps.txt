@@ -336,7 +336,7 @@ shot:build/ci-shots/98l-free.png
 until:!!document.querySelector('[data-next=continue]')
 sleep:900
 shot:build/ci-shots/98m-passed.png
-# Mission 04, The Northern Council, on from the card: the opening, a hundred to one, the strike, the battle, the end.
+# Mission 04, The Northern Council, on from the card: the opening, four hundred to one, the strike, the battle, the end.
 eval:document.querySelector('[data-next=continue]').click()
 wait:.*\[Unstable\] Mission 04: M4_BRIEF.*
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('whole army is here') && !JSON.parse(window.__unstable.lastHud || '{}').fade
@@ -348,10 +348,10 @@ shot:build/ci-shots/99b-alone.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
 until:/^\d:\d\d$/.test(JSON.parse(window.__unstable.lastHud || '{}').timer || '')
 sleep:9000
-shot:build/ci-shots/99c-hundred.png
+shot:build/ci-shots/99c-four-hundred.png
 eval:window.__f = 0; window.__t = performance.now(); (function n() { window.__f++; requestAnimationFrame(n); })(); 'counting'
 sleep:6000
-eval:'hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:'four hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
 eval:window.__unstable.dev('unstable dev chapter 4 10')
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('want to MOVE') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1200
@@ -364,15 +364,25 @@ shot:build/ci-shots/99f-rings.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('waiting for') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:300
 shot:build/ci-shots/99g-strike.png
+sleep:1500
+shot:build/ci-shots/99g-crater.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('without me') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:2200
 shot:build/ci-shots/99h-flame.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Watch this')
+sleep:3000
+shot:build/ci-shots/99h-insta-cart.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('ten')
+shot:build/ci-shots/99h-ten.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Six hundred')
+sleep:2500
+shot:build/ci-shots/99h-six-hundred.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
 sleep:12000
 shot:build/ci-shots/99i-battle.png
 eval:window.__f = 0; window.__t = performance.now(); 'counting'
 sleep:8000
-eval:'two hundred and fifty: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:'eight hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
 eval:window.__unstable.dev('unstable dev chapter 4 2')
 sleep:5000
 until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Capture LettuceK'

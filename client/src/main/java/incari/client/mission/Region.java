@@ -198,6 +198,19 @@ final class Region {
         }
     }
 
+    /** The block the map has at a place in the world. */
+    BlockState block(int worldX, int y, int worldZ) {
+        int dx = worldX - this.x, dz = worldZ - this.z;
+        byte[] tile = !this.ready() || dx < 0 || dz < 0 || dx >= this.width || dz >= this.depth ? null : this.tile(dx / TILE, dz / TILE);
+        int layer = tile == null ? -1 : y - this.base - u16(tile, 0), height = tile == null ? 0 : u16(tile, 2);
+        if (tile == null || layer < 0 || layer >= height) {
+            return Blocks.AIR.defaultBlockState();
+        }
+        int at = 4 + layer * TILE * TILE + dz % TILE * TILE + dx % TILE;
+        int id = tile[at] & 0xFF | (tile[at + height * TILE * TILE] & 0xFF) << 8;
+        return id == 0 ? Blocks.AIR.defaultBlockState() : this.palette[id];
+    }
+
     /** World y above the column's highest block. */
     int top(int worldX, int worldZ) {
         int dx = worldX - this.x, dz = worldZ - this.z;

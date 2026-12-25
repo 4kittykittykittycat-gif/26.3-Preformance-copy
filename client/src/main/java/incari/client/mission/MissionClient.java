@@ -236,6 +236,9 @@ public final class MissionClient {
             scene = -1;
         }
         readSpots();
+        if (stage == Mission.Stage.M4_BRIEF.ordinal() || stage == Mission.Stage.M4_PLAY.ordinal()) {
+            Throng.ready(); // drawn up while the opening's still under black
+        }
 
         JsonObject hud = new JsonObject();
         // The loading screen stays up until the briefing can start on drawn terrain.
@@ -711,6 +714,12 @@ public final class MissionClient {
     /** A scene's on: everyone in it is drawn however far off they are, and nothing of the game's own edges shows. */
     public static boolean filming() {
         return Cinema.active();
+    }
+
+    /** How far out the strike's hole reaches by now. */
+    static double hole() {
+        double struck = sceneTime(Cinema.ORBITAL, 3);
+        return struck >= 0 ? struck * 20 * Council.WAVE : flag(wire, "hole") ? 200 : 0;
     }
 
     static double sceneTime(Cinema.Script script, int shot) {

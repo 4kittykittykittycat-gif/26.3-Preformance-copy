@@ -894,13 +894,17 @@ final class Prison extends Chapter {
                 level.setBlock(box, Blocks.DYED_SHULKER_BOX.pick(net.minecraft.world.item.DyeColor.PURPLE).defaultBlockState(), 2 | 16);
                 level.playSound(null, box, SoundEvents.SHULKER_BOX_OPEN, SoundSource.BLOCKS, 1.0F, 1.0F);
             }
-            ItemStack[] set = Hero.plate(level);
+            ItemStack[] set = Hero.wemmbuPlate(level);
             EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
             for (int i = 0; i < 4; i++) {
                 if (time == 24 + i * 13) {
                     w.wear(slots[i], set[i]);
                     w.swing(net.minecraft.world.InteractionHand.MAIN_HAND, set[i].getAttackAnimation(), false);
                 }
+            }
+            if (time == 70) {
+                w.setItemSlot(EquipmentSlot.OFFHAND, Hero.wemmbuShield(level));
+                level.playSound(null, w.blockPosition(), SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
             }
             if (time == 80) {
                 w.setItemSlot(EquipmentSlot.MAINHAND, w.sword.copy());
@@ -927,6 +931,7 @@ final class Prison extends Chapter {
                 level.playSound(null, w.blockPosition(), SoundEvents.MACE_SMASH_AIR, SoundSource.PLAYERS, 1.0F, 1.2F);
             }
             if (time == 64) {
+                w.setItemSlot(EquipmentSlot.OFFHAND, Hero.wemmbuShield(level));
                 w.setYRot(180);
                 w.setYHeadRot(180);
             }

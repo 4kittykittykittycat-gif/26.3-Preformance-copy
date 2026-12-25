@@ -14,7 +14,7 @@ import java.util.zip.ZipFile;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The shader files in the game's jar, and Incari's own in Incari's pack, named the way the game names them at run time: a stage by
+ * The shader files in the game's jar, and Incari's own (incari.client.mission.ThrongShader), named the way the game names them at run time: a stage by
  * the file's id without extension ({@code minecraft:core/gui}), an include by its file name under
  * {@code shaders/include} ({@code minecraft:globals.glsl}), a post effect by its file name under
  * {@code post_effect} ({@code minecraft:blur}).
@@ -37,6 +37,8 @@ final class GameShaderFiles {
                 }
             }
         }
+        files.vertex.put("minecraft:" + incari.client.mission.ThrongShader.NAME, incari.client.mission.ThrongShader.VERTEX);
+        files.fragment.put("minecraft:" + incari.client.mission.ThrongShader.NAME, incari.client.mission.ThrongShader.FRAGMENT);
         return files;
     }
 

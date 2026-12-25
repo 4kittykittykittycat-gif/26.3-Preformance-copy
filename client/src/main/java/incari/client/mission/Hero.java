@@ -99,7 +99,6 @@ final class Hero extends Mannequin {
     private int strafe = 1;
     private int rocket;
     private @Nullable MinecartTNT cart;
-    private int cartFor;
     private Army.@Nullable Fighter mark;
     /** The kit in hand. */
     ItemStack sword = ItemStack.EMPTY;
@@ -181,22 +180,57 @@ final class Hero extends Mannequin {
         this.level().playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
+    /**
+     * Wemmbu's set as he wears it: a plain helmet, Raiser on the chestplate and boots and Sentry on the
+     * leggings, all in amethyst, and no shimmer over them.
+     */
+    static ItemStack[] wemmbuPlate(ServerLevel level) {
+        ItemStack[] set = plate(level);
+        trim(level, set[1], TrimMaterials.AMETHYST, TrimPatterns.RAISER);
+        trim(level, set[2], TrimMaterials.AMETHYST, TrimPatterns.SENTRY);
+        trim(level, set[3], TrimMaterials.AMETHYST, TrimPatterns.RAISER);
+        for (ItemStack piece : set) {
+            piece.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
+        }
+        return set;
+    }
+
+    /** His purple shield: a black piglin with its top half painted over again, which leaves two eyes and a smile. */
+    static ItemStack wemmbuShield(ServerLevel level) {
+        HolderLookup.RegistryLookup<BannerPattern> patterns = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
+        ItemStack guard = new ItemStack(Items.SHIELD);
+        guard.set(DataComponents.BASE_COLOR, DyeColor.PURPLE);
+        guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(
+                new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.PIGLIN), DyeColor.BLACK),
+                new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.HALF_HORIZONTAL), DyeColor.PURPLE))));
+        return guard;
+    }
+
+    /** What he holds when he isn't using anything else: Wemmbu his mace, the others a sword. */
+    ItemStack own() {
+        return this.who == Who.WEMMBU ? this.density : this.sword;
+    }
+
     /** All of his own armour, trims and shield (the pictures the player sent). */
     void dress(ServerLevel level) {
-        ItemStack[] set = plate(level);
+        ItemStack[] set = this.who == Who.WEMMBU ? wemmbuPlate(level) : plate(level);
         HolderLookup.RegistryLookup<BannerPattern> patterns = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
         ItemStack guard = new ItemStack(Items.SHIELD);
         switch (this.who) {
             case FLAME -> {
-                for (ItemStack piece : set) {
-                    trim(level, piece, TrimMaterials.REDSTONE, TrimPatterns.RIB);
-                }
-                guard.set(DataComponents.BASE_COLOR, DyeColor.PURPLE);
+                trim(level, set[0], TrimMaterials.REDSTONE, TrimPatterns.RIB);
+                trim(level, set[1], TrimMaterials.REDSTONE, TrimPatterns.RIB);
+                trim(level, set[2], TrimMaterials.GOLD, TrimPatterns.RIB);
+                trim(level, set[3], TrimMaterials.GOLD, TrimPatterns.SILENCE);
+                // The loom's own steps, in order, on a black banner.
+                guard.set(DataComponents.BASE_COLOR, DyeColor.BLACK);
                 guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(
-                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.HALF_VERTICAL_MIRROR), DyeColor.MAGENTA),
-                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.STRIPE_RIGHT), DyeColor.RED),
-                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.CURLY_BORDER), DyeColor.ORANGE),
-                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.STRIPE_LEFT), DyeColor.PURPLE))));
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.MOJANG), DyeColor.YELLOW),
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.TRIANGLE_BOTTOM), DyeColor.YELLOW),
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.RHOMBUS_MIDDLE), DyeColor.BLACK),
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.GRADIENT_UP), DyeColor.RED),
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.TRIANGLES_BOTTOM), DyeColor.RED),
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.TRIANGLES_BOTTOM), DyeColor.YELLOW))));
             }
             case LETTUCE -> {
                 trim(level, set[0], TrimMaterials.QUARTZ, TrimPatterns.DUNE);
@@ -207,15 +241,15 @@ final class Hero extends Mannequin {
                 guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(
                         new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
             }
-            default -> {}
+            default -> guard = wemmbuShield(level);
         }
         for (int i = 0; i < 4; i++) {
             this.setItemSlot(ARMOUR[i], set[i]);
         }
         this.shield = guard;
         this.armed = true;
-        this.setItemSlot(EquipmentSlot.MAINHAND, this.sword.copy());
-        this.setItemSlot(EquipmentSlot.OFFHAND, this.who == Who.WEMMBU ? new ItemStack(Items.TOTEM_OF_UNDYING) : guard.copy());
+        this.setItemSlot(EquipmentSlot.MAINHAND, this.own().copy());
+        this.setItemSlot(EquipmentSlot.OFFHAND, guard.copy());
     }
 
     // Being hurt.
@@ -298,8 +332,7 @@ final class Hero extends Mannequin {
         this.sinceLaunch++;
         this.sinceCart++;
         if (this.refill > 0 && --this.refill == 0 && this.armed) {
-            this.setItemSlot(EquipmentSlot.OFFHAND, this.who != Who.WEMMBU ? this.shield.copy()
-                    : this.totems > 0 ? new ItemStack(Items.TOTEM_OF_UNDYING) : ItemStack.EMPTY);
+            this.setItemSlot(EquipmentSlot.OFFHAND, this.shield.copy());
         }
         if (this.onGround()) {
             this.launchedAt = Double.NaN;
@@ -446,6 +479,13 @@ final class Hero extends Mannequin {
         }
         if (this.who == Who.FLAME) {
             this.cartFight(level);
+            if (this.shotFor > 0) {
+                // Bow up, eyes on the spot, stepping back from it all the while.
+                this.aim();
+                this.push(this.position().add(this.position().subtract(this.landing).multiply(1, 0, 1).normalize().scale(4)), this.shotFor < 6 ? 0.4 : 0.9);
+                this.setJumping(this.horizontalCollision && this.onGround());
+                return;
+            }
         }
         if (this.who == Who.WEMMBU && !this.onGround()) {
             this.dive(level);
@@ -599,58 +639,147 @@ final class Hero extends Mannequin {
         }
     }
 
-    // Cart PvP: a rail, a TNT minecart on it, and a flaming arrow, right where they're thickest.
+    // Cart PvP, the insta cart: the burning arrow goes up first, a little over their heads; then the rail and
+    // the TNT minecart go down just where it's about to land.
+
+    /** Ticks from the bow being drawn to the arrow leaving, and to the rail and the cart. */
+    private static final int DRAW = 6, RAIL = 10, CART = 13;
+    private int shotFor;
+    private int flight;
+    private int kill;
+    private Vec3 landing = Vec3.ZERO;
+    private @Nullable LitArrow arrow;
+
+    /** A burning arrow that keeps to the arc it was shot in, so the cart under it is always where it lands. */
+    private static final class LitArrow extends net.minecraft.world.entity.projectile.arrow.Arrow {
+        LitArrow(ServerLevel level, Vec3 from, Vec3 speed) {
+            super(level, from.x, from.y, from.z, new ItemStack(Items.ARROW), null);
+            this.setDeltaMovement(speed);
+            this.setRemainingFireTicks(400);
+            this.turn();
+        }
+
+        private void turn() {
+            Vec3 v = this.getDeltaMovement();
+            this.setYRot((float) (Mth.atan2(v.x, v.z) * Mth.RAD_TO_DEG));
+            this.setXRot((float) (Mth.atan2(v.y, v.horizontalDistance()) * Mth.RAD_TO_DEG));
+        }
+
+        @Override
+        public void tick() {
+            this.xo = this.getX();
+            this.yo = this.getY();
+            this.zo = this.getZ();
+            this.setPos(this.position().add(this.getDeltaMovement()));
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.99).add(0, -0.05, 0));
+            this.turn();
+            this.setSharedFlagOnFire(true);
+            if (this.tickCount++ > 200) {
+                this.discard();
+            }
+        }
+
+        @Override
+        public boolean shouldBeSaved() {
+            return false;
+        }
+    }
+
+    boolean shooting() {
+        return this.shotFor > 0;
+    }
+
+    /** Where the arrow is, or the cart, for whoever films it. */
+    Vec3 landing() {
+        return this.landing;
+    }
 
     private void cartFight(ServerLevel level) {
-        if (this.cart != null || this.sinceCart < 46 / this.drive) {
+        if (this.shotFor > 0 || this.sinceCart < Math.max(26, 44 / this.drive)) {
             return;
         }
-        Army.Fighter at = this.foes.thickest(this.position(), 3.4, 15);
-        if (at == null || !this.hasLineOfSight(at.body)) {
-            return;
+        Vec3 at = this.foes.thickest(this.position(), 4.2, 12);
+        if (at != null) {
+            this.shoot(level, at, 13, (int) Math.round(Mth.clamp(6 * this.drive, 1, 14)));
         }
-        BlockPos rail = at.body.blockPosition();
+    }
+
+    /** Begins one: the arrow's {@code flight} ticks in the air, and kills at most so many. */
+    void shoot(ServerLevel level, Vec3 at, int flight, int kills) {
+        double floor = this.foes.ground.column(level, Mth.floor(at.x), Mth.floor(at.z));
+        BlockPos rail = BlockPos.containing(at.x, (Double.isNaN(floor) ? at.y : floor) + 0.01, at.z);
         if (!level.getBlockState(rail).isAir()) {
             return;
         }
+        this.landing = new Vec3(rail.getX() + 0.5, rail.getY() + 0.0625, rail.getZ() + 0.5);
+        this.flight = flight;
+        this.kill = kills;
         this.sinceCart = 0;
-        level.setBlock(rail, Blocks.RAIL.defaultBlockState(), 2 | 16);
-        level.playSound(null, rail, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
-        MinecartTNT made = new MinecartTNT(EntityTypes.TNT_MINECART, level);
-        made.setPos(rail.getX() + 0.5, rail.getY() + 0.0625, rail.getZ() + 0.5);
-        made.addTag("unstable_cart");
-        level.addFreshEntity(made);
-        this.cart = made;
-        this.cartFor = 0;
-        this.hold(new ItemStack(Items.TNT_MINECART));
-        this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+        this.shotFor = 1;
+        this.hold(new ItemStack(Items.BOW));
+        this.startUsingItem(InteractionHand.MAIN_HAND);
+    }
+
+    /** Eyes on the landing place, the bow a little up. */
+    private void aim() {
+        this.face(new Vec3(this.landing.x, this.getEyeY() + 4, this.landing.z), 40);
     }
 
     private void carts(ServerLevel level) {
-        MinecartTNT on = this.cart;
-        if (on == null) {
+        if (this.shotFor == 0) {
             return;
         }
-        this.cartFor++;
-        Vec3 at = on.position();
-        on.setDeltaMovement(Vec3.ZERO);
-        if (this.cartFor == 3) {
-            this.hold(new ItemStack(Items.BOW));
+        int now = this.shotFor++;
+        MinecartTNT on = this.cart;
+        if (on != null) {
+            on.setPos(this.landing);
+            on.setDeltaMovement(Vec3.ZERO);
         }
-        if (this.cartFor == 9) {
-            level.playSound(null, this.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.0F, 1.1F);
-            Vec3 from = this.getEyePosition();
-            for (int i = 1; i < 14; i++) {
-                Vec3 p = from.lerp(at.add(0, 0.5, 0), i / 14.0);
-                level.sendParticles(ParticleTypes.FLAME, p.x, p.y, p.z, 1, 0.02, 0.02, 0.02, 0.0);
+        if (this.mode != Mode.FIGHT) {
+            this.aim();
+        }
+        if (now == DRAW) {
+            this.stopUsingItem();
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            level.playSound(null, this.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.1F);
+            Vec3 from = this.getEyePosition().add(this.getLookAngle().multiply(0.6, 0, 0.6)), to = this.landing.add(0, 0.55, 0);
+            // The speed that lands it there on the tick: an arrow keeps 99% of its speed a tick, and falls 0.05 faster.
+            double carried = 0, keep = 1, dropped = 0, falling = 0;
+            for (int i = 0; i < this.flight; i++) {
+                carried += keep;
+                keep *= 0.99;
+                dropped += falling;
+                falling = falling * 0.99 - 0.05;
             }
+            LitArrow lit = new LitArrow(level, from, new Vec3((to.x - from.x) / carried, (to.y - from.y - dropped) / carried, (to.z - from.z) / carried));
+            level.addFreshEntity(lit);
+            this.arrow = lit;
         }
-        if (this.cartFor >= 12) {
-            on.discard();
-            this.cart = null;
-            level.setBlock(BlockPos.containing(at), Blocks.AIR.defaultBlockState(), 2 | 16);
+        if (now == RAIL) {
+            this.hold(new ItemStack(Items.RAIL));
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            level.setBlock(BlockPos.containing(this.landing), Blocks.RAIL.defaultBlockState(), 2 | 16);
+            level.playSound(null, BlockPos.containing(this.landing), SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
+        if (now == CART) {
+            this.hold(new ItemStack(Items.TNT_MINECART));
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            MinecartTNT made = new MinecartTNT(EntityTypes.TNT_MINECART, level);
+            made.setPos(this.landing);
+            made.addTag("unstable_cart");
+            level.addFreshEntity(made);
+            this.cart = made;
+        }
+        if (now >= DRAW + this.flight) {
+            Vec3 at = this.landing;
+            this.tidy(level);
             boom(level, at.add(0, 0.6, 0), 1.3F);
-            this.kills += this.foes.blast(level, at, 4.6, 46.0F, this, (int) Math.round(3 * this.drive));
+            Scars scars = this.foes.scars;
+            if (scars != null) {
+                scars.dig(level, at.add(0, 0.06, 0), 4.0F);
+                this.foes.ground.changed(at, 8);
+            }
+            this.kills += this.foes.blast(level, at, 4.8, 46.0F, this, this.kill);
             this.hold(this.sword);
         }
     }
@@ -660,14 +789,24 @@ final class Hero extends Mannequin {
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4.0F * loud, 0.9F + level.getRandom().nextFloat() * 0.2F);
     }
 
-    /** Takes the cart and rail back (a scene begins, or he leaves). */
+    /** Takes the arrow, the cart and the rail back (they're spent, a scene begins, or he leaves). */
     void tidy(ServerLevel level) {
-        MinecartTNT on = this.cart;
-        if (on != null) {
-            level.setBlock(BlockPos.containing(on.position()), Blocks.AIR.defaultBlockState(), 2 | 16);
-            on.discard();
+        if (this.shotFor > 0) {
+            BlockPos rail = BlockPos.containing(this.landing);
+            if (level.getBlockState(rail).is(Blocks.RAIL)) {
+                level.setBlock(rail, Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+        }
+        this.shotFor = 0;
+        if (this.cart != null) {
+            this.cart.discard();
             this.cart = null;
         }
+        if (this.arrow != null) {
+            this.arrow.discard();
+            this.arrow = null;
+        }
+        this.stopUsingItem();
     }
 
     // Elytra: the game's own gliding, with rockets.

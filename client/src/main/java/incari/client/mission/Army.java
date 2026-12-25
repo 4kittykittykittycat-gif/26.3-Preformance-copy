@@ -50,29 +50,65 @@ final class Army implements CityPerson.Watcher {
         double playerShare = 0.45;
     }
 
-    static final class Fighter {
-        final CityPerson body;
+    /** A soldier and his place: a real one ({@link Fighter}) or one of the far ones ({@link Extras}). */
+    abstract static class Man {
         final int id;
-        final boolean axe;
         @Nullable LivingEntity prey;
-        int cooldown;
-        int lost;
-        /** Off the ground: thrown by a blow, a mace or a blast. */
-        boolean air;
-        double vy;
         /** The place in the ranks: 0 is the nearest; the spot to stand on, round the prey. */
-        int rank;
+        int rank = 99;
         double angle;
         double radius = 4;
         /** Told where to stand by a scene, whatever else is going on. */
         @Nullable Vec3 post;
         float postYaw;
+        /** Muster's note: how far from whom he's after, squared. */
+        double far;
+
+        Man(int id) {
+            this.id = id;
+        }
+
+        abstract double x();
+
+        abstract double y();
+
+        abstract double z();
+
+        final double off(Vec3 at) {
+            double dx = this.x() - at.x, dy = this.y() - at.y, dz = this.z() - at.z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+    }
+
+    static final class Fighter extends Man {
+        final CityPerson body;
+        final boolean axe;
+        int cooldown;
+        int lost;
+        /** Off the ground: thrown by a blow, a mace or a blast. */
+        boolean air;
+        double vy;
         int guardFor;
 
         Fighter(CityPerson body, int id, boolean axe) {
+            super(id);
             this.body = body;
-            this.id = id;
             this.axe = axe;
+        }
+
+        @Override
+        double x() {
+            return this.body.getX();
+        }
+
+        @Override
+        double y() {
+            return this.body.getY();
+        }
+
+        @Override
+        double z() {
+            return this.body.getZ();
         }
     }
 
@@ -81,6 +117,18 @@ final class Army implements CityPerson.Watcher {
     final Orders orders = new Orders();
     final Ground ground = new Ground();
     final List<Fighter> men = new ArrayList<>();
+    /** How many different faces a great army has: the far ones are drawn from one sheet of them. */
+    static final int FACES = 120;
+    /** The far ones, if this army has any. */
+    final Extras extras = new Extras(this);
+    /** The most real fighters at once; the rest are extras. */
+    int real = Integer.MAX_VALUE;
+    /** What its ground's been through, where explosions break it. */
+    @Nullable Scars scars;
+    /** Somewhere a scene looks closely: they're real there too. */
+    @Nullable Vec3 focus;
+    private ItemStack[] kit = new ItemStack[0];
+    private boolean changed;
     /** Fell so far, whoever did it. */
     int fallen;
     /** Told of each that falls, before its body goes. */
@@ -102,7 +150,157 @@ final class Army implements CityPerson.Watcher {
     }
 
     int standing() {
-        return this.men.size();
+        return this.men.size() + this.extras.living();
+    }
+
+    int age() {
+        return this.tick;
+    }
+
+    /** Everyone on his feet, near or far. */
+    List<Man> everyone() {
+        List<Man> all = new ArrayList<>(this.men);
+        for (Extras.Extra one : this.extras.all) {
+            if (one.dying == 0) {
+                all.add(one);
+            }
+        }
+        return all;
+    }
+
+    /** One more, as cheaply as can be: real once anybody's near him. */
+    @Nullable Man enlist(ServerLevel level, Vec3 at, float yaw, ItemStack[] kit) {
+        this.kit = kit;
+        double floor = this.ground.column(level, Mth.floor(at.x), Mth.floor(at.z));
+        if (Double.isNaN(floor)) {
+            return null;
+        }
+        Extras.Extra one = this.extras.add(level, this.nextId, this.nextSkin, at.x, floor, at.z, yaw);
+        if (one != null) {
+            this.nextId++;
+            this.nextSkin++;
+            one.angle = level.getRandom().nextDouble() * Mth.TWO_PI;
+        }
+        return one;
+    }
+
+    private void rise(ServerLevel level, Extras.Extra one) {
+        this.extras.take(one);
+        Fighter man = this.add(level, new Vec3(one.x, one.y, one.z), one.yaw, this.kit, one.name, one.id);
+        man.prey = one.prey;
+        man.rank = one.rank;
+        man.angle = one.angle;
+        man.radius = one.radius;
+        man.post = one.post;
+        man.postYaw = one.postYaw;
+        this.changed = true;
+    }
+
+    private boolean fade(ServerLevel level, Fighter man) {
+        Extras.Extra one = this.extras.add(level, man.id, man.body.index, man.x(), man.y(), man.z(), man.body.getYRot());
+        if (one == null) {
+            return false;
+        }
+        one.prey = man.prey;
+        one.rank = man.rank;
+        one.angle = man.angle;
+        one.radius = man.radius;
+        one.post = man.post;
+        one.postYaw = man.postYaw;
+        man.body.discard();
+        this.men.remove(man);
+        this.changed = true;
+        return true;
+    }
+
+    /** So many stay; the rest are gone, and nobody's told they fell. */
+    void thin(ServerLevel level, int most) {
+        while (this.extras.living() > 0 && this.standing() > most) {
+            Extras.Extra one = this.extras.first(any -> true);
+            if (one == null) {
+                break;
+            }
+            this.extras.take(one);
+        }
+        while (this.men.size() > most) {
+            this.men.remove(this.men.size() - 1).body.discard();
+        }
+        this.changed = true;
+    }
+
+    /** Everyone real, whatever it costs (the last few, for a scene that looks closely at them). */
+    void allReal(ServerLevel level) {
+        for (Extras.Extra one : List.copyOf(this.extras.all)) {
+            if (one.dying == 0) {
+                this.rise(level, one);
+            }
+        }
+    }
+
+    /**
+     * Who's real: whoever stands nearest the player and the heroes. A few change a tick, and anyone the
+     * player could reach at once.
+     */
+    private void cast(ServerLevel level, ServerPlayer player, boolean busy) {
+        if (this.extras.all.isEmpty() && this.men.size() <= this.real) {
+            return;
+        }
+        int rises = 0;
+        Vec3 me = player.position();
+        List<Extras.Extra> near = new ArrayList<>();
+        for (Extras.Extra one : this.extras.all) {
+            if (one.dying == 0 && !one.air) {
+                double close = one.off(me) * 0.6;
+                for (LivingEntity hero : this.hunted) {
+                    if (hero != player) {
+                        close = Math.min(close, one.off(hero.position()) * 1.7);
+                    }
+                }
+                if (this.focus != null) {
+                    close = Math.min(close, one.off(this.focus) * 0.5);
+                }
+                one.far = close;
+                if (close < 15 * 15) {
+                    near.add(one);
+                }
+            }
+        }
+        near.sort(Comparator.comparingDouble(one -> one.far));
+        for (Extras.Extra one : near) {
+            boolean reach = one.far < 5.5 * 5.5;
+            if (rises >= (reach ? 12 : 4) || this.men.size() >= this.real && !reach) {
+                break;
+            }
+            this.rise(level, one);
+            rises++;
+        }
+        // Too many: the farthest goes back among the far ones, if he's nowhere near anyone.
+        for (int fades = 0; fades < 5; fades++) {
+            boolean over = this.men.size() > this.real - 8;
+            Fighter off = null;
+            double most = over ? 9 * 9 : 26 * 26;
+            for (Fighter man : this.men) {
+                if (man.air || man.body.hurtTime > 0 || man.body.isDeadOrDying()) {
+                    continue;
+                }
+                double close = man.off(me) * 0.6;
+                for (LivingEntity hero : this.hunted) {
+                    if (hero != player) {
+                        close = Math.min(close, man.off(hero.position()) * 1.7);
+                    }
+                }
+                if (this.focus != null) {
+                    close = Math.min(close, man.off(this.focus) * 0.5);
+                }
+                if (close > most) {
+                    most = close;
+                    off = man;
+                }
+            }
+            if (off == null || !this.fade(level, off)) {
+                break;
+            }
+        }
     }
 
     /** One more, on this spot. {@code kit}: helmet to boots, sword, axe, shield (any may be empty). */
@@ -111,25 +309,27 @@ final class Army implements CityPerson.Watcher {
         if (Double.isNaN(floor)) {
             return null;
         }
-        int skin = this.nextSkin++;
+        return this.add(level, new Vec3(at.x, floor, at.z), yaw, kit, this.nextSkin++, this.nextId++);
+    }
+
+    private Fighter add(ServerLevel level, Vec3 at, float yaw, ItemStack[] kit, int skin, int id) {
         CityPerson body = new CityPerson(level, CityPerson.Kind.SOLDIER, skin, this);
-        Mission.introduce(body, Skins.people(skin));
+        Mission.introduce(body, Skins.people(this.real == Integer.MAX_VALUE ? skin : skin % FACES));
         body.setCustomName(Component.literal(Skins.name(skin)));
-        boolean axe = !kit[5].isEmpty() && this.nextId % 6 == 5;
+        boolean axe = !kit[5].isEmpty() && id % 6 == 5;
         for (int slot = 0; slot < 5; slot++) {
             body.setItemSlot(WORN[slot], kit[slot == 4 && axe ? 5 : slot].copy());
         }
         body.setItemSlot(EquipmentSlot.OFFHAND, kit[6].copy());
-        body.setPos(at.x, floor, at.z);
+        body.setPos(at.x, at.y, at.z);
         body.setYRot(yaw);
         body.setYHeadRot(yaw);
         body.setYBodyRot(yaw);
         body.setOnGround(true);
         level.addFreshEntity(body);
-        Fighter man = new Fighter(body, this.nextId++, axe);
+        Fighter man = new Fighter(body, id, axe);
         man.cooldown = 8 + level.getRandom().nextInt(20);
         man.angle = level.getRandom().nextDouble() * Mth.TWO_PI;
-        man.rank = 99;
         this.men.add(man);
         return man;
     }
@@ -137,6 +337,7 @@ final class Army implements CityPerson.Watcher {
     void clear() {
         this.men.forEach(man -> man.body.discard());
         this.men.clear();
+        this.extras.clear();
         this.flows.forEach(Ground.Flow::clear);
         this.fallen = 0;
     }
@@ -170,7 +371,10 @@ final class Army implements CityPerson.Watcher {
                 }
             }
         }
-        if (this.men.isEmpty()) {
+        this.extras.tick(level, this.tick);
+        this.extras.tell(player, this.tick, this.changed);
+        this.changed = false;
+        if (this.standing() == 0) {
             return fell;
         }
         this.hunted.clear();
@@ -195,6 +399,7 @@ final class Army implements CityPerson.Watcher {
         if (this.tick % 10 == 1) {
             this.muster(player);
         }
+        this.cast(level, player, busy);
         this.lay();
         for (int i = 0; i < this.men.size(); i++) {
             Fighter man = this.men.get(i);
@@ -202,6 +407,14 @@ final class Army implements CityPerson.Watcher {
         }
         this.spent += System.nanoTime() - began;
         return fell;
+    }
+
+    /** One of the far ones is down: the same words, the same cry. */
+    private void fell(Extras.Extra one, @Nullable LivingEntity by) {
+        this.extras.kill(one);
+        this.fallen++;
+        this.changed = true;
+        Fallen.announce(Skins.name(one.name), by == null ? "blew up" : "was blown up by", by == null ? "" : by.getName().getString(), new Vec3(one.x, one.y, one.z));
     }
 
     /** The death message: by whom and how. */
@@ -231,18 +444,18 @@ final class Army implements CityPerson.Watcher {
         for (int k = 0; k < n; k++) {
             boolean own = this.hunted.get(k) == player;
             double share = n == 1 ? 1 : own ? this.orders.playerShare : (1 - this.orders.playerShare) / (n - 1);
-            most[k] = (int) Math.ceil(this.men.size() * share) + 1;
+            most[k] = (int) Math.ceil(this.standing() * share) + 1;
         }
-        List<List<Fighter>> packs = new ArrayList<>();
+        List<List<Man>> packs = new ArrayList<>();
         for (int k = 0; k < n; k++) {
             packs.add(new ArrayList<>());
         }
-        for (Fighter man : this.men) {
+        for (Man man : this.everyone()) {
             int best = 0;
             double bestCost = Double.MAX_VALUE;
             for (int k = 0; k < n; k++) {
                 LivingEntity one = this.hunted.get(k);
-                double cost = man.body.distanceTo(one) + (load[k] >= most[k] ? 60 : 0) - (man.prey == one ? 6 : 0);
+                double cost = Math.sqrt(man.off(one.position())) + (load[k] >= most[k] ? 60 : 0) - (man.prey == one ? 6 : 0);
                 if (cost < bestCost) {
                     bestCost = cost;
                     best = k;
@@ -250,25 +463,26 @@ final class Army implements CityPerson.Watcher {
             }
             load[best]++;
             man.prey = this.hunted.get(best);
+            man.far = man.off(man.prey.position()) + (man.rank < this.orders.engaged ? -2 : 0);
             packs.get(best).add(man);
         }
         for (int k = 0; k < n; k++) {
             LivingEntity one = this.hunted.get(k);
-            List<Fighter> pack = packs.get(k);
-            pack.sort(Comparator.comparingDouble(man -> man.body.distanceToSqr(one) + (man.rank < this.orders.engaged ? -2 : 0)));
+            List<Man> pack = packs.get(k);
+            pack.sort(Comparator.comparingDouble(man -> man.far));
             int from = 0, ring = 0;
+            double radius = 3.1;
             while (from < pack.size()) {
                 int places;
-                double radius;
                 if (ring == 0) {
                     places = this.orders.engaged;
-                    radius = 2.3;
                 } else {
-                    radius = 3.1 + ring * 1.75;
-                    places = (int) (Mth.TWO_PI * radius / 1.55);
+                    // Looser the farther out they stand.
+                    radius += radius < 12 ? 1.75 : 2.3;
+                    places = (int) (Mth.TWO_PI * radius / (radius < 12 ? 1.55 : 2.1));
                 }
                 int to = Math.min(pack.size(), from + places);
-                this.ring(one, pack.subList(from, to), from, Math.max(radius, this.orders.hold + ring * 1.6));
+                this.ring(one, pack.subList(from, to), from, Math.max(ring == 0 ? 2.3 : radius, this.orders.hold + ring * 1.6));
                 from = to;
                 ring++;
             }
@@ -276,11 +490,11 @@ final class Army implements CityPerson.Watcher {
     }
 
     /** Spreads a ring evenly, each to the place nearest the way it already stands. */
-    private void ring(LivingEntity round, List<Fighter> ring, int rank, double radius) {
-        Fighter[] order = ring.toArray(new Fighter[0]);
+    private void ring(LivingEntity round, List<Man> ring, int rank, double radius) {
+        Man[] order = ring.toArray(new Man[0]);
         double[] at = new double[order.length];
         for (int i = 0; i < order.length; i++) {
-            at[i] = Math.atan2(order[i].body.getZ() - round.getZ(), order[i].body.getX() - round.getX());
+            at[i] = Math.atan2(order[i].z() - round.getZ(), order[i].x() - round.getX());
         }
         Integer[] by = new Integer[order.length];
         Arrays.setAll(by, i -> i);
@@ -294,7 +508,7 @@ final class Army implements CityPerson.Watcher {
         }
         double turn = Math.atan2(sz, sx) + (this.orders.turning ? 0.05 * ((rank / 7) % 2 == 0 ? 1 : -1) : 0);
         for (int i = 0; i < by.length; i++) {
-            Fighter man = order[by[i]];
+            Man man = order[by[i]];
             man.rank = rank + i;
             man.angle = turn + i * Mth.TWO_PI / by.length;
             man.radius = radius;
@@ -305,17 +519,53 @@ final class Army implements CityPerson.Watcher {
         return (Mth.floor(z / 1.5) & GRID - 1) * GRID + (Mth.floor(x / 1.5) & GRID - 1);
     }
 
+    /** Who's where: the real ones first, then the far ones. */
+    private final List<Man> laid = new ArrayList<>();
+
     private void lay() {
         Arrays.fill(this.head, -1);
-        if (this.next.length < this.men.size()) {
-            this.next = new int[this.men.size() * 2];
+        this.laid.clear();
+        this.laid.addAll(this.men);
+        for (Extras.Extra one : this.extras.all) {
+            if (one.dying == 0) {
+                this.laid.add(one);
+            }
         }
-        for (int i = 0; i < this.men.size(); i++) {
-            CityPerson body = this.men.get(i).body;
-            int cell = cell(body.getX(), body.getZ());
+        if (this.next.length < this.laid.size()) {
+            this.next = new int[this.laid.size() * 2];
+        }
+        for (int i = 0; i < this.laid.size(); i++) {
+            Man man = this.laid.get(i);
+            int cell = cell(man.x(), man.z());
             this.next[i] = this.head[cell];
             this.head[cell] = i;
         }
+    }
+
+    private final double[] push = new double[2];
+
+    /** Which way to give room to whoever's too close. */
+    double[] room(double x, double z, Man own) {
+        this.push[0] = 0;
+        this.push[1] = 0;
+        for (int cx = -1; cx <= 1; cx++) {
+            for (int cz = -1; cz <= 1; cz++) {
+                for (int j = this.head[cell(x + cx * 1.5, z + cz * 1.5)]; j >= 0; j = this.next[j]) {
+                    Man other = this.laid.get(j);
+                    if (other == own) {
+                        continue;
+                    }
+                    double ox = x - other.x(), oz = z - other.z();
+                    double d2 = ox * ox + oz * oz;
+                    if (d2 < 1.3 && d2 > 1.0E-4) {
+                        double push = (1.3 - d2) * 0.12 / Math.sqrt(d2);
+                        this.push[0] += ox * push;
+                        this.push[1] += oz * push;
+                    }
+                }
+            }
+        }
+        return this.push;
     }
 
     private void act(ServerLevel level, ServerPlayer player, Fighter man, int index, boolean busy) {
@@ -390,23 +640,9 @@ final class Army implements CityPerson.Watcher {
         }
         double wx = walking ? want.x / length * run : 0, wz = walking ? want.z / length * run : 0;
         // Room between them.
-        for (int cx = -1; cx <= 1; cx++) {
-            for (int cz = -1; cz <= 1; cz++) {
-                for (int j = this.head[cell(me.x + cx * 1.5, me.z + cz * 1.5)]; j >= 0; j = this.next[j]) {
-                    if (j == index) {
-                        continue;
-                    }
-                    CityPerson other = this.men.get(j).body;
-                    double ox = me.x - other.getX(), oz = me.z - other.getZ();
-                    double d2 = ox * ox + oz * oz;
-                    if (d2 < 1.3 && d2 > 1.0E-4 && Math.abs(other.getY() - me.y) < 2) {
-                        double push = (1.3 - d2) * 0.12 / Math.sqrt(d2);
-                        wx += ox * push;
-                        wz += oz * push;
-                    }
-                }
-            }
-        }
+        double[] room = this.room(me.x, me.z, man);
+        wx += room[0];
+        wz += room[1];
         if (thrown.x * thrown.x + thrown.z * thrown.z > 1.0E-5) {
             wx += thrown.x;
             wz += thrown.z;
@@ -416,24 +652,27 @@ final class Army implements CityPerson.Watcher {
         int cy = Mth.floor(me.y + 0.55);
         double floor = me.y;
         if (wx * wx + wz * wz > 1.0E-6) {
-            floor = this.ground.under(level, Mth.floor(x + wx), cy, Mth.floor(z + wz));
+            floor = this.floor(level, Mth.floor(x + wx), cy, Mth.floor(z + wz));
             if (!Double.isNaN(floor)) {
                 x += wx;
                 z += wz;
             } else {
-                floor = this.ground.under(level, Mth.floor(x + wx), cy, Mth.floor(z));
+                floor = this.floor(level, Mth.floor(x + wx), cy, Mth.floor(z));
                 if (!Double.isNaN(floor)) {
                     x += wx;
                 } else {
-                    floor = this.ground.under(level, Mth.floor(x), cy, Mth.floor(z + wz));
+                    floor = this.floor(level, Mth.floor(x), cy, Mth.floor(z + wz));
                     if (!Double.isNaN(floor)) {
                         z += wz;
                     } else {
-                        floor = this.ground.under(level, Mth.floor(x), cy, Mth.floor(z));
+                        floor = this.floor(level, Mth.floor(x), cy, Mth.floor(z));
                         man.lost++;
                     }
                 }
             }
+        }
+        if (this.orders.open && floor == me.y && (this.tick + index) % 8 == 0) {
+            floor = this.floor(level, Mth.floor(x), cy, Mth.floor(z)); // blown from under him
         }
         double y = Double.isNaN(floor) ? me.y : Mth.clamp(floor, me.y - 0.6, me.y + 0.45);
         if (x != me.x || y != me.y || z != me.z) {
@@ -460,6 +699,15 @@ final class Army implements CityPerson.Watcher {
             return;
         }
         this.strike(level, player, man, prey);
+    }
+
+    /** The floor to step to: up to two and a half up a crater's side in the open, or as {@link Ground#under} has it. */
+    private double floor(ServerLevel level, int x, int y, int z) {
+        if (!this.orders.open) {
+            return this.ground.under(level, x, y, z);
+        }
+        double floor = this.ground.column(level, x, z);
+        return floor - y > 2.6 ? Double.NaN : floor;
     }
 
     private void fly(ServerLevel level, Fighter man, Vec3 me, Vec3 thrown) {
@@ -534,49 +782,83 @@ final class Army implements CityPerson.Watcher {
         return best;
     }
 
-    /** The one with the most of the others close by it, within reach of a place. */
-    @Nullable Fighter thickest(Vec3 to, double least, double within) {
-        Fighter best = null;
+    /** How far off the nearest of them all is, up to a distance. */
+    double gap(Vec3 at, double within) {
+        double best = within * within;
+        for (Man man : this.everyone()) {
+            best = Math.min(best, man.off(at));
+        }
+        return Math.sqrt(best);
+    }
+
+    /** Where they stand thickest, within reach of a place, or null. */
+    @Nullable Vec3 thickest(Vec3 to, double least, double within) {
+        List<Man> near = new ArrayList<>();
+        for (Man man : this.everyone()) {
+            if (man.off(to) < (within + 3.5) * (within + 3.5)) {
+                near.add(man);
+            }
+        }
+        Vec3 best = null;
         double bestScore = 0;
-        int step = Math.max(1, this.men.size() / 40);
-        for (int i = this.tick % step; i < this.men.size(); i += step) {
-            Fighter man = this.men.get(i);
-            double d = man.body.position().distanceTo(to);
-            if (d < least || d > within || !man.body.isAlive()) {
+        int step = Math.max(1, near.size() / 30);
+        for (int i = this.tick % step; i < near.size(); i += step) {
+            Man man = near.get(i);
+            Vec3 at = new Vec3(man.x(), man.y(), man.z());
+            double d = at.distanceTo(to);
+            if (d < least || d > within) {
                 continue;
             }
             int about = 0;
-            for (Fighter other : this.men) {
-                if (other.body.distanceToSqr(man.body) < 12) {
+            for (Man other : near) {
+                if (other.off(at) < 12) {
                     about++;
                 }
             }
             double score = about - d * 0.05;
             if (score > bestScore) {
                 bestScore = score;
-                best = man;
+                best = at;
             }
         }
         return best;
     }
 
-    /** A blast among them: those close by are killed or hurt, the rest thrown. Returns how many it killed. */
+    /** A blast among them: the nearest are killed, up to so many, the rest thrown. Returns how many it killed. */
     int blast(ServerLevel level, Vec3 at, double radius, float power, @Nullable LivingEntity by, int most) {
         int killed = 0;
-        for (Fighter man : List.copyOf(this.men)) {
-            double d = man.body.position().distanceTo(at);
-            if (d > radius) {
-                continue;
+        List<Man> caught = new ArrayList<>();
+        for (Man man : this.everyone()) {
+            man.far = man.off(at);
+            if (man.far <= radius * radius) {
+                caught.add(man);
             }
-            double near = 1 - d / radius;
-            Vec3 away = man.body.position().subtract(at);
-            double length = Math.max(0.3, away.horizontalDistance());
-            man.body.setDeltaMovement(away.x / length * near * 0.9, 0.35 + near * 0.55, away.z / length * near * 0.9);
-            if (killed < most) {
-                man.body.damageCooldownTime = 0;
-                man.body.hurtServer(level, level.damageSources().explosion(null, by), (float) (power * (0.35 + near)));
-                if (man.body.isDeadOrDying()) {
+        }
+        caught.sort(Comparator.comparingDouble(man -> man.far));
+        for (Man man : caught) {
+            double near = 1 - Math.sqrt(man.far) / radius;
+            double ax = man.x() - at.x, az = man.z() - at.z;
+            double length = Math.max(0.3, Math.hypot(ax, az));
+            ax = ax / length * near * 0.9;
+            az = az / length * near * 0.9;
+            double up = 0.35 + near * 0.55;
+            if (man instanceof Extras.Extra one) {
+                one.vx = ax;
+                one.vz = az;
+                one.vy = up;
+                one.air = true;
+                if (killed < most && power * (0.35 + near) > 20) {
+                    this.fell(one, by);
                     killed++;
+                }
+            } else if (man instanceof Fighter fighter) {
+                fighter.body.setDeltaMovement(ax, up, az);
+                if (killed < most) {
+                    fighter.body.damageCooldownTime = 0;
+                    fighter.body.hurtServer(level, level.damageSources().explosion(null, by), (float) (power * (0.35 + near)));
+                    if (fighter.body.isDeadOrDying()) {
+                        killed++;
+                    }
                 }
             }
         }

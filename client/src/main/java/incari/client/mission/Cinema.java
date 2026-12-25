@@ -146,7 +146,7 @@ public final class Cinema {
         "Relax. Everyone\u2019s meeting us. Big army. Huge. They\u2019ll be standing right behind you.",
         "...",
         "Uhh. Okay. So everyone else was supposed to be here by now.",
-        "LettuceK|A hundred of us, and one of you. Did your friends get lost?",
+        "LettuceK|Four hundred of us, and one of you. Did your friends get lost?",
         "New plan! Hold them off. Three minutes. You\u2019ll be FINE. Probably.",
     }, "THE NORTHERN COUNCIL");
 
@@ -161,28 +161,38 @@ public final class Cinema {
         "THAT\u2019S what I was waiting for! ...I totally planned that.",
     }, "", false, false);
 
+    /** Where FlameFrags's cart goes off, from the middle. */
+    private static final double CART = 75.5;
+
     private static final Script FLAMES = new Script(new Shot[] {
-        new Shot(0.0, 4.4, by(-5.2, 0.6, -2.2), by(-2.7, 1.2, -1.2), by(0, 1.1, 0), by(0, 1.25, 0), "FlameFrags"),
-        new Shot(4.4, 8.6, by(-1.9, 0.7, 2.3), by(-2.6, 1.5, 1.5), by(0, 1.0, 0), by(0, 1.3, 0), "FlameFrags"),
-        new Shot(8.6, 12.6, by(3.6, 2.4, 1.4), by(6.5, 4.6, 2.2), by(-10, 1.2, 0), by(-40, 1, 0), "FlameFrags"),
-    }, 12.6, 13.8, new double[][] {{0.5, 4.2}, {4.6, 8.4}, {8.8, 12.4}}, new String[] {
+        new Shot(0.0, 3.6, by(-5.2, 0.6, -2.2), by(-2.9, 1.2, -1.2), by(0, 1.1, 0), by(0, 1.25, 0), "FlameFrags"),
+        new Shot(3.6, 6.3, by(-2.6, 1.0, 1.9), by(-2.2, 1.3, 1.5), by(0, 1.4, 0), by(0, 1.6, 0), "FlameFrags"),
+        new Shot(6.3, 8.5, mid(CART + 2.4, 0.8, 1.9), mid(CART + 1.7, 0.75, 1.2), mid(CART - 0.4, 1.9, -3.0), mid(CART - 0.3, 1.0, -3.0)),
+        new Shot(8.5, 12.4, mid(CART + 3, 2.2, 13), mid(CART + 5, 3.4, 11.5), mid(CART - 1, 1.6, 0), mid(CART - 1.5, 2.6, 0)),
+        new Shot(12.4, 16.4, mid(CART + 16, 5.5, 3), mid(CART + 19, 11, 4), mid(CART, 1.5, 0), mid(0, -2, 0)),
+    }, 16.4, 17.6, new double[][] {{0.4, 3.4}, {3.8, 6.2}, {10.2, 12.3}, {12.7, 16.2}}, new String[] {
         "FlameFrags|You two started without me?",
-        "FlameFrags|Carts are loaded. Bow\u2019s lit. Stand back and enjoy this.",
-        "Wemmbu|Two hundred more of them coming in! Let\u2019s GO!",
+        "FlameFrags|Carts are loaded. Bow\u2019s lit. Watch this.",
+        "FlameFrags|That\u2019s ten.",
+        "Wemmbu|Six hundred more of them coming in! Let\u2019s GO!",
     }, "", false, false);
 
+    private static Vec3 end(double x, double y, double z) {
+        return Council.FINALE.add(x, y, z);
+    }
+
     private static final Script YIELD = new Script(new Shot[] {
-        new Shot(0.0, 5.6, mid(5.2, 2.6, 5.4), mid(4.2, 2.1, 4.4), mid(-14, 1.6, 0), mid(-2, 1.6, 0)),
-        new Shot(5.6, 9.4, mid(2.6, 1.8, 2.2), mid(2.2, 1.7, 1.8), mid(-1.5, 1.5, 0), mid(0, 1.5, 0)),
+        new Shot(0.0, 5.6, end(5.2, 2.6, 5.4), end(4.2, 2.1, 4.4), end(-9, 1.6, 0), end(-1, 1.6, 0)),
+        new Shot(5.6, 9.4, end(2.6, 1.8, 2.2), end(2.2, 1.7, 1.8), end(-1.5, 1.5, 0), end(0, 1.5, 0)),
     }, 9.4, 10.4, new double[][] {{0.5, 5.2}, {5.9, 9.2}}, new String[] {
         "LettuceK|Enough! ENOUGH! Weapons down, all of you!",
         "LettuceK|...Fine. You win. THIS time.",
     }, "", false, false);
 
     private static final Script TAKEN = new Script(new Shot[] {
-        new Shot(0.0, 7.6, mid(3.3, 1.9, 2.1), mid(2.8, 1.7, 1.7), mid(0.3, 1.3, -0.4), mid(0.2, 1.2, -0.3)),
-        new Shot(7.6, 12.6, by(4.6, 1.1, 2.6), by(5.6, 2.4, 4.6), by(0, 1.2, 0), by(-0.6, 1.2, 0), "LettuceK"),
-        new Shot(12.6, 21.6, mid(7.4, 1.75, 2.2), mid(6.7, 1.65, 2.4), mid(4.4, 1.55, 3.2), mid(4.4, 1.55, 3.2)),
+        new Shot(0.0, 7.6, end(3.3, 1.9, 2.1), end(2.8, 1.7, 1.7), end(0.3, 1.3, -0.4), end(0.2, 1.2, -0.3)),
+        new Shot(7.6, 12.6, by(2.6, 1.1, -4.6), by(4.6, 2.4, -5.6), by(0, 1.2, 0), by(0, 1.2, 0.6), "LettuceK"),
+        new Shot(12.6, 21.6, end(7.4, 1.75, 2.2), end(6.7, 1.65, 2.4), end(4.4, 1.55, 3.2), end(4.4, 1.55, 3.2)),
     }, 21.6, 22.6, new double[][] {{0.5, 3.6}, {4.2, 7.4}, {8.0, 12.2}, {12.9, 16.0}, {16.2, 18.2}, {18.4, 21.8}}, new String[] {
         "FlameFrags|Armor. All of it. On the floor.",
         "LettuceK|You\u2019re joking. ...You\u2019re not joking.",

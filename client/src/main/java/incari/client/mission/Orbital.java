@@ -103,70 +103,73 @@ public final class Orbital {
         poses.popPose();
     }
 
-    private static final RenderType[] BLAST = new RenderType[16], SMOKE = new RenderType[12];
-    private static final int BLASTS = 420, PUFFS = 620;
+    private static final RenderType[] BLAST = new RenderType[16];
+    /** Puffs of each TNT's explosion that are drawn, and ticks they go on starting for. */
+    private static final int PUFFS = 5, GOING = 8;
 
-    /** What it does when it lands: every ring going up at once, outward from the middle, and the cloud over it. */
+    /** Each puff: where, when it begins, how long it lasts, how grey it is. */
+    private static float[] thrown = new float[0];
+
+    /** Up to four blocks either way, mostly less. */
+    private static float scatter(RandomSource random) {
+        float one = random.nextFloat(), other = random.nextFloat();
+        return (one - other) * 4;
+    }
+
+    private static float[] puffs() {
+        if (thrown.length == 0) {
+            float[] all = new float[ANGLES.length * PUFFS * 6];
+            RandomSource random = RandomSource.create(1169);
+            int at = 0, put = 0;
+            for (int ring = 0; ring < COUNT.length; ring++) {
+                double away = SPEED[ring] * OUT[FUSE];
+                for (int i = 0; i < COUNT[ring]; i++) {
+                    float a = ANGLES[at++];
+                    for (int p = 0; p < PUFFS; p++) {
+                        all[put++] = (float) (Math.cos(a) * away) + scatter(random);
+                        all[put++] = 0.5F + scatter(random);
+                        all[put++] = (float) (Math.sin(a) * away) + scatter(random);
+                        all[put++] = (float) (away / Council.WAVE) + random.nextFloat() * GOING;
+                        all[put++] = 6 + random.nextInt(4);
+                        all[put++] = (random.nextFloat() * 0.6F + 0.4F) * 255;
+                    }
+                }
+            }
+            thrown = all;
+        }
+        return thrown;
+    }
+
+    /**
+     * What each does where it lands: the game's own explosion, no more (its sixteen pictures, greys, sizes and
+     * lifetimes, scattered up to four blocks round it over eight ticks), drawn together since the game's
+     * particles can't hold a thousand explosions. Outward from the middle, as the floor goes ({@link Council#WAVE}).
+     */
     private static void burst(PoseStack poses, SubmitNodeCollector out, Vec3 camera, double seconds) {
+        double ticks = seconds * 20;
+        if (ticks > SPEED[SPEED.length - 1] * OUT[FUSE] / Council.WAVE + GOING + 12) {
+            return;
+        }
+        float[] all = puffs();
         if (BLAST[0] == null) {
             for (int i = 0; i < 16; i++) {
-                BLAST[i] = RenderTypes.entityTranslucentEmissive(Identifier.withDefaultNamespace("textures/particle/explosion_" + i + ".png"));
-            }
-            for (int i = 0; i < 12; i++) {
-                SMOKE[i] = RenderTypes.entityTranslucent(Identifier.withDefaultNamespace("textures/particle/big_smoke_" + i + ".png"));
+                BLAST[i] = RenderTypes.entityCutout(Identifier.withDefaultNamespace("textures/particle/explosion_" + i + ".png"));
             }
         }
         // Every puff faces the camera.
         Vec3 middle = Council.MIDDLE;
         poses.pushPose();
         poses.translate(middle.x - camera.x, middle.y - camera.y, middle.z - camera.z);
-        for (int frame = 0; frame < 12; frame++) {
-            int which = frame;
-            out.submitCustomGeometry(poses, SMOKE[frame], (pose, to) -> {
-                RandomSource random = RandomSource.create(77);
-                for (int i = 0; i < PUFFS; i++) {
-                    float a = random.nextFloat() * Mth.TWO_PI, far = random.nextFloat(), lift = random.nextFloat(), turn = random.nextFloat();
-                    boolean cap = i % 5 < 3;
-                    double t = seconds - 0.12 - (cap ? 0.25 : far * 0.5);
-                    if (t < 0 || i % 12 != which) {
-                        continue;
-                    }
-                    double rise = 1 - Math.exp(-t * 0.75);
-                    double r, y, size;
-                    if (cap) {
-                        r = (6 + 34 * Math.sqrt(far)) * rise * (0.55 + 0.45 * Math.min(1, t / 3));
-                        y = 58 * rise + (lift - 0.4) * 22 * rise - r * 0.12;
-                        size = 9 + 13 * rise;
-                    } else if (i % 5 == 3) {
-                        r = 9 * (0.4 + far) * (1.4 - lift * 0.6);
-                        y = lift * 56 * rise;
-                        size = 8 + 7 * rise;
-                    } else {
-                        r = (18 + 62 * far) * rise;
-                        y = 2 + lift * 7 * rise;
-                        size = 6 + 9 * rise;
-                    }
-                    double heat = Mth.clamp(1.3 - t * 0.33 - lift * 0.45 * t, 0, 1);
-                    float shade = 0.26F + 0.2F * turn;
-                    int red = (int) (255 * Mth.lerp(heat, shade, 1.0)), green = (int) (255 * Mth.lerp(heat, shade, 0.62)), blue = (int) (255 * Mth.lerp(heat, shade, 0.2));
-                    int alpha = (int) (245 * Math.min(1, t * 6));
-                    puff(pose, to, camera, Math.cos(a + t * 0.05) * r, y, Math.sin(a + t * 0.05) * r, size, alpha << 24 | red << 16 | green << 8 | blue);
-                }
-            });
-        }
         for (int frame = 0; frame < 16; frame++) {
             int which = frame;
             out.submitCustomGeometry(poses, BLAST[frame], (pose, to) -> {
-                RandomSource random = RandomSource.create(1169);
-                for (int i = 0; i < BLASTS; i++) {
-                    float a = random.nextFloat() * Mth.TWO_PI;
-                    double r = 82 * Math.sqrt(random.nextFloat()), size = 8 + random.nextFloat() * 11, y = random.nextFloat() * 5;
-                    double t = seconds - r * 0.009 - random.nextFloat() * 0.35;
-                    int now = (int) (t / 0.055);
-                    if (t < 0 || now != which) {
-                        continue;
+                for (int at = 0; at < all.length; at += 6) {
+                    double t = ticks - all[at + 3];
+                    float life = all[at + 4];
+                    if (t >= 0 && t < life && (int) (t * 16 / life) == which) {
+                        int c = (int) all[at + 5];
+                        puff(pose, to, camera, all[at], all[at + 1], all[at + 2], 4.0, 0xFF000000 | c << 16 | c << 8 | c);
                     }
-                    puff(pose, to, camera, Math.cos(a) * r, y + size * 0.4, Math.sin(a) * r, size, i % 3 == 0 ? 0xFFFFFFFF : i % 3 == 1 ? 0xFFFFD27A : 0xFFFF9A3C);
                 }
             });
         }

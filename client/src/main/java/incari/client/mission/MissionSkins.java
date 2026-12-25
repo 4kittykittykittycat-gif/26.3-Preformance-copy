@@ -86,6 +86,21 @@ public final class MissionSkins {
         return made;
     }
 
+    static boolean loaded() {
+        prepare();
+        return sheet != null || none;
+    }
+
+    /** The nth person's skin alone, 64 by 64 (the caller closes it), or null without the sheet. */
+    static @Nullable NativeImage pixels(int n) {
+        NativeImage from = sheet;
+        if (from == null) {
+            return null;
+        }
+        int place = Skins.TRADERS + Math.floorMod(n, Skins.PEOPLE);
+        return SkinTextureDownloader.processLegacySkin(cut(from, place % 16 * 64, place / 16 * 32, 32), "far " + n);
+    }
+
     private static PlayerSkin make(NativeImage from, String name, String kind, int n) {
         NativeImage image;
         if (kind.equals("vip")) {

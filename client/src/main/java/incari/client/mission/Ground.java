@@ -23,6 +23,53 @@ final class Ground {
     /** After blocks have changed (a door blown open). */
     void forget() {
         this.cells.clear();
+        java.util.Arrays.fill(this.tops, UNKNOWN);
+    }
+
+    // Open ground, one height a column: what's under the sky at the council, craters and all.
+
+    private static final int SPAN = 256;
+    private static final float UNKNOWN = Float.NEGATIVE_INFINITY;
+    private final float[] tops = new float[SPAN * SPAN];
+
+    {
+        java.util.Arrays.fill(this.tops, UNKNOWN);
+    }
+
+    /** The floor's changed round here. */
+    void changed(Vec3 at, double radius) {
+        int r = net.minecraft.util.Mth.ceil(radius), cx = net.minecraft.util.Mth.floor(at.x), cz = net.minecraft.util.Mth.floor(at.z);
+        for (int z = cz - r; z <= cz + r; z++) {
+            for (int x = cx - r; x <= cx + r; x++) {
+                this.tops[(z & SPAN - 1) * SPAN + (x & SPAN - 1)] = UNKNOWN;
+            }
+        }
+    }
+
+    /** The council plaza's floor in a column, or NaN off it. */
+    double column(ServerLevel level, int x, int z) {
+        int i = (z & SPAN - 1) * SPAN + (x & SPAN - 1);
+        float known = this.tops[i];
+        if (known == UNKNOWN) {
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+            int y = net.minecraft.util.Mth.floor(Council.MIDDLE.y);
+            if (Math.abs(x - Council.MIDDLE.x) > 120 || Math.abs(z - Council.MIDDLE.z) > 120 || !level.isLoaded(pos)) {
+                return Double.NaN;
+            }
+            known = Float.NaN;
+            // Open from head height down to the first thing that can be stood on.
+            if (GridPath.open(level, pos.set(x, y + 2, z)) && GridPath.open(level, pos.set(x, y + 1, z))) {
+                for (int at = y; at > y - 9; at--) {
+                    VoxelShape shape = level.getBlockState(pos.set(x, at, z)).getCollisionShape(level, pos);
+                    if (!shape.isEmpty()) {
+                        known = (float) (at + shape.max(Direction.Axis.Y));
+                        break;
+                    }
+                }
+            }
+            this.tops[i] = known;
+        }
+        return known;
     }
 
     /** A cell's floor height, or NaN where nobody can stand. */

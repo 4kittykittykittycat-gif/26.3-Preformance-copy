@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Thu, 24 Dec 2026 19:46:55 -0500
+Subject: [PATCH] missions: Far soldiers drawn in one call
+
+
+diff --git a/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java b/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
+index 33eca288c0364666a69c00099c060c06ac35e05d..5842f746576c00d477fc1774e2c8667f63817f6a 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
++++ b/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
+@@ -2196,2 +2196,6 @@
+     public void handleCustomPayload(final CustomPacketPayload payload) {
++        if (payload instanceof incari.client.mission.ThrongPayload throng) { // Incari: the far soldiers of a mission's army
++            incari.client.mission.Throng.read(throng.data());
++            return;
++        }
+         this.handleUnknownCustomPayload(payload);
+diff --git a/src/main/java/net/minecraft/client/renderer/BindGroupLayouts.java b/src/main/java/net/minecraft/client/renderer/BindGroupLayouts.java
+index afe1e077b9b54e50c66f34fe965087efd817e920..d1958da58fd8a37d1b93a4943d02ce22f9a71bd5 100644
+--- a/src/main/java/net/minecraft/client/renderer/BindGroupLayouts.java
++++ b/src/main/java/net/minecraft/client/renderer/BindGroupLayouts.java
+@@ -30,2 +30,3 @@
+         .build();
++    public static final BindGroupLayout INCARI_THRONG = BindGroupLayout.builder().withUniform("ThrongMen", UniformType.UNIFORM_BUFFER).build(); // Incari
+     public static final BindGroupLayout CLOUD_INFO = BindGroupLayout.builder()
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 12302d9e0d7af1e10fbb83d89e710160f976a20c..631a40b67851c7e5a8e732ca52248e7589e635ac 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -453,2 +453,3 @@
+                     incari.client.mission.FarView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos); // Incari
++                    incari.client.mission.Throng.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix); // Incari
+                     this.executeSolid(chunkSectionsToRender, featureFrame, renderPass);
+diff --git a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+index 1baa145bf445c6dcb7b97ae4db201d1d332d4ed2..4bf8d0b39c4a707707f5ef162bfc4518e7c095ea 100644
+--- a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
++++ b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+@@ -801,2 +801,18 @@
+     );
++    /** Hundreds of far soldiers in a call or two (incari.client.mission.Throng). */
++    public static final RenderPipeline INCARI_THRONG = register(
++        RenderPipeline.builder(MATRICES_FOG_SNIPPET)
++            .withLocation("pipeline/incari_throng")
++            .withVertexShader(incari.client.mission.ThrongShader.NAME)
++            .withFragmentShader(incari.client.mission.ThrongShader.NAME)
++            .withBindGroupLayout(BindGroupLayouts.LIGHTING)
++            .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER2)
++            .withBindGroupLayout(BindGroupLayouts.INCARI_THRONG)
++            .withCull(false)
++            .withVertexBinding(0, DefaultVertexFormat.ENTITY)
++            .withPrimitiveTopology(PrimitiveTopology.QUADS)
++            .withColorTargetState(ColorTargetState.DEFAULT)
++            .withDepthStencilState(DepthStencilState.DEFAULT)
++            .build()
++    );
+     // Incari end
+diff --git a/src/main/java/net/minecraft/client/renderer/ShaderManager.java b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+index 7780c7ebe8b77fe07d4ae74fc925d0ccde51cce9..87c40548c6918fe705a9691b5c4b9e93dd9d7c3b 100644
+--- a/src/main/java/net/minecraft/client/renderer/ShaderManager.java
++++ b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+@@ -126,2 +126,6 @@
+ 
++        // Incari: the far soldiers' own (incari.client.mission.ThrongShader)
++        Identifier throng = Identifier.withDefaultNamespace(incari.client.mission.ThrongShader.NAME);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(throng, ShaderType.VERTEX), incari.client.mission.ThrongShader.VERTEX);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(throng, ShaderType.FRAGMENT), incari.client.mission.ThrongShader.FRAGMENT);
+         Builder<Identifier, PostChainConfig> postChains = ImmutableMap.builder();
+diff --git a/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java b/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
+index cc31c619b57dc60429e0e039f143e9bc0ae69c6a..3ff096e94a371eeb37dadf3a64b9ad60a8c8a10a 100644
+--- a/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/fog/FogRenderer.java
+@@ -182,2 +182,3 @@
+         incari.client.mission.FarView.prepare(camera.position());
++        incari.client.mission.Throng.prepare(camera.position());
+         if (incari.client.mission.FarView.on() && fogType == FogType.ATMOSPHERIC) {
+diff --git a/src/main/java/net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.java b/src/main/java/net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.java
+index 51f30f3a9218cb45aca03d51999e3ce5afb4a288..3404d4e75a823803743ce5c3b34fccc00cf0d1fa 100644
+--- a/src/main/java/net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.java
++++ b/src/main/java/net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.java
+@@ -18,3 +18,4 @@
+             id -> DiscardedPayload.codec(id, 1048576),
+-            Util.make(Lists.newArrayList(new CustomPacketPayload.TypeAndCodec<>(BrandPayload.TYPE, BrandPayload.STREAM_CODEC)), types -> {})
++            Util.make(Lists.newArrayList(new CustomPacketPayload.TypeAndCodec<>(BrandPayload.TYPE, BrandPayload.STREAM_CODEC),
++                new CustomPacketPayload.TypeAndCodec<>(incari.client.mission.ThrongPayload.TYPE, incari.client.mission.ThrongPayload.STREAM_CODEC)), types -> {})
+         )
