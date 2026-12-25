@@ -82,6 +82,8 @@ final class Council extends Chapter {
     private @Nullable Hero flame;
     private @Nullable Hero lettuce;
     private int toCome;
+    /** Soldiers there was no ground for yet. */
+    private int owed;
     private int began;
     private int pearl;
     private Vec3 pearlTo = Vec3.ZERO;
@@ -153,6 +155,7 @@ final class Council extends Chapter {
 
     /** So many all over the field, none too near another, and room round the middle. */
     private void crowd(ServerLevel level, int many, double from) {
+        this.owed = 0;
         ItemStack[] kit = MissionKit.lawKit(level, 1, 1, true);
         RandomSource random = level.getRandom();
         List<Vec3> taken = new ArrayList<>();
@@ -170,6 +173,17 @@ final class Council extends Chapter {
                 man.post = at;
                 man.postYaw = yaw;
                 taken.add(at);
+            }
+        }
+        // Come here from the other end of the world, or past a skipped scene: the ground isn't loaded yet, and the rest follow with it.
+        this.owed = many - taken.size();
+    }
+
+    private void owed(ServerLevel level) {
+        if (this.owed > 0 && this.age % 10 == 5) {
+            this.crowd(level, this.owed, 13);
+            for (Army.Man man : this.law.everyone()) {
+                man.post = null;
             }
         }
     }
@@ -238,6 +252,9 @@ final class Council extends Chapter {
         orders.engaged = 3 + hard * 2;
         orders.pace = 22 - hard * 4;
         this.lordTick(level, player);
+        if (this.step != CAPTURE) {
+            this.owed(level);
+        }
         switch (this.step) {
             case HOLD -> {
                 int over = HOLD_TICKS - this.age;
@@ -522,6 +539,8 @@ final class Council extends Chapter {
                 if (this.law.standing() == 0) {
                     this.crowd(level, FIRST, 13);
                     this.lord(level);
+                } else if (this.owed > 0 && time % 10 == 5) {
+                    this.crowd(level, this.owed, 13);
                 }
                 this.law.tick(level, player, List.of(), true);
             }
@@ -915,6 +934,7 @@ final class Council extends Chapter {
         this.flame = null;
         this.lettuce = null;
         this.toCome = 0;
+        this.owed = 0;
         this.pearl = 0;
         this.clock = -1;
         this.count = "";
