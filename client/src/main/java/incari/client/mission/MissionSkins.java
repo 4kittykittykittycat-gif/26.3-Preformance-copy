@@ -115,13 +115,14 @@ public final class MissionSkins {
             image = SkinTextureDownloader.processLegacySkin(image, name);
         }
         Identifier id = Identifier.fromNamespaceAndPath("unstable", "skins/" + name);
-        if (kind.equals("vip")) {
+        boolean slim = kind.equals("vip") && (image.getPixel(54, 24) >>> 24) == 0;
+        if (kind.equals("vip") && !slim) {
             NativeImage copy = new NativeImage(64, 64, true);
             copy.copyFrom(image);
             DEEP.put(id, copy);
         }
         Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
-        return PlayerSkin.insecure(new ClientAsset.ResourceTexture(id, id), null, null, PlayerModelType.WIDE);
+        return PlayerSkin.insecure(new ClientAsset.ResourceTexture(id, id), null, null, slim ? PlayerModelType.SLIM : PlayerModelType.WIDE);
     }
 
     private static NativeImage cut(NativeImage from, int x, int y, int height) {

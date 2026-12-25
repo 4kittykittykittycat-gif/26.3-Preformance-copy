@@ -50,8 +50,8 @@ public final class FarView {
     private static @Nullable Region builtFor;
     private static @Nullable ByteBufferBuilder bytes;
     private static boolean on;
-    /** How much of the council's floor was gone in the mesh. */
-    private static double hole;
+    /** Whether the map itself was drawn by its true faces when this was made ({@link RealView}). */
+    private static boolean real;
 
     private FarView() {}
 
@@ -72,7 +72,7 @@ public final class FarView {
     /** Whether the land round a place can be drawn by now (or never will be, and isn't worth waiting for). */
     static boolean ready(Vec3 at) {
         Region region = region(at);
-        return region == null || land(region) != null || LANDS.containsKey(region);
+        return region == null || (land(region) != null || LANDS.containsKey(region)) && RealView.ready(region);
     }
 
     /** Each frame, once the camera's in place. */
@@ -84,6 +84,9 @@ public final class FarView {
                 mesh.close();
                 mesh = null;
             }
+            if (Util.getMillis() - builtTime > 20_000) {
+                RealView.forget();
+            }
             return;
         }
         Layer[] land = land(region);
@@ -91,9 +94,15 @@ public final class FarView {
             return;
         }
         long now = Util.getMillis();
-        double gone = region == Region.COUNCIL ? MissionClient.hole() : 0;
-        if (mesh == null || builtFor != region || (hole != gone && (gone == 0 || gone > 92 && hole <= 92 || gone > hole + 40)) || camera.distanceTo(builtAt) > MOVED || now - builtTime > (Cinema.active() ? 700 : 3000)) {
-            hole = gone;
+        double[] out = region == Region.COUNCIL ? MissionClient.holes() : new double[3];
+        int gone = 0;
+        for (double one : out) {
+            gone += (int) (Math.min(one, 40) / 20);
+        }
+        RealView.prepare(region, out, gone);
+        boolean covered = RealView.covers(region, region.x + region.width / 2, region.z + region.depth / 2, 1);
+        if (mesh == null || builtFor != region || real != covered || camera.distanceTo(builtAt) > MOVED || now - builtTime > (Cinema.active() ? 700 : 3000)) {
+            real = covered;
             build(region, land, camera);
             builtTime = now;
         }
@@ -158,16 +167,13 @@ public final class FarView {
         for (int n = 0; n < land.length; n++) {
             Layer l = land[n];
             int cell = l.cell;
-            if (region == Region.COUNCIL && hole > 0 && cell < 16) {
-                l = dug(l);
-            }
             for (int cz = 0; cz < l.d; cz++) {
                 for (int cx = 0; cx < l.w; cx++) {
                     int x = l.x + cx * cell, z = l.z + cz * cell;
                     int k = cz * l.w + cx;
                     int top = l.top[k];
                     double away = Math.hypot(x + cell * 0.5 - camera.x, z + cell * 0.5 - camera.z);
-                    if (away > GONE + 60 || finer(land, n, x, z, cell)) {
+                    if (away > GONE + 60 || finer(land, n, x, z, cell) || RealView.covers(region, x, z, cell)) {
                         continue;
                     }
                     if (away < drawn - 56 && Math.abs(x + cell * 0.5 - stand.x) < drawn && Math.abs(z + cell * 0.5 - stand.z) < drawn
@@ -217,25 +223,6 @@ public final class FarView {
         builtAt = camera;
         builtFor = region;
     }
-
-    /** The council's floor with the strike's hole in it, as far out as that's got. */
-    private static Layer dug(Layer l) {
-        short[] top = l.top.clone(), up = l.up.clone();
-        for (int cz = 0; cz < l.d; cz++) {
-            for (int cx = 0; cx < l.w; cx++) {
-                double dx = l.x + (cx + 0.5) * l.cell - Council.MIDDLE.x, dz = l.z + (cz + 0.5) * l.cell - Council.MIDDLE.z;
-                int k = cz * l.w + cx, down = Math.hypot(dx, dz) < Math.min(hole, 92) ? Scars.depth((int) Math.floor(dx), (int) Math.floor(dz)) : 0;
-                if (down > 0 && Math.abs(top[k] - Council.MIDDLE.y) < 1.5) {
-                    top[k] -= (short) down;
-                    up[k] = STONE;
-                }
-            }
-        }
-        return new Layer(l.cell, l.w, l.d, l.x, l.z, top, up, l.side);
-    }
-
-    /** Plain stone from above, as five, six and five bits. */
-    private static final short STONE = (short) (15 << 11 | 31 << 5 | 15);
 
     private static int colour(short c, float shade) {
         int r = (c >> 11 & 31) << 3, g = (c >> 5 & 63) << 2, b = (c & 31) << 3;

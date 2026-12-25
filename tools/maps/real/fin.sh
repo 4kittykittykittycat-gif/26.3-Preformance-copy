@@ -1,0 +1,1 @@
+cd /home/claude/ch1/realbake; for m in $@; do python3 mats.py $m; (cd $m; read W D Y N <<< $(python3 -c "import pickle;m=pickle.load(open('meta.pkl','rb'));print(m[1],m[2],m[3],len(m[0]))"); ../pack $W $D $Y $N); python3 out.py $m; done

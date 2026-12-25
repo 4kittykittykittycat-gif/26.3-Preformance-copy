@@ -54,16 +54,26 @@ import org.jspecify.annotations.Nullable;
 final class Hero extends Mannequin {
 
     enum Who {
-        WEMMBU("Wemmbu", 0), FLAME("FlameFrags", 1), LETTUCE("LettuceK", 2);
+        WEMMBU("Wemmbu", 0, Style.MACE), FLAME("FlameFrags", 1, Style.CART), LETTUCE("LettuceK", 2, Style.LAW),
+        PARROT("ParrotX2", 4, Style.SWORD), THEO("TheobaldTheBird", 5, Style.CART), ZAM("PrinceZam", 6, Style.SWORD),
+        SPOKE("SpokeIsHere", 7, Style.SWORD), EGG("Eggchan", 8, Style.SWORD), LOMEDY("Lomedy", 9, Style.SWORD),
+        MAPICC("Mapicc", 10, Style.SWORD), JADEN("Jaden_Man", 11, Style.MACE), MINUTE("minutetech", 12, Style.WINGS),
+        GOD("TheG0DofWar", 13, Style.LAW);
 
         final String title;
+        /** Which of the sheet's guests he looks like. */
         final int skin;
+        final Style style;
 
-        Who(String title, int skin) {
+        Who(String title, int skin, Style style) {
             this.title = title;
             this.skin = skin;
+            this.style = style;
         }
     }
+
+    /** How he fights: with a sword; rail, cart and bow; a mace off wind charges; a mace off an elytra; or for the Law. */
+    enum Style { SWORD, CART, MACE, WINGS, LAW }
 
     enum Mode { STILL, FOLLOW, FIGHT, WALK, FLY }
 
@@ -82,7 +92,22 @@ final class Hero extends Mannequin {
     double drive = 1;
     /** How many he may finish by now. Past that he still throws them about, and leaves the last blow. */
     int most = Integer.MAX_VALUE;
+    /** What he leaves a man at least once he's done his share. */
+    float spares = 5;
     boolean armed;
+    /** The part of the field that's his: he comes back to it, so they're never all in one place. */
+    @Nullable Vec3 home;
+    /** The Law's commander: whom he's after. */
+    @Nullable LivingEntity rival;
+    /** Ticks till his next cart may be thought of. */
+    private int nextCart = 120;
+    private boolean soaring;
+    int soared;
+    private Vec3 pearlTo = Vec3.ZERO;
+    private int pearl;
+    /** What flew out of whoever he blew up, for a scene; swept up after. */
+    private final List<net.minecraft.world.entity.item.ItemEntity> spilled = new java.util.ArrayList<>();
+    private int spilledFor;
 
     private List<BlockPos> path = List.of();
     private int step;
@@ -180,6 +205,16 @@ final class Hero extends Mannequin {
         this.level().playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
+    private static ItemStack[] diamond(ServerLevel level) {
+        HolderLookup.RegistryLookup<Enchantment> e = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        Item[] items = {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS};
+        ItemStack[] set = new ItemStack[4];
+        for (int i = 0; i < 4; i++) {
+            set[i] = made(items[i], e, Enchantments.PROTECTION, 4, Enchantments.UNBREAKING, 3, Enchantments.MENDING, 1);
+        }
+        return set;
+    }
+
     /**
      * Wemmbu's set as he wears it: a plain helmet, Raiser on the chestplate and boots and Sentry on the
      * leggings, all in amethyst, and no shimmer over them.
@@ -208,12 +243,12 @@ final class Hero extends Mannequin {
 
     /** What he holds when he isn't using anything else: Wemmbu his mace, the others a sword. */
     ItemStack own() {
-        return this.who == Who.WEMMBU ? this.density : this.sword;
+        return this.who.style == Style.MACE || this.who.style == Style.WINGS || this.who == Who.GOD ? this.density : this.sword;
     }
 
     /** All of his own armour, trims and shield (the pictures the player sent). */
     void dress(ServerLevel level) {
-        ItemStack[] set = this.who == Who.WEMMBU ? wemmbuPlate(level) : plate(level);
+        ItemStack[] set = this.who == Who.WEMMBU ? wemmbuPlate(level) : this.who.style == Style.SWORD ? diamond(level) : plate(level);
         HolderLookup.RegistryLookup<BannerPattern> patterns = level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN);
         ItemStack guard = new ItemStack(Items.SHIELD);
         switch (this.who) {
@@ -241,7 +276,21 @@ final class Hero extends Mannequin {
                 guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(
                         new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
             }
-            default -> guard = wemmbuShield(level);
+            case WEMMBU -> guard = wemmbuShield(level);
+            case GOD -> {
+                // Silence in amethyst on all but the chestplate.
+                trim(level, set[0], TrimMaterials.AMETHYST, TrimPatterns.SILENCE);
+                trim(level, set[2], TrimMaterials.AMETHYST, TrimPatterns.SILENCE);
+                trim(level, set[3], TrimMaterials.AMETHYST, TrimPatterns.SILENCE);
+                guard.set(DataComponents.BASE_COLOR, DyeColor.BLACK);
+                guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(
+                        new BannerPatternLayers.Layer(patterns.getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
+            }
+            case THEO -> {}
+            default -> {
+                guard = new ItemStack(Items.TOTEM_OF_UNDYING);
+                this.totems = 10;
+            }
         }
         for (int i = 0; i < 4; i++) {
             this.setItemSlot(ARMOUR[i], set[i]);
@@ -256,7 +305,7 @@ final class Hero extends Mannequin {
 
     /** Whether the Law goes after him. */
     boolean hunted() {
-        return this.armed && this.mode != Mode.FLY && this.mode != Mode.STILL && this.who != Who.LETTUCE;
+        return this.armed && !this.soaring && this.mode != Mode.FLY && this.mode != Mode.STILL && this.who.style != Style.LAW;
     }
 
     /** The crater's still hot, and so are the carts' fires: neither is what anyone here dies of. */
@@ -272,8 +321,11 @@ final class Hero extends Mannequin {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
-        if (this.mode == Mode.STILL || this.mode == Mode.FLY || source.getEntity() instanceof Hero
-                || (source.getEntity() instanceof ServerPlayer && this.who != Who.LETTUCE)) {
+        // Nobody hurts his own side, and the Law's two only ever feel the player.
+        boolean law = this.who.style == Style.LAW;
+        if (this.mode == Mode.STILL || this.mode == Mode.FLY || this.soaring
+                || (source.getEntity() instanceof Hero by && (law || by.who.style != Style.LAW))
+                || (source.getEntity() instanceof ServerPlayer && !law)) {
             return false;
         }
         // What would kill him pops a totem instead, and that's the most any one blow does.
@@ -284,8 +336,42 @@ final class Hero extends Mannequin {
         return hurt;
     }
 
+    /** His time's come (the commander's only). */
+    boolean doomed;
+
+    /** Down he goes, for good, with everything that goes with it. */
+    void fall(ServerLevel level, @Nullable Hero by) {
+        this.doomed = true;
+        this.setHealth(0);
+        level.broadcastEntityEvent(this, (byte) 3);
+        Vec3 at = this.position();
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 4.0F, 0.8F);
+        level.levelEvent(2013, this.blockPosition().below(), 400);
+        Fallen.announce(this.who.title, by == null ? "died" : "was smashed by", by == null ? "" : by.who.title, at);
+    }
+
+    /** For a scene: a blow, and then the last one. */
+    void slay(ServerLevel level, Army.Fighter foe, boolean last) {
+        this.hold(this.own());
+        this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+        this.most = Integer.MAX_VALUE;
+        this.damage(level, foe, level.damageSources().mobAttack(this), last ? 90 : 4, last ? 0.8 : 0.1);
+        level.playSound(null, this.blockPosition(), last ? SoundEvents.PLAYER_ATTACK_CRIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.0F);
+    }
+
+    /** For a scene: a wind charge toward a place, and whatever he does when he comes down on it. */
+    void leap(ServerLevel level, Vec3 at) {
+        this.mode = Mode.FIGHT;
+        this.home = at;
+        this.most = Integer.MAX_VALUE;
+        this.launch(level, at);
+    }
+
     @Override
     public void die(DamageSource source) {
+        if (this.doomed) {
+            return;
+        }
         this.setHealth(12.0F); // never: the story needs them
     }
 
@@ -328,6 +414,9 @@ final class Hero extends Mannequin {
     // Each tick, before the game moves him (called by the mission).
 
     void think(ServerLevel level) {
+        if (this.doomed) {
+            return;
+        }
         this.sinceSwing++;
         this.sinceLaunch++;
         this.sinceCart++;
@@ -340,6 +429,16 @@ final class Hero extends Mannequin {
         if (this.getHealth() < 40 && this.tickCount % 12 == 0) {
             this.heal(1.0F);
         }
+        if (this.pearl > 0 && --this.pearl == 0) {
+            level.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1, this.getZ(), 30, 0.3, 0.8, 0.3, 0.4);
+            this.setPos(this.pearlTo);
+            this.setDeltaMovement(Vec3.ZERO);
+            level.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1, this.getZ(), 30, 0.3, 0.8, 0.3, 0.4);
+            level.playSound(null, this.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.2F, 1.0F);
+        }
+        if (this.spilledFor > 0 && --this.spilledFor == 0) {
+            this.sweep();
+        }
         this.carts(level);
         switch (this.mode) {
             case STILL -> this.halt();
@@ -351,7 +450,13 @@ final class Hero extends Mannequin {
                 }
             }
             case FOLLOW -> this.follow(level);
-            case FIGHT -> this.fight(level);
+            case FIGHT -> {
+                if (this.who.style == Style.LAW) {
+                    this.menace(level);
+                } else {
+                    this.fight(level);
+                }
+            }
             case FLY -> this.fly(level);
         }
     }
@@ -466,10 +571,22 @@ final class Hero extends Mannequin {
             this.eat(level);
             return;
         }
+        if (this.who.style == Style.WINGS && this.wings(level)) {
+            return;
+        }
         Army.Fighter prey = this.mark;
         if (prey == null || !prey.body.isAlive() || this.tickCount % 25 == 0) {
             prey = this.foes.nearest(this.position(), 48);
             this.mark = prey;
+        }
+        Vec3 place = this.home;
+        if (place != null && this.onGround() && this.shotFor == 0) {
+            double away = Math.hypot(place.x - this.getX(), place.z - this.getZ());
+            if (prey == null ? away > 4 : away > 17 && prey.body.distanceTo(this) > 2.6) {
+                this.hold(this.own());
+                this.go(level, place, 3);
+                return;
+            }
         }
         if (prey == null) {
             if (this.leader != null && this.go(level, this.leader.position(), 4)) {
@@ -477,7 +594,7 @@ final class Hero extends Mannequin {
             }
             return;
         }
-        if (this.who == Who.FLAME) {
+        if (this.who.style == Style.CART) {
             this.cartFight(level);
             if (this.shotFor > 0) {
                 // Bow up, eyes on the spot, stepping back from it all the while.
@@ -487,14 +604,15 @@ final class Hero extends Mannequin {
                 return;
             }
         }
-        if (this.who == Who.WEMMBU && !this.onGround()) {
+        boolean maces = this.who.style == Style.MACE || this.who.style == Style.WINGS;
+        if (maces && !this.onGround()) {
             this.dive(level);
             return;
         }
         Vec3 at = prey.body.position();
         double reach = Math.sqrt(prey.body.getBoundingBox().distanceToSqr(this.getEyePosition()));
         double flat = Math.hypot(at.x - this.getX(), at.z - this.getZ());
-        if (this.who == Who.WEMMBU && this.sinceLaunch > 34 / this.drive && flat < 7 && this.onGround()) {
+        if (maces && this.sinceLaunch > (this.who == Who.JADEN ? 60 : 34) / this.drive && flat < 7 && this.onGround()) {
             this.launch(level, at);
             return;
         }
@@ -525,7 +643,7 @@ final class Hero extends Mannequin {
         foe.body.damageCooldownTime = 0;
         Vec3 before = foe.body.getDeltaMovement();
         if (this.kills >= this.most) {
-            amount = Math.min(amount, foe.body.getHealth() - 5.0F);
+            amount = Math.min(amount, foe.body.getHealth() - this.spares);
         }
         if (amount > 0) {
             foe.body.hurtServer(level, source, amount);
@@ -591,6 +709,16 @@ final class Hero extends Mannequin {
             this.spearFor = 0;
             DamageSource smash = level.damageSources().mace(this);
             this.damage(level, prey, smash, (float) blow, 0.5);
+            if ((this.who == Who.MINUTE && heavy) || this.splash > 2) {
+                // From that high up, whoever's beside the one he lands on goes with him.
+                int more = 0;
+                for (Army.Fighter near : List.copyOf(this.foes.men)) {
+                    if (near != prey && more < this.splash && near.body.isAlive() && near.body.position().distanceTo(at) < (this.splash > 2 ? 5 : 3.6)) {
+                        this.damage(level, near, smash, 60, 0.9);
+                        more++;
+                    }
+                }
+            }
             // The ground shakes: whoever stands close is thrown.
             for (Army.Fighter near : List.copyOf(this.foes.men)) {
                 double d = near.body.position().distanceTo(at);
@@ -620,7 +748,7 @@ final class Hero extends Mannequin {
 
     private void eat(ServerLevel level) {
         this.eating--;
-        this.hold(new ItemStack(Items.GOLDEN_APPLE));
+        this.hold(new ItemStack(this.who == Who.MINUTE ? Items.ENCHANTED_GOLDEN_APPLE : Items.GOLDEN_APPLE));
         Army.Fighter near = this.foes.nearest(this.position(), 9);
         if (near != null) {
             Vec3 away = this.position().add(this.position().subtract(near.body.position()).multiply(1, 0, 1).normalize().scale(6));
@@ -635,7 +763,7 @@ final class Hero extends Mannequin {
         }
         if (this.eating == 0) {
             this.setHealth(Math.min(this.getMaxHealth(), this.getHealth() + 14));
-            this.hold(this.sword);
+            this.hold(this.own());
         }
     }
 
@@ -649,6 +777,8 @@ final class Hero extends Mannequin {
     private int kill;
     private Vec3 landing = Vec3.ZERO;
     private @Nullable LitArrow arrow;
+    /** How much loot his next cart throws up, for a scene. */
+    int spills;
 
     /** A burning arrow that keeps to the arc it was shot in, so the cart under it is always where it lands. */
     private static final class LitArrow extends net.minecraft.world.entity.projectile.arrow.Arrow {
@@ -695,12 +825,160 @@ final class Hero extends Mannequin {
     }
 
     private void cartFight(ServerLevel level) {
-        if (this.shotFor > 0 || this.sinceCart < Math.max(26, 44 / this.drive)) {
+        if (this.shotFor > 0 || this.pearl > 0 || this.sinceCart < this.nextCart || this.kills >= this.most) {
             return;
         }
-        Vec3 at = this.foes.thickest(this.position(), 4.2, 12);
-        if (at != null) {
-            this.shoot(level, at, 13, (int) Math.round(Mth.clamp(6 * this.drive, 1, 14)));
+        Vec3 at = this.foes.thickest(this.position(), 4.2, 15);
+        if (at == null) {
+            return;
+        }
+        if (this.who == Who.THEO && at.distanceTo(this.position()) > 9.5) {
+            this.pearl(level, this.position().lerp(at, 5 / at.distanceTo(this.position())));
+            return;
+        }
+        this.shoot(level, at, 13, Math.min(18, this.most - this.kills));
+        // One every twenty to thirty seconds: he has to load up again.
+        this.nextCart = 400 + this.random.nextInt(200);
+    }
+
+    /** A pearl to somewhere close; he's there when it lands. */
+    void pearl(ServerLevel level, Vec3 to) {
+        double floor = this.foes.ground.column(level, Mth.floor(to.x), Mth.floor(to.z));
+        this.pearlTo = Double.isNaN(floor) ? to : new Vec3(to.x, floor, to.z);
+        this.pearl = 9;
+        this.hold(new ItemStack(Items.ENDER_PEARL));
+        this.face(this.pearlTo.add(0, 2, 0), 180);
+        this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+        level.playSound(null, this.blockPosition(), SoundEvents.ENDER_PEARL_THROW, SoundSource.PLAYERS, 1.0F, 1.0F);
+        net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl seen =
+                new net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl(EntityTypes.ENDER_PEARL, level);
+        Vec3 from = this.getEyePosition(), way = this.pearlTo.subtract(from);
+        seen.setPos(from);
+        seen.setDeltaMovement(way.x / 9, way.y / 9 + 0.13, way.z / 9);
+        level.addFreshEntity(seen);
+    }
+
+    /** Everything those he blew up were carrying, thrown up over them. */
+    void spill(ServerLevel level, Vec3 at, int many) {
+        ItemStack[] kit = MissionKit.lawKit(level, 1, 1, true);
+        ItemStack[] more = {new ItemStack(Items.GOLDEN_APPLE, 8), new ItemStack(Items.ENDER_PEARL, 16), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.EXPERIENCE_BOTTLE, 32)};
+        for (int i = 0; i < many; i++) {
+            ItemStack one = i % 3 == 2 ? more[i / 3 % more.length] : kit[(i - i / 3) % kit.length];
+            net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y + 0.8, at.z, one.copy());
+            double a = this.random.nextDouble() * Mth.TWO_PI, out = 0.05 + this.random.nextDouble() * 0.28;
+            item.setDeltaMovement(Math.cos(a) * out, 0.45 + this.random.nextDouble() * 0.55, Math.sin(a) * out);
+            item.setPickUpDelay(32767);
+            level.addFreshEntity(item);
+            this.spilled.add(item);
+        }
+        this.spilledFor = 240;
+    }
+
+    void sweep() {
+        this.spilled.forEach(net.minecraft.world.entity.Entity::discard);
+        this.spilled.clear();
+        this.spilledFor = 0;
+    }
+
+    // The elytra and the mace: up on rockets, over the thick of them, wings folded, and down.
+
+    /** How many beside the one he lands on go too. */
+    int splash = 2;
+
+    /** True while he's on his wings (or taking off): nothing else to think about. */
+    private boolean wings(ServerLevel level) {
+        if (this.soaring) {
+            this.soared++;
+            Vec3 to = this.going;
+            if (to == null) {
+                this.fold();
+                return false;
+            }
+            if (this.soared == 34) {
+                // High enough: over whoever's thickest.
+                Vec3 at = this.foes.thickest(this.position().multiply(1, 0, 1).add(0, Council.MIDDLE.y, 0), 2, 34);
+                this.going = at == null ? to : at.add(0, 13, 0);
+            }
+            this.fly(level);
+            if (this.soared > 34 && (Math.hypot(to.x - this.getX(), to.z - this.getZ()) < 3.2 || this.soared > 110)) {
+                this.fold();
+                this.setDeltaMovement(this.getDeltaMovement().multiply(0.15, 0.2, 0.15));
+            }
+            return true;
+        }
+        if (this.onGround() && this.sinceLaunch > 45 && this.eating == 0) {
+            double a = this.random.nextDouble() * Mth.TWO_PI;
+            Vec3 over = this.home == null ? this.position() : this.home;
+            this.soar(level, over.add(Math.cos(a) * 16, 26, Math.sin(a) * 16));
+            return true;
+        }
+        return false;
+    }
+
+    void soar(ServerLevel level, Vec3 toward) {
+        Mode was = this.mode;
+        this.takeOff(level, toward);
+        this.mode = was;
+        this.soaring = true;
+        this.soared = 0;
+        this.sinceLaunch = 0;
+    }
+
+    /** Wings in: from here he falls, mace first. */
+    void fold() {
+        this.soaring = false;
+        this.land();
+        this.launchedAt = this.getY();
+        this.sinceLaunch = 0;
+        this.hold(this.density);
+        this.level().playSound(null, this.blockPosition(), SoundEvents.MACE_SMASH_AIR, SoundSource.PLAYERS, 2.0F, 0.8F);
+    }
+
+    // The Law's commander: a mace and wind charges, and not much good with either.
+
+    private void menace(ServerLevel level) {
+        LivingEntity on = this.rival;
+        if (on == null || !on.isAlive()) {
+            this.halt();
+            return;
+        }
+        Vec3 at = on.position();
+        double flat = Math.hypot(at.x - this.getX(), at.z - this.getZ());
+        double reach = Math.sqrt(on.getBoundingBox().distanceToSqr(this.getEyePosition()));
+        this.hold(this.density);
+        if (!this.onGround()) {
+            this.face(on.getEyePosition(), 40);
+            this.push(at, 0.8);
+            this.setJumping(false);
+            if (this.getDeltaMovement().y < -0.35 && this.fallDistance > 1.5 && reach < 3.0 && this.sinceSwing > 12) {
+                this.sinceSwing = 0;
+                this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+                if (this.random.nextInt(5) < 2) {
+                    level.playSound(null, this.blockPosition(), SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.PLAYERS, 1.0F, 1.0F);
+                    return; // swung too early, as he does
+                }
+                on.hurtServer(level, level.damageSources().mace(this), on instanceof ServerPlayer ? 11.0F : 6.0F);
+                level.playSound(null, on.blockPosition(), SoundEvents.MACE_SMASH_GROUND, SoundSource.PLAYERS, 1.0F, 1.0F);
+                level.levelEvent(2013, on.blockPosition().below(), 60);
+                this.resetFallDistance();
+            }
+            return;
+        }
+        if (this.sinceLaunch > 110 && flat < 8 && flat > 1.5) {
+            this.launch(level, at);
+            this.hold(this.density);
+            return;
+        }
+        if (flat > 4.5) {
+            this.go(level, at, 3);
+            return;
+        }
+        this.face(on.getEyePosition(), 30);
+        Vec3 way = new Vec3(at.x - this.getX(), 0, at.z - this.getZ()).normalize();
+        this.push(this.position().add(way.scale(flat < 3 ? -1 : 0.2)).add(-way.z * this.strafe, 0, way.x * this.strafe), 0.8);
+        this.setJumping(false);
+        if (this.tickCount % 40 == 0) {
+            this.strafe = -this.strafe;
         }
     }
 
@@ -716,7 +994,7 @@ final class Hero extends Mannequin {
         this.kill = kills;
         this.sinceCart = 0;
         this.shotFor = 1;
-        this.hold(new ItemStack(Items.BOW));
+        this.hold(new ItemStack(this.who == Who.THEO ? Items.CROSSBOW : Items.BOW));
         this.startUsingItem(InteractionHand.MAIN_HAND);
     }
 
@@ -741,7 +1019,7 @@ final class Hero extends Mannequin {
         if (now == DRAW) {
             this.stopUsingItem();
             this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
-            level.playSound(null, this.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.1F);
+            level.playSound(null, this.blockPosition(), this.who == Who.THEO ? SoundEvents.CROSSBOW_SHOOT : SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.1F);
             Vec3 from = this.getEyePosition().add(this.getLookAngle().multiply(0.6, 0, 0.6)), to = this.landing.add(0, 0.55, 0);
             // The speed that lands it there on the tick: an arrow keeps 99% of its speed a tick, and falls 0.05 faster.
             double carried = 0, keep = 1, dropped = 0, falling = 0;
@@ -776,10 +1054,14 @@ final class Hero extends Mannequin {
             boom(level, at.add(0, 0.6, 0), 1.3F);
             Scars scars = this.foes.scars;
             if (scars != null) {
-                scars.dig(level, at.add(0, 0.06, 0), 4.0F);
+                scars.dig(level, at);
                 this.foes.ground.changed(at, 8);
             }
-            this.kills += this.foes.blast(level, at, 4.8, 46.0F, this, this.kill);
+            this.kills += this.foes.blast(level, at, this.kill > 12 ? 6.5 : 4.8, 60.0F, this, this.kill);
+            if (this.spills > 0) {
+                this.spill(level, at, this.spills);
+                this.spills = 0;
+            }
             this.hold(this.sword);
         }
     }
@@ -807,6 +1089,10 @@ final class Hero extends Mannequin {
             this.arrow = null;
         }
         this.stopUsingItem();
+        if (this.soaring) {
+            this.soaring = false;
+            this.land();
+        }
     }
 
     // Elytra: the game's own gliding, with rockets.
@@ -853,6 +1139,7 @@ final class Hero extends Mannequin {
     void land() {
         this.setSharedFlag(7, false);
         this.setPose(Pose.STANDING);
+        this.soaring = false;
         this.going = null;
     }
 }

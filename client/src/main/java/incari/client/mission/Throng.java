@@ -60,8 +60,8 @@ public final class Throng {
     private static @Nullable DynamicTexture texture;
     private static boolean broken;
     private static int drawn;
-    private static final GpuBufferSlice[] parts = new GpuBufferSlice[2];
-    private static final int[] each = new int[2];
+    private static final GpuBufferSlice[] parts = new GpuBufferSlice[3];
+    private static final int[] each = new int[3];
 
     private Throng() {}
 
@@ -172,10 +172,10 @@ public final class Throng {
                 }
                 x[i] = nx;
                 z[i] = nz;
-                int bits = flags[i] & 255, dying = bits >> 1;
+                int bits = flags[i] & 255, dying = bits >> 1 & 31;
                 float fall = dying == 0 ? 0 : Math.min(1, Mth.sqrt(Math.max(0.05F, (dying + k * every - 1) / 20.0F * 1.6F)));
                 to.putVec4(nx + ox, y[i] + oy, nz + oz, yaw[i] * Mth.DEG_TO_RAD);
-                to.putVec4(walked[i] + i, pace[i], (skin[i] & 255) + ((bits & 1) != 0 ? 256 : 0), fall);
+                to.putVec4(walked[i] + i, pace[i], (skin[i] & 255) + ((bits & 1) != 0 ? 256 : 0) + ((bits & 64) != 0 ? 512 : 0), fall);
                 drawn++;
             }
         }

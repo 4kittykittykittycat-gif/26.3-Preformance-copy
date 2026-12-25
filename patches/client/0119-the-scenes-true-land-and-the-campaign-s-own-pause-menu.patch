@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Thu, 24 Dec 2026 22:05:06 -0500
+Subject: [PATCH] client: The scenes' true land, and the campaign's own pause
+ menu
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/Gui.java b/src/main/java/net/minecraft/client/gui/Gui.java
+index 19e95d85a86d75ad64203d70d72ada92709b8972..311d36ca1770629cdff1ebef983e2e4808c86c62 100644
+--- a/src/main/java/net/minecraft/client/gui/Gui.java
++++ b/src/main/java/net/minecraft/client/gui/Gui.java
+@@ -327,2 +327,7 @@
+         if (this.screen == null) {
++            // Incari: the campaign's own pause menu, drawn by the page
++            if (incari.client.mission.MissionClient.inMission()) {
++                this.setScreen(new incari.client.mission.PauseMenuScreen());
++                return;
++            }
+             if (canGameReallyBePaused) {
+diff --git a/src/main/java/net/minecraft/client/renderer/GameRenderer.java b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+index 3d2e98777cee54e4f4eb96a32f59f7d6b0ed32cd..b76d77a1d984dfa10bef60e2b960bdc07615fd2d 100644
+--- a/src/main/java/net/minecraft/client/renderer/GameRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+@@ -775,3 +775,4 @@
+         optionsState.renderDistance = options.getEffectiveRenderDistance();
+-        optionsState.chunkSectionFadeInTime = options.chunkSectionFadeInTime().get();
++        // Incari: over a scene's own ground new sections come in whole, or they'd show as fog over it
++        optionsState.chunkSectionFadeInTime = incari.client.mission.MissionClient.scenery() ? 0.0 : options.chunkSectionFadeInTime().get();
+         optionsState.prioritizeChunkUpdates = options.prioritizeChunkUpdates().get();
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 631a40b67851c7e5a8e732ca52248e7589e635ac..4db67e80aea74d804c9898cb0fb881816a72a27a 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -453,2 +453,5 @@
+                     incari.client.mission.FarView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos); // Incari
++                    if (this.chunkLayerSampler != null) {
++                        incari.client.mission.RealView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos, this.chunkLayerSampler); // Incari
++                    }
+                     incari.client.mission.Throng.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix); // Incari
+diff --git a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+index 4bf8d0b39c4a707707f5ef162bfc4518e7c095ea..5e22564f632c0d96bda10583cd462f5d59662a95 100644
+--- a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
++++ b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+@@ -801,2 +801,16 @@
+     );
++    /** The land beyond the render distance, by its true faces (incari.client.mission.RealView). */
++    public static final RenderPipeline INCARI_LAND = register(
++        RenderPipeline.builder(MATRICES_FOG_SNIPPET)
++            .withLocation("pipeline/incari_land")
++            .withVertexShader(incari.client.mission.ThrongShader.LAND)
++            .withFragmentShader(incari.client.mission.ThrongShader.LAND)
++            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
++            .withCull(false)
++            .withVertexBinding(0, DefaultVertexFormat.BLOCK)
++            .withPrimitiveTopology(PrimitiveTopology.QUADS)
++            .withColorTargetState(ColorTargetState.DEFAULT)
++            .withDepthStencilState(DepthStencilState.DEFAULT)
++            .build()
++    );
+     /** Hundreds of far soldiers in a call or two (incari.client.mission.Throng). */
+diff --git a/src/main/java/net/minecraft/client/renderer/ShaderManager.java b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+index 87c40548c6918fe705a9691b5c4b9e93dd9d7c3b..52fcaa31235324138b8c17e3f6f84c370e7e9659 100644
+--- a/src/main/java/net/minecraft/client/renderer/ShaderManager.java
++++ b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+@@ -130,2 +130,5 @@
+         shaderSources.put(new ShaderManager.ShaderSourceKey(throng, ShaderType.FRAGMENT), incari.client.mission.ThrongShader.FRAGMENT);
++        Identifier land = Identifier.withDefaultNamespace(incari.client.mission.ThrongShader.LAND);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(land, ShaderType.VERTEX), incari.client.mission.ThrongShader.LAND_VERTEX);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(land, ShaderType.FRAGMENT), incari.client.mission.ThrongShader.LAND_FRAGMENT);
+         Builder<Identifier, PostChainConfig> postChains = ImmutableMap.builder();

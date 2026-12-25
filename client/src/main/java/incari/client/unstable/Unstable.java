@@ -98,7 +98,7 @@ public final class Unstable {
             shown = atMenu;
             // Coming back (from a world, the game's own screens or a reload): the pages may have changed.
             MODEL.invalidate();
-            if (atMenu) {
+            if (atMenu && minecraft.level == null) {
                 menu.campaign(StoryWorld.progress(minecraft));
             }
         }
@@ -144,9 +144,25 @@ public final class Unstable {
         if (action.isEmpty()) {
             return;
         }
+        boolean paused = screen instanceof incari.client.mission.PauseMenuScreen;
         if (!atMenu) {
             // In a world, the page's mission card: back to the main menu (saved already, never mid-frame).
             switch (action) {
+                case "settings" -> {
+                    if (paused) {
+                        minecraft.gui.setScreen(new UnstableMenuScreen(true));
+                    }
+                }
+                case "unpause" -> {
+                    if (paused) {
+                        minecraft.gui.setScreen(null);
+                    }
+                }
+                case "card" -> {
+                    if (paused) {
+                        incari.client.mission.MissionClient.openCard();
+                    }
+                }
                 case "inventory" -> {
                     // In a world, the game's own inventory: every move is live and saved by the world.
                     net.minecraft.client.player.LocalPlayer player = minecraft.player;
@@ -160,6 +176,11 @@ public final class Unstable {
             return;
         }
         switch (action) {
+            case "paused" -> {
+                if (minecraft.level != null) {
+                    minecraft.gui.setScreen(new incari.client.mission.PauseMenuScreen());
+                }
+            }
             case "start" -> {
                 // From a passed mission, the button says the next one's name: straight into it.
                 incari.client.mission.MissionClient.goOn();

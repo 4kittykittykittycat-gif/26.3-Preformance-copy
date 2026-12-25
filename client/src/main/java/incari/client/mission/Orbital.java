@@ -12,15 +12,15 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The orbital strike as it falls, in its scene: 1,169 TNT let go together seventy blocks up, in ten rings
- * thrown outward, each falling as lit TNT falls. The rings' sizes and speeds are those of the
- * Orbital Strike Cannon datapack by Shanahan_7, measured from it. Every one is drawn, and none of
+ * The orbital strike as it falls, in its scene: three times over, 471 TNT let go together seventy blocks up, in ten rings
+ * thrown outward, each falling as lit TNT falls. The rings are the Orbital
+ * Strike Cannon datapack's by Shanahan_7, measured from it and drawn in to sixty blocks across. Every one is drawn, and none of
  * them is an entity: the server has nothing to move and nothing to send. Client, render thread.
  */
 public final class Orbital {
 
-    private static final double[] SPEED = {0, 0.244, 0.488, 0.718, 0.945, 1.17, 1.385, 1.6, 1.81, 2.025};
-    private static final int[] COUNT = {1, 48, 96, 118, 132, 142, 150, 154, 162, 166};
+    private static final double[] SPEED = {0, 0.0815, 0.163, 0.2445, 0.326, 0.4075, 0.489, 0.5705, 0.652, 0.7335};
+    private static final int[] COUNT = {1, 44, 40, 44, 46, 50, 52, 56, 58, 60};
     private static final int FUSE = 80;
     private static final double[] FALL = new double[FUSE + 2], OUT = new double[FUSE + 2];
     private static final float[] ANGLES;
@@ -55,20 +55,27 @@ public final class Orbital {
 
     /** With the frame's other things to draw, the camera at the origin. */
     public static void submit(PoseStack poses, SubmitNodeCollector out, Vec3 camera) {
-        double after = MissionClient.sceneTime(Cinema.ORBITAL, 3);
-        if (after >= 0) {
-            burst(poses, out, camera, after);
+        double time = MissionClient.sceneTime(Cinema.ORBITAL, 0);
+        if (time < 0) {
             return;
         }
-        double seconds = MissionClient.sceneTime(Cinema.ORBITAL, 2);
-        if (seconds < 0 || seconds * 20 >= FUSE) {
-            return;
+        for (int n = 0; n < Council.DROPS.length; n++) {
+            Vec3 middle = Council.MIDDLE.add(Scars.STRIKES[n]);
+            double since = time - Council.DROPS[n];
+            if (since >= FUSE / 20.0) {
+                burst(poses, out, camera, middle, since - FUSE / 20.0);
+            } else if (since >= 0) {
+                fall(poses, out, camera, middle, since);
+            }
         }
+    }
+
+    private static void fall(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double seconds) {
         double ticks = seconds * 20;
         int whole = (int) ticks;
         double part = ticks - whole;
         double fall = Mth.lerp(part, FALL[whole], FALL[whole + 1]), slide = Mth.lerp(part, OUT[whole], OUT[whole + 1]);
-        double floor = Council.MIDDLE.y;
+        double floor = middle.y;
         double y = Math.max(floor, floor + 70 + fall);
         float left = (float) (FUSE - ticks);
         // As a lit TNT: swelling at the very end, and white every other five ticks.
@@ -82,7 +89,7 @@ public final class Orbital {
             }
         }
         poses.pushPose();
-        poses.translate(Council.MIDDLE.x - camera.x, y - camera.y, Council.MIDDLE.z - camera.z);
+        poses.translate(middle.x - camera.x, y - camera.y, middle.z - camera.z);
         for (int face = 0; face < 3; face++) {
             int which = face;
             out.submitCustomGeometry(poses, FACES[face], (pose, to) -> {
@@ -145,7 +152,7 @@ public final class Orbital {
      * lifetimes, scattered up to four blocks round it over eight ticks), drawn together since the game's
      * particles can't hold a thousand explosions. Outward from the middle, as the floor goes ({@link Council#WAVE}).
      */
-    private static void burst(PoseStack poses, SubmitNodeCollector out, Vec3 camera, double seconds) {
+    private static void burst(PoseStack poses, SubmitNodeCollector out, Vec3 camera, Vec3 middle, double seconds) {
         double ticks = seconds * 20;
         if (ticks > SPEED[SPEED.length - 1] * OUT[FUSE] / Council.WAVE + GOING + 12) {
             return;
@@ -157,7 +164,7 @@ public final class Orbital {
             }
         }
         // Every puff faces the camera.
-        Vec3 middle = Council.MIDDLE;
+        Vec3 eye = camera.subtract(middle);
         poses.pushPose();
         poses.translate(middle.x - camera.x, middle.y - camera.y, middle.z - camera.z);
         for (int frame = 0; frame < 16; frame++) {
@@ -168,7 +175,7 @@ public final class Orbital {
                     float life = all[at + 4];
                     if (t >= 0 && t < life && (int) (t * 16 / life) == which) {
                         int c = (int) all[at + 5];
-                        puff(pose, to, camera, all[at], all[at + 1], all[at + 2], 4.0, 0xFF000000 | c << 16 | c << 8 | c);
+                        puff(pose, to, eye, all[at], all[at + 1], all[at + 2], 4.0, 0xFF000000 | c << 16 | c << 8 | c);
                     }
                 }
             });
@@ -176,8 +183,8 @@ public final class Orbital {
         poses.popPose();
     }
 
-    private static void puff(PoseStack.Pose pose, VertexConsumer to, Vec3 camera, double x, double y, double z, double size, int colour) {
-        double dx = camera.x - Council.MIDDLE.x - x, dy = camera.y - Council.MIDDLE.y - y, dz = camera.z - Council.MIDDLE.z - z;
+    private static void puff(PoseStack.Pose pose, VertexConsumer to, Vec3 eye, double x, double y, double z, double size, int colour) {
+        double dx = eye.x - x, dy = eye.y - y, dz = eye.z - z;
         double flat = Math.max(1.0E-3, Math.hypot(dx, dz)), all = Math.sqrt(flat * flat + dy * dy), h = size * 0.5;
         // Right and up of a square turned to the camera.
         double rx = dz / flat * h, rz = -dx / flat * h;

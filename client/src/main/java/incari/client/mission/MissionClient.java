@@ -254,7 +254,7 @@ public final class MissionClient {
             hud.addProperty("cine", true); // under black until the first shot's ground is drawn
             hud.addProperty("fade", 1.0F);
             hud.addProperty("wait", told || opening);
-            if (minecraft.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
+            if (minecraft.gui.screen() instanceof PauseMenuScreen) {
                 // Opened under the black (the window lost the mouse): it would stop the world that's being waited for.
                 minecraft.gui.setScreen(null);
             }
@@ -451,6 +451,16 @@ public final class MissionClient {
                 hud.remove(part);
             }
         }
+        if (open instanceof PauseMenuScreen) {
+            int which = Mth.clamp(number(hud, "mission"), 1, 4);
+            JsonObject pause = new JsonObject();
+            pause.addProperty("mission", which);
+            pause.addProperty("name", new String[] {"The Prison Book", "The Market Run", "Breaking Wemmbu Out", "The Northern Council"}[which - 1]);
+            pause.addProperty("goal", hud.has("objective") ? hud.getAsJsonObject("objective").get("text").getAsString() : "");
+            pause.addProperty("level", new String[] {"Easy", "Medium", "Hard"}[Mth.clamp(score(level, objective, "#difficulty"), 0, 2)]);
+            pause.addProperty("missions", hasCard());
+            hud.add("pause", pause);
+        }
         bridge.hud(hud.toString());
     }
 
@@ -507,7 +517,12 @@ public final class MissionClient {
      */
     /** The fade the game gives new ground, so that ground is only counted as there once it's all there. */
     static long solid(Minecraft minecraft) {
-        return (long) (minecraft.options.chunkSectionFadeInTime().get() * 3300);
+        return scenery() ? 0 : (long) (minecraft.options.chunkSectionFadeInTime().get() * 3300);
+    }
+
+    /** Whether a scene plays over the map's own ground ({@link RealView}). */
+    public static boolean scenery() {
+        return RealView.shown();
     }
 
     private static boolean drawn(Minecraft minecraft, Cinema.Script script, int shot) {
@@ -716,10 +731,14 @@ public final class MissionClient {
         return Cinema.active();
     }
 
-    /** How far out the strike's hole reaches by now. */
-    static double hole() {
-        double struck = sceneTime(Cinema.ORBITAL, 3);
-        return struck >= 0 ? struck * 20 * Council.WAVE : flag(wire, "hole") ? 200 : 0;
+    /** How far out each strike's hole reaches by now. */
+    static double[] holes() {
+        double[] out = new double[Council.DROPS.length];
+        double time = sceneTime(Cinema.ORBITAL, 0);
+        for (int n = 0; n < out.length; n++) {
+            out[n] = time >= 0 ? Math.max(0, time - Council.DROPS[n] - 4) * 20 * Council.WAVE : n < number(wire, "hole") ? 200 : 0;
+        }
+        return out;
     }
 
     static double sceneTime(Cinema.Script script, int shot) {
@@ -732,7 +751,10 @@ public final class MissionClient {
 
     /** Whether the land beyond the render distance is drawn in play too: round the council, where the mountains stand over it all. */
     static boolean vista() {
-        return lastStage == Mission.Stage.M4_PLAY.ordinal();
+        LocalPlayer player = Minecraft.getInstance().player;
+        return lastStage == Mission.Stage.M4_PLAY.ordinal()
+                || lastStage == Mission.Stage.M4_DONE.ordinal() && player != null && player.getX() > Region.COUNCIL.x && player.getX() < Region.COUNCIL.x + Region.COUNCIL.width
+                        && player.getZ() > Region.COUNCIL.z && player.getZ() < Region.COUNCIL.z + Region.COUNCIL.depth;
     }
 
     /** The result card (a mission passed, a replay finished) and the missions card from the pause menu. */
@@ -964,8 +986,10 @@ public final class MissionClient {
         briefingStarted = true;
         saying.clear(); // whatever was being said, this is what's happening now
         sayingSince = 0;
-        hudWasHidden = minecraft.gui.hud.isHidden();
-        if (!hudWasHidden) {
+        if (!Cinema.active()) {
+            hudWasHidden = minecraft.gui.hud.isHidden(); // one scene cut into another keeps what was before both
+        }
+        if (!minecraft.gui.hud.isHidden()) {
             minecraft.gui.hud.toggle();
         }
         // The settle ends where play begins, wherever the unseen player stands meanwhile.

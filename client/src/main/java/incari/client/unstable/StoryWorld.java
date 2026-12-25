@@ -117,6 +117,13 @@ public final class StoryWorld {
     /** Opens the mission world (Mission 01, The Prison Book), or makes it from the mission map: adventure, no commands. */
     public static void start(Minecraft minecraft) {
         boolean exists = minecraft.getLevelSource().levelExists(FOLDER);
+        java.nio.file.Path folder = minecraft.getLevelSource().getBaseDir().resolve(FOLDER);
+        if (exists && !java.nio.file.Files.exists(folder.resolve("level.dat")) && !java.nio.file.Files.exists(folder.resolve("level.dat_old"))) {
+            // The page was closed while the world was still being made: nothing in it to lose, and it would never open.
+            LOGGER.warn("The story world was never finished; making it again");
+            reset(minecraft);
+            exists = false;
+        }
         if (campaign.start(minecraft, exists)) {
             return;
         }

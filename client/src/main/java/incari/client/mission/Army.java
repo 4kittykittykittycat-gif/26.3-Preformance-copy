@@ -42,6 +42,10 @@ final class Army implements CityPerson.Watcher {
         double speed = 0.27;
         /** Open ground: they go straight, with no map of the ways. */
         boolean open;
+        /** No ranks: they're all over the place, each going for whoever's near him, and wandering when nobody is. */
+        boolean scatter;
+        /** Room between them, as a part of the usual: 1 in a crowd, more for a few who keep their distance. */
+        double room = 1;
         /** They come no nearer than this to the player (a scene, or the moment before a fight). */
         double hold;
         /** Rings turn slowly, so the crowd never looks frozen. */
@@ -61,6 +65,9 @@ final class Army implements CityPerson.Watcher {
         /** Told where to stand by a scene, whatever else is going on. */
         @Nullable Vec3 post;
         float postYaw;
+        /** Scattered: where he's making for while nobody's near, and until when. */
+        double roamX, roamZ;
+        int roams;
         /** Muster's note: how far from whom he's after, squared. */
         double far;
 
@@ -83,6 +90,9 @@ final class Army implements CityPerson.Watcher {
     static final class Fighter extends Man {
         final CityPerson body;
         final boolean axe;
+        /** Building his way up: 1 on his way to the foot of it, 2 on top of what he's built. */
+        int climb;
+        int tap;
         int cooldown;
         int lost;
         /** Off the ground: thrown by a blow, a mace or a blast. */
@@ -125,8 +135,14 @@ final class Army implements CityPerson.Watcher {
     int real = Integer.MAX_VALUE;
     /** What its ground's been through, where explosions break it. */
     @Nullable Scars scars;
+    /** What they may build and break to get at somebody out of reach, where they may. */
+    @Nullable Works works;
+    private int aloft;
     /** Somewhere a scene looks closely: they're real there too. */
     @Nullable Vec3 focus;
+    /** Where a scene wants nobody but those it's placed, and how far round. */
+    private @Nullable Vec3 stage;
+    private double wide;
     private ItemStack[] kit = new ItemStack[0];
     private boolean changed;
     /** Fell so far, whoever did it. */
@@ -143,6 +159,10 @@ final class Army implements CityPerson.Watcher {
     private static final int GRID = 64;
     private final int[] head = new int[GRID * GRID];
     private int[] next = new int[256];
+
+    {
+        Arrays.fill(this.head, -1);
+    }
     long spent;
 
     Army(int firstSkin) {
@@ -213,28 +233,48 @@ final class Army implements CityPerson.Watcher {
         return true;
     }
 
-    /** So many stay; the rest are gone, and nobody's told they fell. */
-    void thin(ServerLevel level, int most) {
-        while (this.extras.living() > 0 && this.standing() > most) {
-            Extras.Extra one = this.extras.first(any -> true);
-            if (one == null) {
-                break;
+    /** Clears a scene's ground: whoever's on it without a place there is outside it from now, and stays out. */
+    void stage(ServerLevel level, Vec3 at, double radius) {
+        this.stage = at;
+        this.wide = radius;
+        for (Man man : this.everyone()) {
+            double dx = man.x() - at.x, dz = man.z() - at.z, d = Math.hypot(dx, dz);
+            if (man.post != null || d > radius) {
+                continue;
             }
-            this.extras.take(one);
-        }
-        while (this.men.size() > most) {
-            this.men.remove(this.men.size() - 1).body.discard();
+            double a = d < 0.1 ? this.dice.nextDouble() * Mth.TWO_PI : Math.atan2(dz, dx), out = radius + this.dice.nextDouble() * 9;
+            double x = at.x + Math.cos(a) * out, z = at.z + Math.sin(a) * out, floor = this.ground.column(level, Mth.floor(x), Mth.floor(z));
+            if (Double.isNaN(floor)) {
+                continue;
+            }
+            man.roams = 0;
+            if (man instanceof Extras.Extra one) {
+                one.x = x;
+                one.y = floor;
+                one.z = z;
+            } else if (man instanceof Fighter real) {
+                real.body.teleportTo(x, floor, z);
+            }
         }
         this.changed = true;
     }
 
-    /** Everyone real, whatever it costs (the last few, for a scene that looks closely at them). */
-    void allReal(ServerLevel level) {
-        for (Extras.Extra one : List.copyOf(this.extras.all)) {
-            if (one.dying == 0) {
-                this.rise(level, one);
-            }
+    void unstage() {
+        this.stage = null;
+    }
+
+    private boolean onStage(double x, double z) {
+        Vec3 at = this.stage;
+        return at != null && (x - at.x) * (x - at.x) + (z - at.z) * (z - at.z) < this.wide * this.wide;
+    }
+
+    /** Him, real if he wasn't. */
+    Man real(ServerLevel level, Man man) {
+        if (man instanceof Extras.Extra one && one.dying == 0) {
+            this.rise(level, one);
+            return this.men.get(this.men.size() - 1);
         }
+        return man;
     }
 
     /**
@@ -338,6 +378,8 @@ final class Army implements CityPerson.Watcher {
         this.men.forEach(man -> man.body.discard());
         this.men.clear();
         this.extras.clear();
+        this.laid.clear();
+        Arrays.fill(this.head, -1);
         this.flows.forEach(Ground.Flow::clear);
         this.fallen = 0;
     }
@@ -400,6 +442,9 @@ final class Army implements CityPerson.Watcher {
             this.muster(player);
         }
         this.cast(level, player, busy);
+        if (this.works != null && !busy) {
+            this.build(level, player, this.works);
+        }
         this.lay();
         for (int i = 0; i < this.men.size(); i++) {
             Fighter man = this.men.get(i);
@@ -438,6 +483,10 @@ final class Army implements CityPerson.Watcher {
 
     /** Who goes after whom, and everyone's place in the ranks. */
     private void muster(ServerPlayer player) {
+        if (this.orders.scatter) {
+            this.loose(player);
+            return;
+        }
         int n = this.hunted.size();
         int[] load = new int[n];
         int[] most = new int[n];
@@ -478,8 +527,8 @@ final class Army implements CityPerson.Watcher {
                     places = this.orders.engaged;
                 } else {
                     // Looser the farther out they stand.
-                    radius += radius < 12 ? 1.75 : 2.3;
-                    places = (int) (Mth.TWO_PI * radius / (radius < 12 ? 1.55 : 2.1));
+                    radius += (radius < 12 ? 1.75 : 2.3) * this.orders.room;
+                    places = Math.max(3, (int) (Mth.TWO_PI * radius / ((radius < 12 ? 1.55 : 2.1) * this.orders.room)));
                 }
                 int to = Math.min(pack.size(), from + places);
                 this.ring(one, pack.subList(from, to), from, Math.max(ring == 0 ? 2.3 : radius, this.orders.hold + ring * 1.6));
@@ -487,6 +536,84 @@ final class Army implements CityPerson.Watcher {
                 ring++;
             }
         }
+    }
+
+    /**
+     * Scattered: a few press each one hunted, a dozen more hang about him at all distances, and everybody
+     * else runs about the field, drifting toward the nearest fight.
+     */
+    private void loose(ServerPlayer player) {
+        int n = this.hunted.size();
+        List<List<Man>> packs = new ArrayList<>();
+        for (int k = 0; k < n; k++) {
+            packs.add(new ArrayList<>());
+        }
+        for (Man man : this.everyone()) {
+            int best = 0;
+            double near = Double.MAX_VALUE;
+            for (int k = 0; k < n; k++) {
+                double d = man.off(this.hunted.get(k).position());
+                if (d < near) {
+                    near = d;
+                    best = k;
+                }
+            }
+            man.prey = this.hunted.get(best);
+            man.far = near + (man.rank < this.orders.engaged ? -3 : 0);
+            packs.get(best).add(man);
+        }
+        for (int k = 0; k < n; k++) {
+            LivingEntity one = this.hunted.get(k);
+            List<Man> pack = packs.get(k);
+            pack.sort(Comparator.comparingDouble(man -> man.far));
+            int press = one == player ? this.orders.engaged : 3;
+            for (int i = 0; i < pack.size(); i++) {
+                Man man = pack.get(i);
+                double x = man.x() - one.getX(), z = man.z() - one.getZ();
+                boolean kept = this.onStage(one.getX(), one.getZ());
+                if (!kept && i < press && man.far < 20 * 20) {
+                    man.rank = i;
+                    man.radius = 2.2;
+                    man.angle = Math.atan2(z, x) + (i - press / 2) * 0.12;
+                } else if (!kept && i < press + 11 && man.far < 18 * 18) {
+                    man.rank = 20 + i;
+                    man.radius = 4.5 + man.id * 37 % 90 / 10.0;
+                    man.angle = Math.atan2(z, x) + Math.sin((this.tick + man.id * 71) * 0.013) * 0.5;
+                } else {
+                    man.rank = 99;
+                    double rx = man.roamX - man.x(), rz = man.roamZ - man.z();
+                    if (man.roams < this.tick || rx * rx + rz * rz < 2) {
+                        this.roam(man, one);
+                    }
+                    rx = man.roamX - one.getX();
+                    rz = man.roamZ - one.getZ();
+                    man.radius = Math.hypot(rx, rz);
+                    man.angle = Math.atan2(rz, rx);
+                }
+            }
+        }
+    }
+
+    private final RandomSource dice = RandomSource.create();
+
+    private void roam(Man man, LivingEntity toward) {
+        double x = toward.getX() - man.x(), z = toward.getZ() - man.z(), d = Math.max(1, Math.hypot(x, z));
+        double lean = d > 30 ? 7 : d < 16 ? -3 : 1, a = this.dice.nextDouble() * Mth.TWO_PI, far = 4 + this.dice.nextDouble() * 11;
+        double gx = man.x() + x / d * lean + Math.cos(a) * far - Council.MIDDLE.x, gz = man.z() + z / d * lean + Math.sin(a) * far - Council.MIDDLE.z;
+        double out = Math.hypot(gx, gz);
+        if (out > 74) {
+            gx *= 70 / out;
+            gz *= 70 / out;
+        }
+        man.roamX = Council.MIDDLE.x + gx;
+        man.roamZ = Council.MIDDLE.z + gz;
+        Vec3 off = this.stage;
+        if (off != null && this.onStage(man.roamX, man.roamZ)) {
+            double sx = man.x() - off.x, sz = man.z() - off.z, s = Math.max(0.1, Math.hypot(sx, sz));
+            man.roamX = off.x + sx / s * (this.wide + 3);
+            man.roamZ = off.z + sz / s * (this.wide + 3);
+        }
+        man.roams = this.tick + 60 + this.dice.nextInt(160);
     }
 
     /** Spreads a ring evenly, each to the place nearest the way it already stands. */
@@ -557,8 +684,9 @@ final class Army implements CityPerson.Watcher {
                     }
                     double ox = x - other.x(), oz = z - other.z();
                     double d2 = ox * ox + oz * oz;
-                    if (d2 < 1.3 && d2 > 1.0E-4) {
-                        double push = (1.3 - d2) * 0.12 / Math.sqrt(d2);
+                    double keep = this.orders.room > 1 ? 2.9 : 1.3;
+                    if (d2 < keep && d2 > 1.0E-4) {
+                        double push = Math.min(0.35, (keep - d2) * 0.12) / Math.sqrt(d2);
                         this.push[0] += ox * push;
                         this.push[1] += oz * push;
                     }
@@ -583,6 +711,17 @@ final class Army implements CityPerson.Watcher {
             this.fly(level, man, me, thrown);
             return;
         }
+        if (man.climb == 2) {
+            // On his own pillar: nowhere to walk, only to strike.
+            body.setDeltaMovement(Vec3.ZERO);
+            float to = (float) (Mth.atan2(player.getZ() - me.z, player.getX() - me.x) * Mth.RAD_TO_DEG) - 90.0F;
+            body.setYRot(to);
+            body.setYHeadRot(to);
+            if (--man.cooldown <= 0 && !busy && Math.abs(player.getY() - me.y) < 2) {
+                this.strike(level, player, man, player);
+            }
+            return;
+        }
         LivingEntity prey = man.prey;
         if (prey == null) {
             return;
@@ -598,7 +737,7 @@ final class Army implements CityPerson.Watcher {
         }
         double dx = prey.getX() - me.x, dz = prey.getZ() - me.z;
         double flat = Math.hypot(dx, dz);
-        boolean front = man.rank < this.orders.engaged && this.orders.hold == 0;
+        boolean front = man.rank < (this.orders.scatter ? 12 : this.orders.engaged) && this.orders.hold == 0;
         Vec3 want;
         double speed = this.orders.speed;
         boolean walking = true;
@@ -617,7 +756,7 @@ final class Army implements CityPerson.Watcher {
             } else {
                 // Through a hall or round a corner: along the shared map, each rank a little behind the last.
                 Vec3 way = flow == null || !flow.ready() ? null : flow.way(me, false);
-                double behind = 1.9 + (front ? 0 : 1.6 + (man.rank - this.orders.engaged) / 3 * 1.7);
+                double behind = 1.9 + (front ? 0 : 1.6 * this.orders.room + (man.rank - this.orders.engaged) / (this.orders.room > 1 ? 2 : 3) * 1.7 * this.orders.room);
                 if (flat < behind && level0) {
                     want = flat < behind - 1.2 ? new Vec3(-dx, 0, -dz) : Vec3.ZERO;
                     speed = 0.12;
@@ -635,7 +774,7 @@ final class Army implements CityPerson.Watcher {
             walking = false;
         }
         double run = Math.min(speed * step, length);
-        if (!front && post == null && flat < man.radius + 3 && length < 3) {
+        if (!front && post == null && man.rank != 99 && flat < man.radius + 3 && length < 3) {
             run = Math.min(run, 0.13 * step); // in the ring: side steps, not a sprint
         }
         double wx = walking ? want.x / length * run : 0, wz = walking ? want.z / length * run : 0;
@@ -679,12 +818,14 @@ final class Army implements CityPerson.Watcher {
             body.setPos(x, y, z);
         }
         body.setSprinting(walking && run > 0.2);
-        float yaw = post != null && !walking ? man.postYaw : (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+        boolean ahead = this.orders.scatter && man.rank == 99 && walking && post == null;
+        float yaw = post != null && !walking ? man.postYaw : (float) (Mth.atan2(ahead ? wz : dz, ahead ? wx : dx) * Mth.RAD_TO_DEG) - 90.0F;
         float turned = Mth.approachDegrees(body.getYRot(), yaw, 30);
         body.setYRot(turned);
         body.setYHeadRot(turned);
         // Shields up in the ranks, down to strike.
-        boolean guard = post == null && !front && flat < man.radius + 3 && toPlayer < 30 * 30;
+        boolean roaming = this.orders.scatter && man.rank == 99;
+        boolean guard = post == null && !front && !roaming && (!this.orders.scatter || man.id % 3 != 0) && flat < man.radius + 3 && toPlayer < 30 * 30;
         if (guard != body.isUsingItem() && (guard ? --man.guardFor <= 0 : true)) {
             if (guard) {
                 if (body.getOffhandItem().getUseAnimation() == ItemUseAnimation.BLOCK) {
@@ -699,6 +840,111 @@ final class Army implements CityPerson.Watcher {
             return;
         }
         this.strike(level, player, man, prey);
+    }
+
+    /**
+     * Somebody up a lamp post, on a roof or behind a wall: the nearest few pile blocks under themselves, a block
+     * every few ticks, till they're level; whoever can't get through breaks what's in his way.
+     */
+    private void build(ServerLevel level, ServerPlayer player, Works with) {
+        Vec3 up = player.position();
+        boolean reached = false, under = false;
+        for (Fighter man : this.men) {
+            double flat = Math.hypot(man.x() - up.x, man.z() - up.z), dy = up.y - man.y();
+            reached |= man.climb != 2 && flat < 4 && Math.abs(dy) < 1.6;
+            under |= flat < 14 && dy > 2.2;
+        }
+        this.aloft = player.onGround() && under && !reached ? this.aloft + 1 : Math.max(0, this.aloft - 1);
+        int climbing = 0;
+        for (Fighter man : this.men) {
+            if (man.climb == 0) {
+                continue;
+            }
+            Vec3 spot = man.post;
+            if (spot == null || Math.hypot(spot.x - up.x, spot.z - up.z) > 4.2 || up.y < man.y() - 2.4 || man.climb == 1 && ++man.tap > 160) {
+                // Gone again: down he comes.
+                man.climb = 0;
+                man.post = null;
+                man.air = true;
+                man.vy = 0;
+                continue;
+            }
+            climbing++;
+            if (man.climb == 1) {
+                if (Math.hypot(spot.x - man.x(), spot.z - man.z()) < 0.7) {
+                    man.climb = 2;
+                    man.tap = 0;
+                    man.body.setPos(spot.x, man.y(), spot.z);
+                    man.body.stopUsingItem();
+                }
+                continue;
+            }
+            if (man.y() < up.y - 0.4 && ++man.tap % 6 == 0) {
+                net.minecraft.core.BlockPos feet = net.minecraft.core.BlockPos.containing(man.x(), man.y() + 0.01, man.z());
+                if (!GridPath.open(level, feet.above(2))) {
+                    if (man.tap % 12 == 0 && !with.smash(level, feet.above(2))) {
+                        man.climb = 0;
+                        man.post = null;
+                    }
+                } else {
+                    man.body.setPos(man.x(), feet.getY() + 1, man.z());
+                    with.place(level, feet);
+                    this.ground.forget();
+                }
+                man.body.swing(InteractionHand.MAIN_HAND, man.body.getMainHandItem().getAttackAnimation(), false);
+            }
+        }
+        if (this.aloft > 24 && climbing < 3 && this.tick % 12 == 0) {
+            Fighter best = null;
+            double near = 16 * 16;
+            for (Fighter man : this.men) {
+                double d = (man.x() - up.x) * (man.x() - up.x) + (man.z() - up.z) * (man.z() - up.z);
+                if (man.climb == 0 && !man.air && d < near) {
+                    near = d;
+                    best = man;
+                }
+            }
+            if (best != null) {
+                // A foot of his own beside them, on the side he's coming from.
+                double from = Math.atan2(best.z() - up.z, best.x() - up.x);
+                for (int k = 0; k < 8; k++) {
+                    double a = from + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * Math.PI / 4;
+                    int x = Mth.floor(up.x + Math.cos(a) * 1.9), z = Mth.floor(up.z + Math.sin(a) * 1.9);
+                    double floor = this.ground.under(level, x, Mth.floor(best.y() + 0.5), z);
+                    boolean taken = false;
+                    for (Fighter man : this.men) {
+                        Vec3 other = man.post;
+                        taken |= man.climb > 0 && other != null && Mth.floor(other.x) == x && Mth.floor(other.z) == z;
+                    }
+                    if (!Double.isNaN(floor) && !taken) {
+                        best.climb = 1;
+                        best.tap = 0;
+                        best.post = new Vec3(x + 0.5, floor, z + 0.5);
+                        break;
+                    }
+                }
+            }
+        }
+        // Shut in behind something: straight through it.
+        if (this.tick % 9 == 0) {
+            for (Fighter man : this.men) {
+                double flat = Math.hypot(man.x() - up.x, man.z() - up.z);
+                if (man.climb == 0 && !man.air && flat > 1.2 && flat < 9 && Math.abs(up.y - man.y()) < 2.2 && !man.body.hasLineOfSight(player) && man.rank < 6) {
+                    double sx = (up.x - man.x()) / flat, sz = (up.z - man.z()) / flat;
+                    for (double d = 0.8; d < flat; d += 0.5) {
+                        net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(man.x() + sx * d, man.y() + 1.2, man.z() + sz * d);
+                        if (!GridPath.open(level, at)) {
+                            if (d < 3 && with.smash(level, at) | with.smash(level, at.below())) {
+                                man.body.swing(InteractionHand.MAIN_HAND, man.body.getMainHandItem().getAttackAnimation(), false);
+                                this.ground.forget();
+                            }
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
     }
 
     /** The floor to step to: up to two and a half up a crater's side in the open, or as {@link Ground#under} has it. */
@@ -830,13 +1076,17 @@ final class Army implements CityPerson.Watcher {
         List<Man> caught = new ArrayList<>();
         for (Man man : this.everyone()) {
             man.far = man.off(at);
-            if (man.far <= radius * radius) {
+            if (man.far <= radius * radius * (radius > 20 ? 4 : 1)) {
                 caught.add(man);
             }
         }
         caught.sort(Comparator.comparingDouble(man -> man.far));
         for (Man man : caught) {
-            double near = 1 - Math.sqrt(man.far) / radius;
+            // Those further out are only thrown if they're wanted to make up the number.
+            double near = Math.max(0, 1 - Math.sqrt(man.far) / radius);
+            if (near == 0 && killed >= most) {
+                break;
+            }
             double ax = man.x() - at.x, az = man.z() - at.z;
             double length = Math.max(0.3, Math.hypot(ax, az));
             ax = ax / length * near * 0.9;

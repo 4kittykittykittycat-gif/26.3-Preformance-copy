@@ -13,13 +13,21 @@ import net.minecraft.network.chat.Component;
  */
 public final class UnstableMenuScreen extends Screen {
 
+    private final boolean inWorld;
+
     public UnstableMenuScreen() {
+        this(false);
+    }
+
+    /** With a world behind it: Settings from the pause menu, and the world stays stopped. */
+    public UnstableMenuScreen(final boolean inWorld) {
         super(Component.literal("Unstable SMP"));
+        this.inWorld = inWorld;
     }
 
     @Override
     public boolean isPauseScreen() {
-        return false;
+        return this.inWorld;
     }
 
     @Override

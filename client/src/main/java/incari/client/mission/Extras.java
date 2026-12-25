@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class Extras {
 
-    static final int MOST = 1000;
+    static final int MOST = 1300;
     /** Ticks lying down before one's gone. */
     static final int DYING = 22;
     /** Ticks between what's sent. */
@@ -32,6 +32,8 @@ final class Extras {
         float yaw;
         boolean air;
         boolean guard;
+        /** His sword's on the ground: it's over. */
+        boolean bare;
         int dying;
 
         Extra(int slot, int id, int name) {
@@ -160,7 +162,7 @@ final class Extras {
             wz = pz + Math.sin(one.angle) * one.radius - one.z;
         }
         double length = Math.hypot(wx, wz);
-        double speed = 2 * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.92 + one.slot % 7 * 0.03) : 0.13);
+        double speed = 2 * (post != null ? 0.2 : length > 3 ? this.army.orders.speed * (0.8 + one.slot % 7 * 0.05) : one.rank == 99 ? 0.2 : 0.13);
         if (length > (post != null ? 0.2 : 0.7)) {
             double run = Math.min(speed, length);
             wx = wx / length * run;
@@ -189,7 +191,8 @@ final class Extras {
             one.y = Mth.clamp(floor, one.y - 1.2, one.y + 0.9);
         }
         boolean still = wx * wx + wz * wz < 0.02;
-        float yaw = post != null && length < 0.3 ? one.postYaw : (float) (Mth.atan2(pz - one.z, px - one.x) * Mth.RAD_TO_DEG) - 90.0F;
+        boolean ahead = this.army.orders.scatter && one.rank == 99 && !still && post == null;
+        float yaw = post != null && length < 0.3 ? one.postYaw : (float) (Mth.atan2(ahead ? wz : pz - one.z, ahead ? wx : px - one.x) * Mth.RAD_TO_DEG) - 90.0F;
         one.yaw = Mth.approachDegrees(one.yaw, yaw, 40);
         one.guard = post == null && one.rank < 90 && (still || length < 3) && (one.slot * 7 + this.army.age() / 60) % 3 != 0;
     }
@@ -214,7 +217,7 @@ final class Extras {
             out[at + 6] = (byte) (z >> 8);
             out[at + 7] = (byte) z;
             out[at + 8] = (byte) Math.round(one.yaw * 256 / 360);
-            out[at + 9] = (byte) (one.dying << 1 | (one.guard ? 1 : 0));
+            out[at + 9] = (byte) (one.dying << 1 | (one.guard ? 1 : 0) | (one.bare ? 64 : 0));
             out[at + 10] = (byte) (one.name % Army.FACES);
             at += 11;
         }

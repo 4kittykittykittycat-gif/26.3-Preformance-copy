@@ -46,6 +46,7 @@ final class City implements CityPerson.Watcher {
     private final @Nullable Crowd crowd;
     /** The Law, when it's called: fifty, in ranks, all round. */
     private final Army law = new Army(120);
+    private final Works works = new Works(Region.CITY);
     private int toCome;
     private final CityPerson[] traders = new CityPerson[Deals.SHOPS.length];
     private final boolean[] dressed = new boolean[Deals.SHOPS.length];
@@ -72,6 +73,8 @@ final class City implements CityPerson.Watcher {
         this.law.orders.speed = 0.36;
         this.law.orders.engaged = 7;
         this.law.orders.pace = 13;
+        this.law.orders.room = 1.25;
+        this.law.works = this.works;
     }
 
     static boolean contains(Vec3 at) {
@@ -98,6 +101,7 @@ final class City implements CityPerson.Watcher {
     /** The world's edges and the place a death leads back to, for the city. */
     void enter() {
         this.here = true;
+        this.works.undo(this.mission.level()); // the page was closed on them
         this.mission.command("worldborder center " + (CityMap.ORIGIN + CityMap.WIDTH / 2) + " " + (CityMap.ORIGIN + CityMap.DEPTH / 2));
         this.mission.command("worldborder set " + (CityMap.WIDTH - 12));
         this.mission.command("time set 3200"); // a bright morning
@@ -167,6 +171,7 @@ final class City implements CityPerson.Watcher {
         }
         if (!this.lawOut()) {
             LOGGER.info("[Unstable] The Law is beaten");
+            this.works.undo(level);
             this.mission.say("Law captain", "Fifty of us... How? Fall back! FALL BACK!");
         } else if (this.tick - this.lawSince > 20 * 240) {
             this.sendAway();
@@ -196,6 +201,7 @@ final class City implements CityPerson.Watcher {
     private void sendAway() {
         this.toCome = 0;
         this.law.clear();
+        this.works.undo(this.mission.level());
         this.law.orders.hold = 0;
     }
 

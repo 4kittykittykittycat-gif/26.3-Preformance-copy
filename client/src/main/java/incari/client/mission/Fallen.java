@@ -30,9 +30,7 @@ final class Fallen {
     static void announce(String who, String how, String by, Vec3 at) {
         WAITING.add(new One(Component.literal(who + " " + how + (by.isEmpty() ? "" : " " + by)), at));
         WAITING.add(new One(Component.literal(who + " left the game").withStyle(ChatFormatting.YELLOW), at));
-        if (CRIES.size() < 24) {
-            CRIES.add(at);
-        }
+        CRIES.add(at); // every one of them is heard
     }
 
     static void tick(MinecraftServer server) {

@@ -92,7 +92,12 @@ final class Prison extends Chapter {
     @Nullable Hero wemmbu;
     private boolean opened;
     private int gate;
+    /** Ticks till the lit TNT opens its gate, or -1. */
     private int lit = -1;
+    /** The cell block's guards still to beat: the ones already down stay down after a death. */
+    private int block = 15;
+    /** How long one's stood there unlit. */
+    private int waited;
     private int spotted;
     private int sent;
     private int nextGuard;
@@ -108,6 +113,7 @@ final class Prison extends Chapter {
         super(mission);
         Army.Orders orders = this.guards.orders;
         orders.damage = 6.5F;
+        orders.room = 1.7;
         this.guards.onFall = man -> {
             net.minecraft.world.damagesource.DamageSource source = man.body.getLastDamageSource();
             if (source != null && source.getEntity() instanceof ServerPlayer) {
@@ -229,6 +235,7 @@ final class Prison extends Chapter {
         this.nextGuard = 60;
         this.warned = false;
         this.playerKills = 0;
+        this.block = 15;
         Hero w = this.wemmbu;
         this.killsBefore = w == null ? 0 : w.kills;
         this.mission.checkpoint(player);
@@ -250,16 +257,22 @@ final class Prison extends Chapter {
         }
     }
 
-    private void blow(ServerLevel level, ServerPlayer player, Gate g) {
+    private void open(ServerLevel level, Gate g, boolean shown) {
         for (int x = g.x0; x <= g.x1; x++) {
             for (int y = g.y0; y <= g.y1; y++) {
                 for (int z = g.z0; z <= g.z1; z++) {
                     BlockPos pos = BlockPos.containing(at(x, y, z));
-                    level.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(level.getBlockState(pos)));
+                    if (shown) {
+                        level.levelEvent(2001, pos, net.minecraft.world.level.block.Block.getId(level.getBlockState(pos)));
+                    }
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
                 }
             }
         }
+    }
+
+    private void blow(ServerLevel level, ServerPlayer player, Gate g) {
+        this.open(level, g, true);
         Vec3 middle = at((g.x0 + g.x1 + 1) / 2.0, (g.y0 + g.y1 + 1) / 2.0, (g.z0 + g.z1 + 1) / 2.0);
         Hero.boom(level, middle, 1.4F);
         level.sendParticles(ParticleTypes.LARGE_SMOKE, middle.x, middle.y, middle.z, 24, 1.2, 1.0, 1.2, 0.02);
@@ -285,8 +298,37 @@ final class Prison extends Chapter {
         BlockPos spot = BlockPos.containing(at(g.tx, g.ty, g.tz));
         Vec3 mark = at(g.tx + 0.5, g.ty + 0.6, g.tz + 0.5);
         PrimedTnt burning = null;
-        for (PrimedTnt tnt : level.getEntitiesOfClass(PrimedTnt.class, new AABB(spot).inflate(2.5))) {
+        for (PrimedTnt tnt : level.getEntitiesOfClass(PrimedTnt.class, new AABB(spot).inflate(this.lit >= 0 ? 24 : 6))) {
             burning = tnt;
+        }
+        if (this.lit < 0 && burning != null) {
+            this.lit = Math.min(80, Math.max(5, burning.getFuse()));
+            LOGGER.info("[Unstable] Lit: {}", g.name);
+        }
+        if (this.lit >= 0) {
+            // Lit once, it opens: by this clock and nothing else, whatever knocks the TNT about or puts it out.
+            this.lit--;
+            this.waited = 0;
+            this.goal = Goal.to("Get back!", "swords", "red", mark, "TNT");
+            this.outline(null);
+            if (burning != null) {
+                burning.setPos(mark.x, g.ty, mark.z);
+                burning.setDeltaMovement(Vec3.ZERO);
+                burning.setFuse(Math.max(3, this.lit + 2));
+            }
+            if (this.lit <= 0) {
+                this.lit = -1;
+                if (burning != null) {
+                    burning.discard();
+                }
+                if (level.getBlockState(spot).is(Blocks.TNT)) {
+                    level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2 | 16);
+                }
+                this.blow(level, player, g);
+                this.gate++;
+                this.mission.save();
+            }
+            return false;
         }
         Hero by = this.wemmbu;
         if (by != null && by.getBoundingBox().intersects(new AABB(spot))) {
@@ -296,23 +338,23 @@ final class Prison extends Chapter {
         }
         boolean placed = level.getBlockState(spot).is(Blocks.TNT);
         Spots.toLight(placed ? spot : null);
-        if (burning != null) {
-            this.lit = burning.getFuse();
-            this.goal = Goal.to("Get back!", "swords", "red", mark, "TNT");
-            this.outline(null);
-            if (burning.getFuse() <= 2) {
-                burning.discard();
-                this.lit = -1;
-                this.blow(level, player, g);
-                this.gate++;
-                this.mission.save();
-            }
-            return false;
-        }
         if (placed) {
+            if (++this.waited > 240) {
+                // Nobody's stuck here for want of a spark.
+                this.waited = 0;
+                this.lit = 60;
+                level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2 | 16);
+                PrimedTnt tnt = new PrimedTnt(level, mark.x, g.ty, mark.z, null);
+                tnt.setFuse(62);
+                level.addFreshEntity(tnt);
+                level.playSound(null, spot, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1.0F, 1.0F);
+                this.mission.say(this.wemmbu != null && this.step > GIVE ? "Wemmbu" : "maz_35", "I\u2019ve got it, I\u2019ve got it. MOVE!");
+                return false;
+            }
             this.goal = Goal.to("Light the TNT, then get back", "swords", "red", mark, "TNT").prompt("Right Click \u2022 Light it with the flint and steel");
             this.outline(null);
         } else {
+            this.waited = 0;
             this.goal = Goal.to("Blow open: " + g.name, "stash", "red", mark, "Place TNT here").prompt(
                     player.position().distanceTo(mark) < 5 ? "Right Click \u2022 Place TNT in the red box" : "");
             this.outline(new Outline("tnt", mark.x - 0.5, g.ty, mark.z - 0.5, mark.x + 0.5, g.ty + 1, mark.z + 0.5, "PLACE TNT HERE"));
@@ -368,21 +410,21 @@ final class Prison extends Chapter {
                         .prompt(close ? "Hold the shulker and press Q \u2022 Drop it for Wemmbu" : "");
             }
             case HALLS -> {
-                this.share(2 + this.playerKills * 2 + this.age / 240);
+                this.share(Math.min(5, 1 + this.playerKills / 3 + this.age / 900));
                 this.flood(level, player, 20, 2400, 5);
                 if (this.gates(level, player)) {
                     this.goal = Goal.to("Fight your way to the cell block", "swords", "red", at(312.5, 39, 255.5), "Cell block");
                     if (me.x > at(303.5, 0, 0).x && me.y > 30) {
                         this.ranks(level);
                         this.to(level, player, BLOCK);
-                        this.mission.say("Wemmbu", "That\u2019s a lot of guards. I got ten. You get the rest.");
+                        this.mission.say("Wemmbu", "That\u2019s a lot of guards. I\u2019ll take four. You get the rest.");
                     }
                 }
                 this.chatter();
             }
             case BLOCK -> this.block(level, player);
             case CLIMB -> {
-                this.share(2 + this.playerKills * 2 + this.age / 240);
+                this.share(Math.min(5, 1 + this.playerKills / 3 + this.age / 900));
                 this.flood(level, player, 14, 2600, 4);
                 if (this.gates(level, player)) {
                     this.goal = Goal.to("Get outside", "diamond", "gold", at(366.5, 118.5, 241.5), "Outside");
@@ -659,7 +701,10 @@ final class Prison extends Chapter {
     /** Wemmbu's part of this step's guards, so far: the rest are the player's to finish. */
     private void share(int his) {
         if (this.wemmbu != null) {
+            // He helps; it's the player's fight. Past his share he only shoves them about.
             this.wemmbu.most = this.killsBefore + his;
+            this.wemmbu.spares = 15;
+            this.wemmbu.drive = 0.45;
         }
     }
 
@@ -670,22 +715,22 @@ final class Prison extends Chapter {
         }
         if (this.said == 0 && this.age > 80) {
             this.said = 1;
-            this.mission.say("Wemmbu", "Guards are coming both ways. Stay close, watch my mace.");
+            this.mission.say("Wemmbu", "Guards are coming both ways. I\u2019m rusty, so these are mostly yours.");
         } else if (this.said == 1 && this.gate == 2) {
             this.said = 2;
             this.mission.say("Wemmbu", "Up the stairs! Keep that TNT handy.");
-        } else if (this.said == 2 && w.kills > this.killsBefore + 5) {
+        } else if (this.said == 2 && w.kills > this.killsBefore + 2) {
             this.said = 3;
             this.mission.say("Wemmbu", "I missed this SO much.");
         }
     }
 
-    /** The cell block's fifteen: five to a rank, across the floor, shields up, waiting. */
+    /** The cell block's fifteen, spread over its floor in rows, shields up, waiting; after a death, whoever was left. */
     private void ranks(ServerLevel level) {
         this.guards.clear();
         ItemStack[] kit = MissionKit.lawKit(level, 1, 2, true);
-        for (int i = 0; i < 15; i++) {
-            Vec3 at = at(327.5 + i / 5 * 2.4, 37, 255.5 + (i % 5 - 2) * 2.1);
+        for (int i = 0; i < this.block; i++) {
+            Vec3 at = at(321.5 + i / 3 * 4.2, 37, 255.5 + (i % 3 - 1) * 4.6 + (i / 3 % 2 == 0 ? 0 : 1.6));
             Army.Fighter man = this.guards.add(level, at, 90, kit);
             if (man != null) {
                 man.post = at;
@@ -701,11 +746,25 @@ final class Prison extends Chapter {
         this.press(this.guards.orders);
         this.guards.orders.playerShare = 0.5;
         int left = this.guards.standing();
+        this.block = Math.max(1, left);
         Hero w = this.wemmbu;
         boolean go = this.age > 50;
         if (go) {
+            // They keep their places, spread over the floor; a few at a time step out, whoever's nearest or has been hit.
+            int out = 0;
+            Army.Fighter next = null;
             for (Army.Fighter man : this.guards.men) {
-                man.post = null;
+                if (man.post == null) {
+                    out++;
+                } else if (man.body.hurtTime > 0 || man.body.distanceTo(player) < 3.4) {
+                    man.post = null;
+                    out++;
+                } else if (next == null || man.body.distanceToSqr(player) < next.body.distanceToSqr(player)) {
+                    next = man;
+                }
+            }
+            if (next != null && out < 2 + this.mission.hard() && this.age % 30 == 0) {
+                next.post = null;
             }
         }
         if (this.age == 50) {
@@ -714,16 +773,15 @@ final class Prison extends Chapter {
         this.goal = Goal.to("Clear the cell block \u00B7 " + left + " left", "swords", "red", at(323.5, 40, 255.5), "Cell block");
         if (w != null) {
             int his = w.kills - this.killsBefore;
-            // Ten for him over two minutes, five for the player; if the player's still at it then, he jumps in.
-            this.share(this.age >= 2400 ? 99 : Math.min(10, 1 + this.age / 210 + this.playerKills / 2));
-            boolean enough = his >= 10 && this.playerKills < 5 && this.age < 2400;
+            // Four for him, eleven for the player; if the player's still at it after three minutes, he jumps in.
+            this.share(this.age >= 3600 ? 99 : Math.min(4, 1 + this.playerKills / 3));
+            boolean enough = his >= 4 && this.playerKills < 11 && this.age < 3600;
             w.mode = !go || enough ? Hero.Mode.FOLLOW : Hero.Mode.FIGHT;
-            w.drive = his < this.age / 260 ? 1.6 : 0.8;
             if (enough && this.said == 0) {
                 this.said = 1;
-                this.mission.say("Wemmbu", "That\u2019s my ten. These ones are yours. Go on.");
+                this.mission.say("Wemmbu", "That\u2019s my four. The rest are yours. Go on.");
             }
-            if (this.age == 2400 && left > 0) {
+            if (this.age == 3600 && left > 0) {
                 this.mission.say("Wemmbu", "Alright, alright, I\u2019m jumping in.");
             }
         }
@@ -798,9 +856,9 @@ final class Prison extends Chapter {
 
     /** Wemmbu overhead: round and down on whoever is closest behind the player, mace first, and up again. */
     private void cover(ServerLevel level, ServerPlayer player, Hero w) {
-        int beat = this.age % 110;
+        int beat = this.age % 240;
         Army.Fighter prey = this.guards.nearest(player.position(), 30);
-        if (beat < 64 || prey == null) {
+        if (beat < 190 || prey == null) {
             double a = this.age * 0.045;
             w.going = player.position().add(Math.cos(a) * 16, 22, Math.sin(a) * 16);
             return;
@@ -819,7 +877,7 @@ final class Prison extends Chapter {
             w.going = w.position().add(0, 30, 0);
             w.rocket(level);
             w.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FIREWORK_ROCKET, 64));
-            this.age += 110 - beat;
+            this.age += 240 - beat;
         }
     }
 
@@ -975,6 +1033,9 @@ final class Prison extends Chapter {
 
     @Override
     void retry(ServerLevel level, ServerPlayer player) {
+        if (this.lit >= 0 && this.gate < GATES.length) {
+            this.gate++; // it was already burning: it's gone off by now
+        }
         this.clear(level);
         this.outlines.clear();
         this.mark();
@@ -991,13 +1052,20 @@ final class Prison extends Chapter {
         } else if (this.step == RUN) {
             this.surface(level, player);
         }
-        // Blown gates stay open; a TNT left standing goes back in the bag.
-        for (Gate g : GATES) {
+        // Blown gates are open and the rest are shut, whatever the world was saved with; a TNT left standing goes back in the bag.
+        for (int i = 0; i < GATES.length; i++) {
+            Gate g = GATES[i];
+            if (i < this.gate) {
+                this.open(level, g, false);
+            } else if (g.step >= this.step) {
+                this.build(level, g);
+            }
             BlockPos spot = BlockPos.containing(at(g.tx, g.ty, g.tz));
             if (level.getBlockState(spot).is(Blocks.TNT)) {
                 level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2 | 16);
             }
         }
+        this.guards.ground.forget();
         this.provide(level, player);
     }
 

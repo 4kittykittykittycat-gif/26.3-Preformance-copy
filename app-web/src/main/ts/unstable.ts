@@ -547,6 +547,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       ? load(STORE.motion) === "1"
       : !page.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let screenName = "home";
+  /** Opened from the pause menu, a world stopped behind it. */
+  let inWorld = false;
   let skin: { height: number } | null = null;
   let slim = false;
   let actions: Record<string, Action> = {};
@@ -688,7 +690,15 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     picture,
     () => muted,
     () => startJourney(),
-    (action: string) => ask(action),
+    (action: string) => {
+      if (action === "settings") {
+        // The menu's own Settings, over the stopped world: Done comes back to the pause menu.
+        inWorld = true;
+        screenName = "settings";
+        route.length = 0;
+      }
+      ask(action);
+    },
   );
   picture("unstable/world.webp")
     .then((url) => {
@@ -1472,7 +1482,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
         }
       } else body += item(o, "row" + i, x, y, w, h);
     }
-    if (id === "options") {
+    if (id === "options" && !inWorld) {
       const h = 52;
       body += hot(
         "resetsave",
@@ -1881,6 +1891,10 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (focus) scene.querySelector<SVGElement>('[data-act="' + focus + '"]')?.focus({ preventScroll: true });
   }
   function go(name: string): void {
+    if (inWorld && name === "home") {
+      ask("paused");
+      return;
+    }
     screenName = name;
     route.length = 0;
     send({ t: "page", id: name });
@@ -2217,7 +2231,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     if (busy) return;
     pending = action;
     busy = true;
-    page.setTimeout(() => (busy = false), 1500);
+    page.setTimeout(() => (busy = false), action === "start" ? 1500 : 250);
   }
   function startJourney(): void {
     // The campaign's hook: a listener may cancel this to start its own flow; else the game opens the story world.
@@ -2417,7 +2431,11 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   /** Shown over the game's menu screen; while a world plays, the scene and the decoded pictures go. */
   function setVisible(show: boolean): void {
     // Back at the menu while the mission was loading: it didn't open.
-    if (show) mission.backAtMenu();
+    if (show && !inWorld) mission.backAtMenu();
+    if (!show && inWorld) {
+      inWorld = false;
+      screenName = "home";
+    }
     visible = show;
     root.hidden = !show;
     busy = false;
@@ -2492,6 +2510,8 @@ interface Hud {
     /** The next mission: the one big button. */
     big?: { action: string; label: string; under: string; mission: number };
   };
+  /** The pause menu is up: what's being played. */
+  pause?: { mission: number; name: string; goal: string; level: string; missions: boolean };
   /** Time left to hold out, and how many are down (Mission 04). */
   timer?: string;
   count?: string;
@@ -2542,17 +2562,22 @@ const MISSION_CSS = `
 #u-load button{font:600 16px monospace;color:#fff;background:#091420da;border:2px solid #ecd19a;padding:.6em 1.1em;cursor:pointer;box-shadow:0 4px #030610}
 #u-hud{position:fixed;inset:0;z-index:12;pointer-events:none}
 #u-next,#u-ask{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:hidden}
+#u-pause{position:fixed;inset:0;z-index:15;overflow:hidden;font-family:monospace;background:linear-gradient(90deg,#0a0618e8,#120a26b8 46%,#0a061899)}
+#u-pause[hidden]{display:none}
+#u-pause.tall{background:linear-gradient(180deg,#0a0618d0,#120a26c4 40%,#0a0618ec)}
+#u-pause>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#u-pause>img{position:absolute;pointer-events:none;filter:drop-shadow(0 5px 0 #05030c)}
 #u-ask{z-index:40;pointer-events:auto;background:#07040fd9}
 #u-next[hidden],#u-ask[hidden]{display:none}
 #u-next>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s}
 #u-next>.shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#0a071685,#05030ce8 88%)}
 #u-next>svg,#u-ask>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#u-next button,#u-ask button{position:absolute;padding:0;margin:0;border:0;background:none;cursor:pointer;pointer-events:auto;outline:none;-webkit-tap-highlight-color:transparent}
-#u-next button svg,#u-ask button svg{display:block;width:100%;height:100%;overflow:visible;transition:transform .14s ease,filter .14s ease;pointer-events:none}
-#u-next button .rim,#u-ask button .rim{opacity:0;transition:opacity .13s}
-#u-next button:focus-visible .rim,#u-ask button:focus-visible .rim{opacity:1}
-#u-next button:active svg,#u-ask button:active svg{transform:translateY(3px);filter:brightness(.92)}
-@media(hover:hover){#u-next button:hover svg,#u-ask button:hover svg{transform:translateY(-3px);filter:brightness(1.14)}#u-next button:hover .rim,#u-ask button:hover .rim{opacity:1}}
+#u-pause button,#u-next button,#u-ask button{position:absolute;padding:0;margin:0;border:0;background:none;cursor:pointer;pointer-events:auto;outline:none;-webkit-tap-highlight-color:transparent}
+#u-pause button svg,#u-next button svg,#u-ask button svg{display:block;width:100%;height:100%;overflow:visible;transition:transform .14s ease,filter .14s ease;pointer-events:none}
+#u-pause button .rim,#u-next button .rim,#u-ask button .rim{opacity:0;transition:opacity .13s}
+#u-pause button:focus-visible .rim,#u-next button:focus-visible .rim,#u-ask button:focus-visible .rim{opacity:1}
+#u-pause button:active svg,#u-next button:active svg,#u-ask button:active svg{transform:translateY(3px);filter:brightness(.92)}
+@media(hover:hover){#u-pause button:hover svg,#u-next button:hover svg,#u-ask button:hover svg{transform:translateY(-3px);filter:brightness(1.14)}#u-pause button:hover .rim,#u-next button:hover .rim,#u-ask button:hover .rim{opacity:1}}
 @media(prefers-reduced-motion:reduce){#u-load img{transition:none}#u-load .bar i{animation:none}}
 `;
 
@@ -2595,7 +2620,14 @@ const voice = (who: string): [string, number] =>
   VOICES[who] ?? ["#8ff3ea", 130 + ([...who].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 140)];
 
 /** A button's face, in the menu's own shapes: its words fit whatever its size is. */
-function plate(words: string, under: string, w: number, h: number, kind: "main" | "plain" | "danger"): string {
+function plate(
+  words: string,
+  under: string,
+  w: number,
+  h: number,
+  kind: "main" | "plain" | "danger",
+  bare = false,
+): string {
   const [rim, edge, fill, low, shine] = {
     main: ["#fbb2ff", "#621684", "#a736c9", "#7a1f9c", "#f7b8ff"],
     plain: ["#8a7bb8", "#251a45", "#2b2050", "#1e1539", "#b9abe6"],
@@ -2608,8 +2640,8 @@ function plate(words: string, under: string, w: number, h: number, kind: "main" 
   out += outline(cut(w - 8, h - 9, c, 4, 4), rim, kind === "main" ? 3 : 2);
   out += rect(c + 6, 7, w - 2 * c - 12, kind === "main" ? 4 : 2, "#fff", kind === "main" ? 0.4 : 0.16);
   out += rect(c + 6, h - 13, w - 2 * c - 12, 2, shine, 0.4);
-  const arrow = kind === "main" && w > 360;
-  const room = w - 44 - (arrow ? 96 : 0);
+  const arrow = kind === "main" && w > 360 && !bare;
+  const room = w - 44 - (arrow || bare ? 96 : 0);
   const big = Math.min(under ? h * 0.33 : h * 0.34, (room / Math.max(1, wide(words, 7))) * 7);
   out += text(words, w / 2, under ? h * 0.38 : h * 0.48, big, "#fff", "middle", 1, room);
   if (under) {
@@ -3308,6 +3340,7 @@ function installMission(
     }
     put("front", s);
     drawCard(p?.next ? p : undefined);
+    drawPause(h.pause);
   }
 
   // Last Crossing (tools/mission/score.mjs): four stems on one clock, only their gains change.
@@ -3579,6 +3612,140 @@ function installMission(
     act(which === "menu" ? "leave" : which);
   });
 
+  // Escape in a mission: the campaign's own pause menu, over the stopped game.
+  const paused = document.createElement("div");
+  paused.id = "u-pause";
+  paused.hidden = true;
+  paused.setAttribute("role", "dialog");
+  paused.setAttribute("aria-label", "Paused");
+  paused.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"></svg><img alt="Unstable SMP">';
+  document.body.append(paused);
+  const pauseSvg = paused.querySelector("svg") ?? document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const logo = paused.querySelector("img") ?? document.createElement("img");
+  picture("unstable/logo.webp")
+    .then((url) => (logo.src = url))
+    .catch(() => logo.remove());
+  let shownPause = "";
+  function drawPause(p: Hud["pause"]): void {
+    if (!p) {
+      if (shownPause) {
+        shownPause = "";
+        paused.hidden = true;
+        pauseSvg.innerHTML = "";
+        paused.querySelectorAll("button").forEach((b) => b.remove());
+      }
+      return;
+    }
+    const W = page.innerWidth,
+      H = page.innerHeight,
+      wanted = JSON.stringify([p, W, H]);
+    if (wanted === shownPause) return;
+    const arriving = !shownPause;
+    shownPause = wanted;
+    paused.hidden = false;
+    // Side by side where there's room for it, one under the other where there isn't: drawn at one size, scaled whole.
+    const tall = W / H < 1.2;
+    paused.classList.toggle("tall", tall);
+    const list: [string, string, string, "main" | "plain" | "danger"][] = [["resume", "Resume", "play", "main"]];
+    if (p.missions) list.push(["missions", "Missions", "book", "plain"]);
+    list.push(["inventory", "Inventory", "chest", "plain"]);
+    list.push(["settings", "Settings", "settings", "plain"]);
+    list.push(["leave", "Save & Quit", "back", "danger"]);
+    const col = 470,
+      w = tall ? 520 : 1130,
+      big = 92,
+      one = 72,
+      gap = 16,
+      stack = big + (list.length - 1) * (one + gap);
+    const goal = wrap(p.goal, 18, 400).slice(0, 4),
+      infoH = 128 + goal.length * 26;
+    const logoW = tall ? 400 : 520,
+      logoH = (logoW * 956) / 3000,
+      left = logoH + 20 + infoH;
+    const h = tall ? left + 26 + stack : Math.max(left, stack);
+    const k = Math.min((W * 0.9) / w, (H * 0.9) / h, Math.max(1.1, H / 760)),
+      x0 = (W - w * k) / 2,
+      y0 = (H - h * k) / 2;
+    const lx = tall ? (w - col) / 2 : 40,
+      ly = tall ? 0 : (h - left) / 2,
+      bx = tall ? (w - col) / 2 : w - col,
+      by = tall ? left + 26 : (h - stack) / 2;
+    const middle = lx + (tall ? col : 520) / 2,
+      iy = ly + logoH + 20,
+      iw = 450,
+      ix = middle - iw / 2;
+    logo.style.cssText =
+      "left:" +
+      (x0 + (middle - logoW / 2) * k) +
+      "px;top:" +
+      (y0 + ly * k) +
+      "px;width:" +
+      logoW * k +
+      "px;height:" +
+      logoH * k +
+      "px";
+    let s =
+      path(cut(iw, infoH, 9, ix, iy + 6), "#05030c", 'opacity=".8"') + path(cut(iw, infoH, 9, ix, iy), "#160d2ef0");
+    s += outline(cut(iw - 8, infoH - 8, 8, ix + 4, iy + 4), "#8a7bb8", 2);
+    s += text("PAUSED", middle, iy + 34, 27, "#fbb2ff", "middle", 3, iw - 40);
+    s += label("MISSION 0" + p.mission + "  \u00B7  " + p.level, middle, iy + 68, 15, iw - 40, "#ffd479", "middle");
+    s += label(p.name, middle, iy + 94, 19, iw - 40, "#fff", "middle");
+    goal.forEach((line, i) => (s += label(line, middle, iy + 126 + i * 26, 17, iw - 40, "#cfc4ee", "middle")));
+    pauseSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    pauseSvg.innerHTML = group(sc(x0, y0, k), s);
+    paused.querySelectorAll("button").forEach((b) => b.remove());
+    let y = by;
+    list.forEach(([action, words, sign, kind], i) => {
+      const bh = i ? one : big;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.pause = action;
+      button.setAttribute("aria-label", words);
+      button.style.cssText =
+        "left:" + (x0 + bx * k) + "px;top:" + (y0 + y * k) + "px;width:" + col * k + "px;height:" + bh * k + "px";
+      button.innerHTML =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+        col +
+        " " +
+        bh +
+        '">' +
+        plate(words, "", col, bh, kind, true) +
+        icon(sign, 46, bh * 0.47, bh * 0.4) +
+        "</svg>";
+      paused.append(button);
+      y += bh + gap;
+      if (arriving && !still)
+        button.animate(
+          [
+            { opacity: 0, translate: tall ? "0 14px" : "26px 0" },
+            { opacity: 1, translate: "0 0" },
+          ],
+          { duration: 240, easing: "cubic-bezier(.16,.85,.21,1)", fill: "backwards", delay: 35 * i },
+        );
+    });
+    if (arriving) {
+      console.log("[Unstable] Pause menu shown");
+      if (!still) paused.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+    }
+  }
+  paused.addEventListener("click", (e) => {
+    const which = (e.target as Element).closest<HTMLElement>("[data-pause]")?.dataset.pause;
+    if (which) act(which === "missions" ? "card" : which === "resume" ? "unpause" : which);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!shownPause || !["ArrowUp", "ArrowDown", "Enter", " "].includes(e.key)) return;
+    const all = [...paused.querySelectorAll<HTMLElement>("button")];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    if (e.key.startsWith("Arrow")) {
+      const to = at < 0 ? 0 : at + (e.key === "ArrowUp" ? -1 : 1);
+      all[(to + all.length) % all.length]?.focus({ preventScroll: true });
+      e.preventDefault();
+    } else if (at < 0 && e.key === "Enter" && !e.repeat) {
+      act("unpause");
+      e.preventDefault();
+    }
+  });
+
   return {
     /** The journey click: the loading screen, and Before Dawn starts (the click lets it play). */
     loading(): void {
@@ -3650,6 +3817,7 @@ function installMission(
         for (const layer of Object.keys(layers)) put(layer, "");
         typing = false;
         drawCard(undefined);
+        drawPause(undefined);
       }
     },
   };

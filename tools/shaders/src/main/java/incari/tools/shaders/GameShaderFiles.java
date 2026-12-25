@@ -39,6 +39,8 @@ final class GameShaderFiles {
         }
         files.vertex.put("minecraft:" + incari.client.mission.ThrongShader.NAME, incari.client.mission.ThrongShader.VERTEX);
         files.fragment.put("minecraft:" + incari.client.mission.ThrongShader.NAME, incari.client.mission.ThrongShader.FRAGMENT);
+        files.vertex.put("minecraft:" + incari.client.mission.ThrongShader.LAND, incari.client.mission.ThrongShader.LAND_VERTEX);
+        files.fragment.put("minecraft:" + incari.client.mission.ThrongShader.LAND, incari.client.mission.ThrongShader.LAND_FRAGMENT);
         return files;
     }
 

@@ -84,7 +84,7 @@ public final class ThrongShader {
                     joint = guard ? vec3(2.0, 9.0, -10.0) / 16.0 : vec3(8.6, 9.5, -2.0) / 16.0;
                     turn = guard ? 0.25 : -1.5708;
                 }
-                vec3 p = turnY(turnX(Position, pitch), turn) + joint;
+                vec3 p = turnY(turnX(part >= 6 && (flags & 512) != 0 ? vec3(0.0) : Position, pitch), turn) + joint;
                 vec3 n = turnY(turnX(Normal, pitch), turn);
                 // Out of the model's own upside-down space, and lying down as he dies.
                 p = vec3(-p.x, 1.501 - p.y, p.z) * 0.9375;
@@ -127,6 +127,69 @@ public final class ThrongShader {
                     discard;
                 }
                 color.rgb = mix(color.rgb, vec3(1.0, 0.0, 0.0), hurt);
+                color = vec4(color.rgb * vertexColor.rgb, 1.0) * ColorModulator;
+                fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+            }
+            """;
+
+    // The land's true faces ({@link RealView}): each quad repeats its block's own picture from the game's sheet.
+
+    public static final String LAND = "core/incari_land";
+
+    public static final String LAND_VERTEX = """
+            #version 330
+            #extension GL_ARB_separate_shader_objects : require
+
+            #include <minecraft:fog.glsl>
+            #include <minecraft:dynamictransforms.glsl>
+            #include <minecraft:projection.glsl>
+
+            layout(location = 0) in vec3 Position;
+            layout(location = 1) in vec4 Color;
+            layout(location = 2) in vec2 UV0;
+            layout(location = 3) in ivec2 UV2;
+
+            layout(location = 0) out float sphericalVertexDistance;
+            layout(location = 1) out float cylindricalVertexDistance;
+            layout(location = 2) out vec4 vertexColor;
+            layout(location = 3) out vec2 blocks;
+            layout(location = 4) flat out vec2 picture;
+
+            void main() {
+                gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+                vec3 pos = Position + ModelOffset;
+                sphericalVertexDistance = fog_spherical_distance(pos);
+                cylindricalVertexDistance = fog_cylindrical_distance(pos);
+                vertexColor = Color;
+                blocks = UV0;
+                picture = vec2(UV2);
+            }
+            """;
+
+    public static final String LAND_FRAGMENT = """
+            #version 330
+            #extension GL_ARB_separate_shader_objects : require
+
+            #include <minecraft:fog.glsl>
+            #include <minecraft:dynamictransforms.glsl>
+            #include <minecraft:texture_sampling.glsl>
+
+            uniform sampler2D Sampler0;
+
+            layout(location = 0) in float sphericalVertexDistance;
+            layout(location = 1) in float cylindricalVertexDistance;
+            layout(location = 2) in vec4 vertexColor;
+            layout(location = 3) in vec2 blocks;
+            layout(location = 4) flat in vec2 picture;
+
+            layout(location = 0) out vec4 fragColor;
+
+            void main() {
+                vec2 one = 1.0 / vec2(textureSize(Sampler0, 0));
+                vec2 du = dFdx(blocks) * 16.0 * one;
+                vec2 dv = dFdy(blocks) * 16.0 * one;
+                vec2 uv = (picture + clamp(fract(blocks) * 16.0, 0.02, 15.98)) * one;
+                vec4 color = sampleNearest(Sampler0, uv, one, du, dv, max(sqrt(du * du + dv * dv), vec2(0.0000001)));
                 color = vec4(color.rgb * vertexColor.rgb, 1.0) * ColorModulator;
                 fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
             }
