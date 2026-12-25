@@ -31,14 +31,19 @@ public final class Cinema {
         }
     }
 
+    private static @Nullable Shot arrived;
+
     /** Whether whoever a fixed shot opens on has got to where it looks (only the few that open on someone arriving). */
     static boolean there(Shot shot) {
         String who = shot == PAIR.shots[1] || shot == PAIR.shots[2] ? "TheobaldTheBird" : shot == CHARGE.shots[0] ? "Jaden_Man" : null;
-        if (who == null || time() > shot.start + 0.2) {
+        if (who == null || shot == arrived) {
             return true;
         }
         net.minecraft.world.entity.Entity one = find(who);
-        return one != null && Math.hypot(one.getX() - shot.lookFrom.x, one.getZ() - shot.lookFrom.z) < 5;
+        if (one != null && Math.hypot(one.getX() - shot.lookFrom.x, one.getZ() - shot.lookFrom.z) < 5) {
+            arrived = shot; // he may walk off again
+        }
+        return shot == arrived;
     }
 
     static net.minecraft.world.entity.@Nullable Entity find(String name) {
@@ -349,6 +354,7 @@ public final class Cinema {
 
     static void start(Script next, Vec3 player) {
         early = null;
+        arrived = null;
         script = next;
         origin = next.near ? player : Vec3.ZERO;
         started = Util.getMillis();
