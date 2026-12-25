@@ -99,6 +99,11 @@ public final class RealView {
                 && x + cell <= region.x + view.left + view.width && z + cell <= region.z + view.top + view.depth;
     }
 
+    /** Nothing of it's wanted for now. */
+    static void rest() {
+        now = null;
+    }
+
     static boolean shown() {
         return now != null;
     }
@@ -399,26 +404,26 @@ public final class RealView {
         now = view;
         view.dig(out, stage);
         long time = net.minecraft.util.Util.getMillis();
-        if (time - view.looked > 120) {
+        if (time - view.looked > 60) {
             view.looked = time;
             view.choose();
         }
     }
 
+    private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet DRAWN = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
     private void choose() {
         Minecraft minecraft = Minecraft.getInstance();
-        long solid = MissionClient.solid(minecraft);
-        double sent = minecraft.options.getEffectiveRenderDistance() * 16 + 24;
-        Vec3 stand = minecraft.player == null ? Vec3.ZERO : minecraft.player.position();
+        // Not only what's built: from a camera in the sky the game leaves out sections it takes to be hidden.
+        DRAWN.clear();
+        minecraft.levelRenderer.incariDrawn(DRAWN);
         if (this.wanted.length < this.count) {
             this.wanted = new boolean[this.count];
             this.runs = new int[this.count * 2 + 2];
         }
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < this.count; i++) {
             int g = i * 5, x = this.groups[g] + 8, y = this.groups[g + 1] + 8, z = this.groups[g + 2] + 8;
-            boolean near = Math.abs(x - stand.x) < sent && Math.abs(z - stand.z) < sent;
-            this.wanted[i] = this.groups[g + 4] > 0 && !(near && minecraft.levelRenderer.isSectionCompiledAndVisible(pos.set(x, y, z), solid));
+            this.wanted[i] = this.groups[g + 4] > 0 && !DRAWN.contains(net.minecraft.core.SectionPos.asLong(x >> 4, y >> 4, z >> 4));
         }
     }
 
@@ -474,14 +479,14 @@ public final class RealView {
         }
         if (land.pit != null) {
             pass.setVertexBuffer(0, land.pit.slice());
-            Minecraft minecraft = Minecraft.getInstance();
-            long solid = MissionClient.solid(minecraft);
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            int y = Mth.floor(Council.MIDDLE.y) - 1;
+            int y = Mth.floor(Council.MIDDLE.y) - 1 >> 4;
             for (int g = 0; g < land.pitRuns.length; g += 2) {
                 int x = Mth.floor(Council.MIDDLE.x) - AREA + g / 2 % (ACROSS / 16) * 16, z = Mth.floor(Council.MIDDLE.z) - AREA + g / 2 / (ACROSS / 16) * 16;
-                if (land.pitRuns[g + 1] > 0 && !(minecraft.levelRenderer.isSectionCompiledAndVisible(pos.set(x + 1, y, z + 1), solid)
-                        && minecraft.levelRenderer.isSectionCompiledAndVisible(pos.set(x + 14, y, z + 14), solid))) {
+                boolean all = true;
+                for (int k = 0; k < 4; k++) {
+                    all &= DRAWN.contains(net.minecraft.core.SectionPos.asLong(x + (k & 1) * 15 >> 4, y, z + (k >> 1) * 15 >> 4));
+                }
+                if (land.pitRuns[g + 1] > 0 && !all) {
                     pass.drawIndexed(land.pitRuns[g + 1] * 6, 1, 0, land.pitRuns[g] * 4, 0);
                 }
             }

@@ -80,6 +80,7 @@ public final class FarView {
         on = false;
         Region region = Cinema.active() || MissionClient.vista() ? region(camera) : null;
         if (region == null || (region == Region.PRISON && camera.y < 100)) {
+            RealView.rest();
             if (mesh != null && Util.getMillis() - builtTime > 20_000) {
                 mesh.close();
                 mesh = null;

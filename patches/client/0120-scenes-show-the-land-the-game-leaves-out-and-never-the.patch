@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Thu, 24 Dec 2026 22:29:29 -0500
+Subject: [PATCH] client: Scenes show the land the game leaves out, and never
+ the ground the player waits in
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 4db67e80aea74d804c9898cb0fb881816a72a27a..268fa0a96bf54a9886115a3aa289184961036607 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -1291,2 +1291,11 @@
+ 
++    /** Incari: what the game itself draws of the world just now, so that a scene's own land fills in the rest. */
++    public void incariDrawn(final it.unimi.dsi.fastutil.longs.LongSet into) {
++        for (SectionRenderDispatcher.RenderSection section : this.visibleSections) {
++            if (section.sectionMesh.get() != CompiledSectionMesh.UNCOMPILED) {
++                into.add(section.getSectionNode());
++            }
++        }
++    }
++
+     public boolean isSectionCompiledAndVisible(final BlockPos blockPos, final long chunkFadeDuration) {
+diff --git a/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java b/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
+index ea445974f4b44fd406655b2f1886246330fec24f..e41b7492c74ec67afb1e83797f9ee01c01b36482 100644
+--- a/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
+@@ -38,3 +38,4 @@
+         AvatarRenderState avatarRenderState = playerRenderState.avatarRenderState;
+-        if (!cameraRenderState.entityRenderState.isSleeping && playerRenderState.hasPlayer && avatarRenderState != null) {
++        // Incari: the player waits unseen in the ground under a scene, and that isn't what it shows
++        if (!incari.client.mission.MissionClient.filming() && !cameraRenderState.entityRenderState.isSleeping && playerRenderState.hasPlayer && avatarRenderState != null) {
+             if (playerRenderState.blockOverlay != null) {
