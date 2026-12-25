@@ -663,6 +663,29 @@ final class Council extends Chapter {
 
     // Scenes.
 
+    /** Whoever a shot's on, if it's on anyone. */
+    private @Nullable Hero filmed(int scene, int shot) {
+        Cinema.Shot[] shots = Cinema.SCENES[scene].shots();
+        String on = shots[Mth.clamp(shot, 0, shots.length - 1)].on();
+        Hero filmed = null;
+        for (Hero hero : new Hero[] {this.lettuce, this.wemmbu, this.flame, this.others.god}) {
+            filmed = hero != null && hero.who.title.equals(on) ? hero : filmed;
+        }
+        for (Hero hero : this.others.here.values()) {
+            filmed = hero.who.title.equals(on) ? hero : filmed;
+        }
+        return filmed;
+    }
+
+    /** Where the unseen player stands for a shot: by whoever it's on, or by what it looks at. */
+    private Vec3 beside(int scene, int shot) {
+        Cinema.Shot[] shots = Cinema.SCENES[scene].shots();
+        Cinema.Shot one = shots[Mth.clamp(shot, 0, shots.length - 1)];
+        Hero hero = this.filmed(scene, shot);
+        Vec3 at = one.on() == null ? one.lookFrom() : hero == null ? MIDDLE : hero.position();
+        return within(new Vec3(at.x, MIDDLE.y, at.z), 4);
+    }
+
     @Override
     @Nullable Vec3 anchor(int scene, int shot) {
         return switch (scene) {
@@ -670,7 +693,7 @@ final class Council extends Chapter {
             case FLAME -> ASIDE;
             // The middle's near enough to everyone for all of them to be sent to the client: no moving about, nobody missing.
             case STRIKE -> shot == 0 ? MIDDLE.add(50, 0, 10) : MIDDLE;
-            case MORE, BIRDS, FIVE, JADEN, MINUTE, SLAIN -> MIDDLE;
+            case MORE, BIRDS, FIVE, JADEN, MINUTE, SLAIN -> this.beside(scene, shot);
             default -> null;
         };
     }
@@ -700,16 +723,8 @@ final class Council extends Chapter {
             }
         }
         // Whoever's being filmed is only sent to those near him: the unseen player goes along, however short the render distance.
-        Cinema.Shot[] shots = Cinema.SCENES[scene].shots();
-        String on = shots[Math.min(shot, shots.length - 1)].on();
-        Hero filmed = null;
-        for (Hero hero : new Hero[] {this.lettuce, this.wemmbu, this.flame, this.others.god}) {
-            filmed = hero != null && hero.who.title.equals(on) ? hero : filmed;
-        }
-        for (Hero hero : this.others.here.values()) {
-            filmed = hero.who.title.equals(on) ? hero : filmed;
-        }
-        if (filmed != null && time % 4 == 1 && Math.hypot(filmed.getX() - player.getX(), filmed.getZ() - player.getZ()) > 64) {
+        Hero filmed = this.filmed(scene, shot);
+        if (filmed != null && time % 4 == 1 && Math.hypot(filmed.getX() - player.getX(), filmed.getZ() - player.getZ()) > 40) {
             this.mission.follow(player, new Vec3(filmed.getX(), MIDDLE.y, filmed.getZ()));
         }
         for (Hero hero : this.side()) {
