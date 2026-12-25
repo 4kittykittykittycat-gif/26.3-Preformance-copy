@@ -9,7 +9,7 @@ on:
         description: The build run's ID
         required: true
       only:
-        description: Just the loading steps ("loading"), or everything
+        description: Just the loading steps ("loading"), every cutscene filmed ("film"), or everything
         default: ""
 
 permissions:
@@ -103,6 +103,11 @@ jobs:
               -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
           if [ "$ONLY" = loading ]; then loading; exit; fi
+          if [ "$ONLY" = film ]; then
+            ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
+              -Pbrowser.steps=@ci-film-steps.txt -Pbrowser.seconds=2700 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+            exit
+          fi
           if ! first; then
             # Only a browser in which the game never started gets a second go, on a fresh profile.
             grep -q "==> The game never started" /tmp/check.log || exit 1
@@ -121,9 +126,15 @@ jobs:
         if: always() && steps.check.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
+          ONLY: ${{ inputs.only }}
         run: |
           out=$(mktemp -d)
-          cp app-web/build/ci-shots/*.png "$out/" 2>/dev/null || true
+          if [ "$ONLY" = film ]; then
+            sudo apt-get install -yq imagemagick > /dev/null
+            mogrify -path "$out" -format jpg -resize 800x -quality 82 app-web/build/ci-shots/F*.png
+          else
+            cp app-web/build/ci-shots/*.png "$out/" 2>/dev/null || true
+          fi
           grep -v "^\s*$" /tmp/check.log | tail -n 400 > "$out/check-log.txt" || true
           {
             echo "# Browser check: run ${{ github.run_number }}"
