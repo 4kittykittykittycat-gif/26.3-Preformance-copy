@@ -387,7 +387,7 @@ public final class Mission {
      * Where the unseen player stands during each briefing shot: on the road, halfway between all of
      * them, so the whole outpost is there before the first and nothing's waited for at a cut.
      */
-    private static final Vec3 HALFWAY = new Vec3(0.5, 65, 66.5);
+    static final Vec3 HALFWAY = new Vec3(0.5, 65, 66.5);
     private static final Vec3[] BRIEF_ANCHORS = {
         HALFWAY, HALFWAY, HALFWAY, HALFWAY, HALFWAY
     };

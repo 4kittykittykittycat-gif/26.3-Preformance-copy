@@ -31,6 +31,16 @@ public final class Cinema {
         }
     }
 
+    /** Whether whoever a fixed shot opens on has got to where it looks (only the few that open on someone arriving). */
+    static boolean there(Shot shot) {
+        String who = shot == PAIR.shots[1] || shot == PAIR.shots[2] ? "TheobaldTheBird" : shot == CHARGE.shots[0] ? "Jaden_Man" : null;
+        if (who == null || time() > shot.start + 0.2) {
+            return true;
+        }
+        net.minecraft.world.entity.Entity one = find(who);
+        return one != null && Math.hypot(one.getX() - shot.lookFrom.x, one.getZ() - shot.lookFrom.z) < 5;
+    }
+
     static net.minecraft.world.entity.@Nullable Entity find(String name) {
         net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
         if (level != null) {
@@ -329,10 +339,12 @@ public final class Cinema {
     }
 
     private static @Nullable Script early;
+    private static int earlyShot;
 
     /** Under the black before a scene: the camera's already where it'll begin, so it's that ground that's built first. */
-    static void peek(@Nullable Script next) {
+    static void peek(@Nullable Script next, int shot) {
         early = next;
+        earlyShot = shot;
     }
 
     static void start(Script next, Vec3 player) {
@@ -412,7 +424,7 @@ public final class Cinema {
     public static void camera(Camera camera, float partialTicks) {
         Script soon = early;
         if (!active && soon != null) {
-            Shot first = soon.shots[0];
+            Shot first = soon.shots[earlyShot];
             camera.incariPose(first.from.x, first.from.y, first.from.z, yaw(first.from, first.lookFrom), pitch(first.from, first.lookFrom), true);
             return;
         }

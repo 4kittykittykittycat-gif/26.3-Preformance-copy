@@ -1,0 +1,20 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Fri, 25 Dec 2026 13:23:19 -0500
+Subject: [PATCH] client: The first briefing's ground is kept round its middle
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 51ac7c2c7807aeba9bfc2d53c1748193bd741ffa..b0adac60e931bfac4a01a2539e0042dfe09e4e33 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -356,3 +356,3 @@
+         Vec3 cameraPos = camera.pos;
+-        SectionPos cameraSectionPos = SectionPos.of(cameraPos);
++        SectionPos cameraSectionPos = SectionPos.of(incari.client.mission.MissionClient.centre(cameraPos)); // Incari
+         if (this.viewArea.repositionCamera(cameraSectionPos)) {
+@@ -1223,3 +1223,3 @@
+         this.clearVisibleSections();
+-        SectionPos cameraSectionPos = SectionPos.of(camera.position());
++        SectionPos cameraSectionPos = SectionPos.of(incari.client.mission.MissionClient.centre(camera.position())); // Incari
+         this.viewArea.repositionCamera(cameraSectionPos);
