@@ -108,6 +108,10 @@ final class Army implements CityPerson.Watcher {
         int back;
         int eat;
         boolean ate;
+        /** In the air of his own accord, and which way; on level ground so long; till his next wind charge. */
+        boolean leap;
+        double leapX, leapZ;
+        int level, gust, stuck;
         ItemStack held = ItemStack.EMPTY;
 
         Fighter(CityPerson body, int id, boolean axe) {
@@ -181,9 +185,28 @@ final class Army implements CityPerson.Watcher {
     /** How high a side they get up, in the open: a jump, a block under them, another. */
     static final double CLIMB = 4.2;
 
-    /** One of those nobody can see, but for the shield he's behind. */
-    boolean ghost(int id) {
-        return this.great && id % 8 == 3;
+    private int lastGust;
+
+    /** Somebody's wind charge going off. */
+    void gusts(ServerLevel level, double x, double y, double z) {
+        if (this.tick - this.lastGust >= 5 || this.tick < this.lastGust) {
+            this.lastGust = this.tick;
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.GUST_EMITTER_SMALL, x, y + 0.3, z, 1, 0, 0, 0, 0);
+            level.playSound(null, x, y, z, SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.HOSTILE, 0.7F, 1.0F);
+        }
+    }
+
+    /** The speed that takes anyone so many blocks up. */
+    static double up(double high) {
+        for (double speed = 0.42;; speed += 0.05) {
+            double y = 0;
+            for (double v = speed; v > 0; v = (v - 0.08) * 0.98) {
+                y += v;
+            }
+            if (y >= high || speed > 3) {
+                return speed;
+            }
+        }
     }
 
     /** Side to side, in blocks: nobody stands still in a fight, and no two go together. */
@@ -398,9 +421,13 @@ final class Army implements CityPerson.Watcher {
         CityPerson body = new CityPerson(level, CityPerson.Kind.SOLDIER, skin, this);
         Mission.introduce(body, Skins.people(this.real == Integer.MAX_VALUE ? skin : skin % FACES));
         body.setCustomName(Component.literal(Skins.name(skin)));
-        boolean ghost = this.ghost(id), axe = !ghost && !kit[5].isEmpty() && id % 6 == 5;
-        body.setInvisible(ghost);
-        for (int slot = 0; slot < 5 && !ghost; slot++) {
+        boolean axe = !kit[5].isEmpty() && id % 6 == 5;
+        if (this.great) {
+            // Potions, all of them: there's only what they wear to see.
+            body.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, -1, 0, true, false, false));
+            body.setInvisible(true);
+        }
+        for (int slot = 0; slot < 5; slot++) {
             body.setItemSlot(WORN[slot], kit[slot == 4 && axe ? 5 : slot].copy());
         }
         body.setItemSlot(EquipmentSlot.OFFHAND, kit[6].copy());
@@ -787,6 +814,7 @@ final class Army implements CityPerson.Watcher {
         Vec3 thrown = body.getDeltaMovement();
         if (thrown.y > 0.05) {
             man.air = true;
+            man.leap = false;
             man.vy = Math.min(thrown.y, 1.4);
             body.setDeltaMovement(thrown.x, 0, thrown.z);
             thrown = body.getDeltaMovement();
@@ -887,8 +915,15 @@ final class Army implements CityPerson.Watcher {
         double x = me.x, z = me.z;
         int cy = Mth.floor(me.y + 0.55);
         double floor = me.y;
-        this.climbs = CLIMB + (this.orders.open ? Math.min(12, man.lost * 0.4) : 0);
-        if (wx * wx + wz * wz > 1.0E-6) {
+        if (this.orders.open) {
+            double[] to = this.step(level, man, me, wx, wz, (int) step);
+            if (to == null) {
+                return;
+            }
+            x = to[0];
+            floor = to[1];
+            z = to[2];
+        } else if (wx * wx + wz * wz > 1.0E-6) {
             floor = this.floor(level, Mth.floor(x + wx), cy, Mth.floor(z + wz));
             if (!Double.isNaN(floor)) {
                 x += wx;
@@ -907,26 +942,10 @@ final class Army implements CityPerson.Watcher {
                     }
                 }
             }
-            if (this.orders.open && (x != me.x || z != me.z)) {
-                man.lost = 0;
-            }
         }
-        if (this.orders.open && floor == me.y && (this.tick + index) % 8 == 0) {
-            floor = this.floor(level, Mth.floor(x), cy, Mth.floor(z)); // blown from under him
-        }
-        if (this.orders.open && !Double.isNaN(floor) && me.y - floor > 1.3) {
-            // Over an edge: off it he jumps.
-            man.air = true;
-            man.vy = 0.36;
-            body.setDeltaMovement((x - me.x) / step, 0, (z - me.z) / step);
-            body.setPos(me.x, me.y + man.lift, me.z);
-            man.lift = 0;
-            man.jump = -1;
-            return;
-        }
-        double y = Double.isNaN(floor) ? me.y : Mth.clamp(floor, me.y - 0.6, me.y + 0.45);
+        double y = Double.isNaN(floor) ? me.y : this.orders.open ? floor : Mth.clamp(floor, me.y - 0.6, me.y + 0.45);
         boolean sprint = walking && run > 0.2 * step;
-        this.jump(level, man, prey, sprint && length > 4.5 && post == null, front && !busy, (int) step);
+        this.jump(level, man, prey, sprint && length > 4.5 && post == null && (!this.orders.open || man.level > 8), front && !busy, (int) step);
         y += man.lift;
         if (x != me.x || y != me.y + man.lift || z != me.z || man.jump >= 0) {
             body.setPos(x, y, z);
@@ -1118,21 +1137,106 @@ final class Army implements CityPerson.Watcher {
         }
     }
 
-    /** The floor to step to: up to two and a half up a crater's side in the open, or as {@link Ground#under} has it. */
-    private double climbs = CLIMB;
+    private double flat(ServerLevel level, double x, double z) {
+        return Bounds.in(x, z) ? this.ground.column(level, Mth.floor(x), Mth.floor(z)) : Double.NaN;
+    }
 
+    /** Off his feet by his own doing. */
+    private void leap(Fighter man, Vec3 me, double wx, double wz, double up) {
+        double fast = Math.max(1.0E-3, Math.hypot(wx, wz)), by = Mth.clamp(fast, 0.17, 0.28) / fast;
+        man.air = true;
+        man.leap = true;
+        man.leapX = wx * by;
+        man.leapZ = wz * by;
+        man.vy = up;
+        man.level = 0;
+        man.jump = -1;
+        man.body.setDeltaMovement(man.leapX, 0, man.leapZ);
+        man.body.setPos(me.x, me.y + man.lift, me.z);
+        man.lift = 0;
+    }
+
+    /** In the open, on his feet: up a step, a jump up a block, off an edge and down, and round what he can't get over. Null if he's left the ground. */
+    private double @Nullable [] step(ServerLevel level, Fighter man, Vec3 me, double wx, double wz, int ticks) {
+        double x = me.x, y = me.y, z = me.z, fast = Math.hypot(wx, wz);
+        man.gust -= ticks;
+        for (int t = 0; t < ticks; t++) {
+            double dx = wx / ticks, dz = wz / ticks;
+            if (fast < 1.0E-3) {
+                double here = this.flat(level, x, z);
+                if (!Double.isNaN(here) && here < y - 0.6) {
+                    this.leap(man, me, 0, 0, 0);
+                    return null;
+                }
+                man.level++;
+                break;
+            }
+            double here = this.flat(level, x + dx, z + dz), ahead = this.flat(level, x + dx + wx / fast * 0.3, z + dz + wz / fast * 0.3);
+            double rise = Double.isNaN(here) || Double.isNaN(ahead) ? 99 : Math.max(here, ahead) - y;
+            if (rise <= 0.6) {
+                x += dx;
+                z += dz;
+                man.stuck = Math.max(0, man.stuck - 1);
+                if (here < y - 0.6) {
+                    this.leap(man, new Vec3(x, y, z), wx / ticks, wz / ticks, here < y - 1.6 ? 0.36 : 0);
+                    return null;
+                }
+                man.level = here == y ? man.level + 1 : 0;
+                y = here;
+                continue;
+            }
+            if (rise <= 1.25) {
+                this.leap(man, new Vec3(x, y, z), wx / ticks, wz / ticks, 0.42);
+                return null;
+            }
+            man.level = 0;
+            if (++man.stuck > 14 + man.id % 13 && rise < 18 && man.gust <= 0) {
+                man.stuck = 0;
+                man.gust = 70;
+                this.gusts(level, x, y, z);
+                this.leap(man, new Vec3(x, y, z), wx / ticks, wz / ticks, up(rise + 0.6));
+                return null;
+            }
+            for (int axis = 0; axis < 2; axis++) {
+                boolean along = axis == 0 == Math.abs(wx) > Math.abs(wz);
+                double tx = x + (along ? dx : 0), tz = z + (along ? 0 : dz), at = this.flat(level, tx, tz);
+                double next = this.flat(level, tx + (along ? Math.signum(wx) * 0.3 : 0), tz + (along ? 0 : Math.signum(wz) * 0.3));
+                if (Math.abs(at - y) <= 0.6 && Math.abs(next - y) <= 0.6) {
+                    x = tx;
+                    z = tz;
+                    y = at;
+                    break;
+                }
+            }
+        }
+        return new double[] {x, y, z};
+    }
+
+    /** The floor to step to: up to two and a half up a crater's side in the open, or as {@link Ground#under} has it. */
     private double floor(ServerLevel level, int x, int y, int z) {
         if (!this.orders.open) {
             return this.ground.under(level, x, y, z);
         }
-        double floor = this.ground.column(level, x, z);
-        return floor - y > this.climbs ? Double.NaN : floor;
+        return this.ground.column(level, x, z);
     }
 
     private void fly(ServerLevel level, Fighter man, Vec3 me, Vec3 thrown) {
+        if (man.leap) {
+            thrown = new Vec3(man.leapX, 0, man.leapZ);
+        }
         double x = me.x + thrown.x, z = me.z + thrown.z;
         int cy = Mth.floor(me.y + 0.55);
-        if (!GridPath.open(level, net.minecraft.core.BlockPos.containing(x, me.y + 0.2, z))) {
+        if (this.orders.open) {
+            // Into walls, never through them; his own jump goes on pushing till he's over the top.
+            double wall = this.flat(level, x + Math.signum(thrown.x) * 0.3, me.z);
+            if (Double.isNaN(wall) || wall > me.y + 0.02) {
+                x = me.x;
+            }
+            wall = this.flat(level, x, z + Math.signum(thrown.z) * 0.3);
+            if (Double.isNaN(wall) || wall > me.y + 0.02) {
+                z = me.z;
+            }
+        } else if (!GridPath.open(level, net.minecraft.core.BlockPos.containing(x, me.y + 0.2, z))) {
             x = me.x;
             z = me.z;
         }
@@ -1145,7 +1249,11 @@ final class Army implements CityPerson.Watcher {
                 if (!Double.isNaN(floor) && y <= floor) {
                     y = floor;
                     man.air = false;
-                    man.cooldown = Math.max(man.cooldown, 12);
+                    man.level = 0;
+                    if (!man.leap) {
+                        man.cooldown = Math.max(man.cooldown, 12);
+                    }
+                    man.leap = false;
                     break;
                 }
             }
@@ -1289,9 +1397,12 @@ final class Army implements CityPerson.Watcher {
             }
             if (man instanceof Extras.Extra one && !one.air) {
                 one.air = true;
+                one.leap = false;
+                one.vx = one.vz = 0;
                 one.vy = 0;
             } else if (man instanceof Fighter real && !real.air) {
                 real.air = true;
+                real.leap = false;
                 real.vy = 0;
             }
         }
@@ -1339,6 +1450,7 @@ final class Army implements CityPerson.Watcher {
                     one.vx = ax;
                     one.vz = az;
                     one.vy = up;
+                    one.leap = false;
                     one.air = true;
                 }
                 if (goes) {

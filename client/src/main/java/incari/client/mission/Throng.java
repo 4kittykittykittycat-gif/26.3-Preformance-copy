@@ -46,6 +46,8 @@ public final class Throng {
     private static final float[] walked = new float[MOST], pace = new float[MOST];
     private static final byte[] skin = new byte[MOST], flags = new byte[MOST], looks = new byte[MOST];
     /** How closely each is drawn this frame: 0 all of him, 1 what can be told apart, 2 far off, -1 not at all. */
+    /** What gravity adds between two tellings, for whoever was in the air at either. */
+    private static final float[] arc = new float[MOST], hop = new float[MOST];
     private static final byte[] closely = new byte[MOST];
     private static final int CLOSE = 26, MIDDLING = 70;
     private static int count;
@@ -106,6 +108,7 @@ public final class Throng {
             yaw0[slot] = yaw[slot];
             flags[slot] = in[at + 9];
             skin[slot] = in[at + 10];
+            arc[slot] = ((looks[slot] | in[at + 11]) & 8) != 0 && !far ? 0.04F * every * every : 0;
             looks[slot] = in[at + 11];
             count++;
             highest = Math.max(highest, slot + 1);
@@ -169,7 +172,14 @@ public final class Throng {
                 continue;
             }
             float nx = Mth.lerp(k, x0[i], x1[i]), nz = Mth.lerp(k, z0[i], z1[i]);
-            y[i] = Mth.lerp(k, y0[i], y1[i]);
+            y[i] = Mth.lerp(k, y0[i], y1[i]) + (k < 1 ? arc[i] * k * (1 - k) : 0);
+            // A jump once begun is finished: 1.25 up and down in twelve ticks.
+            if (hop[i] > 0 || (looks[i] & 4) != 0) {
+                hop[i] += step;
+                if (hop[i] >= 12) {
+                    hop[i] = (looks[i] & 4) != 0 ? hop[i] - 12 + 0.001F : 0;
+                }
+            }
             yaw[i] = Mth.rotLerp(k, yaw0[i], yaw1[i]);
             if (step > 0) {
                 float went = Mth.sqrt((nx - x[i]) * (nx - x[i]) + (nz - z[i]) * (nz - z[i])) / step;
@@ -217,9 +227,8 @@ public final class Throng {
                 }
                 float fall = dying == 0 ? 0 : Math.min(1, Mth.sqrt(Math.max(0.05F, (dying + k * every - 1) / 20.0F * 1.6F)));
                 float up = 0;
-                if ((own & 4) != 0) {
-                    // A jump: 1.25 up and down in twelve ticks, each in his own time.
-                    float p = (float) ((now + i * 7 % 12) % 12 / 12);
+                if (hop[i] > 0) {
+                    float p = hop[i] / 12;
                     up = 5.0F * p * (1 - p);
                 }
                 to.putFloat(at, x[i] + ox).putFloat(at + 4, y[i] + up + oy).putFloat(at + 8, z[i] + oz).putFloat(at + 12, yaw[i] * Mth.DEG_TO_RAD);
@@ -269,7 +278,7 @@ public final class Throng {
 
     private static final @Nullable NativeImage[] plate = new NativeImage[2], legs = new NativeImage[2];
     /** What the light of an enchantment does to the dark armour, seen from any way off. */
-    private static final int GLINT = 0x1C0C2E;
+    private static final int GLINT = 0x130920;
 
     private static void paint() throws IOException {
         NativeImage all = sheet;
@@ -288,7 +297,7 @@ public final class Throng {
                     int tx = 120 % 16 * 64, ty = 120 / 16 * 64 + kind * 512;
                     over(all, tx + 32, ty, sword, 0, 0, 16, 16, 0xFFFFFF);
                     over(all, tx, ty, guard, 0, 0, 32, 32, 0xFFFFFF);
-                    over(all, tx, ty, cloth, 0, 0, 32, 32, 0x8932B8);
+                    over(all, tx, ty, cloth, 0, 0, 32, 32, kind == 0 ? 0xF9FFFE : 0x1D1D21);
                     over(all, tx, ty, flower, 0, 0, 32, 32, 0xFED83D);
                 }
             }
@@ -302,7 +311,7 @@ public final class Throng {
             for (int kind = 0; kind < 2; kind++) {
                 int tx = painted % 16 * 64, ty = painted / 16 * 64 + kind * 512;
                 NativeImage metal = plate[kind], trousers = legs[kind];
-                if (own != null) {
+                if (own != null && kind == 0) { // the others have drunk invisibility: there's only what they wear
                     over(all, tx, ty, own, 0, 0, 64, 64, 0xFFFFFF);
                     over(all, tx, ty, own, 32, 0, 32, 16, 0xFFFFFF); // hair and hats
                 }

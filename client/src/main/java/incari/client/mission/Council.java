@@ -719,9 +719,10 @@ final class Council extends Chapter {
     private void crater(ServerLevel level, int n, int since) {
         double from = since * WAVE;
         Vec3 middle = MIDDLE.add(Scars.STRIKES[n]);
-        this.scars.strike(level, n, from, from + WAVE);
-        this.law.ground.changed(middle, Math.min(42, from + WAVE + 1));
-        this.law.drops(level, middle, Math.min(42, from + WAVE + 1));
+        this.scars.strike(level, n, from, since == 13 ? 999 : from + WAVE);
+        double wide = since == 13 ? 60 : Math.min(60, from + WAVE + 13);
+        this.law.ground.changed(middle, wide);
+        this.law.drops(level, middle, wide);
         if (since % 3 == 0) {
             double a = since * 2.4;
             level.playSound(null, middle.x + Math.cos(a) * from, middle.y, middle.z + Math.sin(a) * from, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 14.0F,
@@ -737,8 +738,8 @@ final class Council extends Chapter {
         {"2100", "PrinceZam", "Is it me or is this going kind of well?"},
     }, {
         {"120", "ParrotX2", "They\u2019re still coming off the wall! ALL of it!"},
-        {"900", "Eggchan", "Why is that shield FLOATING?!"},
-        {"1080", "TheobaldTheBird", "They\u2019re invisible! Hit behind the shield!"},
+        {"900", "Eggchan", "Is anybody IN that armor?!"},
+        {"1080", "TheobaldTheBird", "They\u2019re all invisible! Just hit the armor!"},
         {"2500", "TheG0DofWar", "Close in! There are EIGHT THOUSAND of you!"},
         {"3900", "Lomedy", "I\u2019ve stopped counting."},
         {"5200", "LettuceK", "Hold the line! HOLD IT!"},
@@ -1138,7 +1139,7 @@ final class Council extends Chapter {
                 }
                 if (this.law.real(level, man) instanceof Army.Fighter real) {
                     // All of them seen from here on, and none in the middle of anything else.
-                    real.body.setInvisible(false);
+                    real.leap = false;
                     real.air = false;
                     real.lift = 0;
                     real.jump = -1;

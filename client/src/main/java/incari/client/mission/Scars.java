@@ -207,7 +207,7 @@ final class Scars {
 
     /** Hole upon hole digs deeper, each a little less than the last; and never under where it all ends. */
     private static int soft(int sum, int dx, int dz) {
-        return kept(Council.MIDDLE.x + dx + 0.5, Council.MIDDLE.z + dz + 0.5) ? 0 : sum <= 5 ? sum : Math.min(13, 5 + (sum - 5) * 2 / 5);
+        return kept(Council.MIDDLE.x + dx + 0.5, Council.MIDDLE.z + dz + 0.5) || !Council.inside(Mth.floor(Council.MIDDLE.x) + dx, Mth.floor(Council.MIDDLE.z) + dz, 1) ? 0 : sum <= 5 ? sum : Math.min(13, 5 + (sum - 5) * 2 / 5);
     }
 
     /** Adds the nth place's hole, its {@code time}th there, as far as between two distances from its middle. */
@@ -227,21 +227,34 @@ final class Scars {
     void strike(ServerLevel level, int n, double from, double to) {
         if (from <= 0) {
             this.times[n]++;
+            lay(this.sum, n, this.times[n] - 1, 0, REACH + 1);
         }
-        lay(this.sum, n, this.times[n] - 1, from, to);
+        // A section of the world at a time, the nearest first: each is only built again once.
         BlockPos middle = BlockPos.containing(Council.MIDDLE);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int cx = Mth.floor(STRIKES[n].x), cz = Mth.floor(STRIKES[n].z), most = Math.min(REACH, Mth.ceil(to));
-        for (int dz = cz - most; dz <= cz + most; dz++) {
-            for (int dx = cx - most; dx <= cx + most; dx++) {
-                double r = Math.sqrt((dx - cx) * (dx - cx) + (dz - cz) * (dz - cz));
-                if (r < from || r >= to || Math.abs(dx) > AREA || Math.abs(dz) > AREA || !Council.inside(middle.getX() + dx, middle.getZ() + dz, 1)) {
+        int cx = middle.getX() + Mth.floor(STRIKES[n].x), cz = middle.getZ() + Mth.floor(STRIKES[n].z);
+        for (int sz = cz - REACH >> 4; sz <= cz + REACH >> 4; sz++) {
+            for (int sx = cx - REACH >> 4; sx <= cx + REACH >> 4; sx++) {
+                double r = Math.hypot(sx * 16 + 8 - cx, sz * 16 + 8 - cz);
+                if (r < from || r >= to) {
                     continue;
                 }
-                for (int down = soft(this.sum[(dz + AREA) * SIDE + dx + AREA], dx, dz); down > 0; down--) {
-                    pos.setWithOffset(middle, dx, -down, dz);
-                    if (!level.getBlockState(pos).isAir()) {
-                        this.breaks(level, pos);
+                for (int z = Math.max(sz << 4, cz - REACH); z <= Math.min((sz << 4) + 15, cz + REACH); z++) {
+                    for (int x = Math.max(sx << 4, cx - REACH); x <= Math.min((sx << 4) + 15, cx + REACH); x++) {
+                        int dx = x - middle.getX(), dz = z - middle.getZ();
+                        if (Math.abs(dx) > AREA || Math.abs(dz) > AREA) {
+                            continue;
+                        }
+                        int down = soft(this.sum[(dz + AREA) * SIDE + dx + AREA], dx, dz);
+                        if (down == 0 || !level.getBlockState(pos.set(x, middle.getY(), z)).getCollisionShape(level, pos).isEmpty()) {
+                            continue; // nothing, or something that stands there: its foot's left under it
+                        }
+                        for (; down > 0; down--) {
+                            pos.set(x, middle.getY() - down, z);
+                            if (!level.getBlockState(pos).isAir()) {
+                                this.breaks(level, pos);
+                            }
+                        }
                     }
                 }
             }
@@ -252,7 +265,7 @@ final class Scars {
     void strikes(ServerLevel level) {
         for (int n = 0; n < SCENE; n++) {
             if (this.times[n] == 0) {
-                this.strike(level, n, 0, REACH + 1);
+                this.strike(level, n, 0, 999);
             }
         }
     }
@@ -260,7 +273,7 @@ final class Scars {
     /** After a reload: a yard that's been through it. */
     void wrecked(ServerLevel level) {
         for (int n = SCENE; n < STRIKES.length; n += 2) {
-            this.strike(level, n, 0, REACH + 1);
+            this.strike(level, n, 0, 999);
         }
     }
 

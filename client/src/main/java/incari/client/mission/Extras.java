@@ -47,6 +47,10 @@ final class Extras {
         boolean crouch, hop;
         /** How often in a row he's got nowhere. */
         int stuck;
+        /** The way he's going, a tick; whether what he's in the air from is his own jump; how long on level ground; till his next wind charge. */
+        double wx, wz;
+        boolean leap;
+        int level, gust;
 
         Extra(int slot, int id, int name) {
             super(id);
@@ -149,33 +153,118 @@ final class Extras {
                     this.army.fell(one, one.by, true);
                 }
             } else if (one.dying == 0) {
-                // Those with nobody near think half as often, and take the longer step.
+                // Those with nobody near think less often; everybody's feet move every tick.
                 int every = this.living > MANY ? one.radius > 22 ? 6 : 3 : one.radius > 34 && this.all.size() > 900 ? 4 : 2;
                 if ((tick + one.slot) % every == 0) {
                     this.walk(level, one, every);
                 }
+                this.move(level, one);
             }
         }
     }
 
+    private double floor(ServerLevel level, double x, double z) {
+        return Bounds.in(x, z) ? this.army.ground.column(level, Mth.floor(x), Mth.floor(z)) : Double.NaN;
+    }
+
+    /** Through the air as anything goes: down by gravity, and into walls, never through them. */
     private void fly(ServerLevel level, Extra one) {
-        one.x += one.vx;
-        one.z += one.vz;
-        one.y += one.vy;
-        one.vx *= 0.95;
-        one.vz *= 0.95;
-        one.vy = (one.vy - 0.08) * 0.98;
-        if (!Bounds.in(one.x, one.z)) {
-            one.x -= one.vx * 1.6;
-            one.z -= one.vz * 1.6;
-            one.vx *= -0.3;
-            one.vz *= -0.3;
+        double side = one.vx > 0 ? 0.3 : -0.3, wall = this.floor(level, one.x + one.vx + side, one.z);
+        if (Double.isNaN(wall) || wall > one.y + 0.02) {
+            one.vx = one.leap && one.vy > -0.1 ? one.vx : 0;
+        } else {
+            one.x += one.vx;
         }
+        side = one.vz > 0 ? 0.3 : -0.3;
+        wall = this.floor(level, one.x, one.z + one.vz + side);
+        if (Double.isNaN(wall) || wall > one.y + 0.02) {
+            one.vz = one.leap && one.vy > -0.1 ? one.vz : 0;
+        } else {
+            one.z += one.vz;
+        }
+        one.y += one.vy;
+        if (!one.leap) {
+            one.vx *= 0.95;
+            one.vz *= 0.95;
+        }
+        one.vy = (one.vy - 0.08) * 0.98;
         if (one.vy < 0) {
             double floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
             if (Double.isNaN(floor) ? one.y < Council.MIDDLE.y - 30 : one.y <= floor) {
                 one.y = Double.isNaN(floor) ? Council.MIDDLE.y : floor;
                 one.air = false;
+                one.leap = false;
+                one.level = 0;
+            }
+        }
+    }
+
+    private void leap(Extra one, double up) {
+        one.air = true;
+        one.leap = true;
+        one.vy = up;
+        double fast = Math.max(1.0E-3, Math.hypot(one.wx, one.wz)), by = Mth.clamp(fast, 0.17, 0.28) / fast;
+        one.vx = one.wx * by;
+        one.vz = one.wz * by;
+        one.level = 0;
+    }
+
+    /** One tick on his feet: up a step, a jump up a block, off an edge and down; a wall's a wall, till he's had enough of it. */
+    private void move(ServerLevel level, Extra one) {
+        double fast = Math.hypot(one.wx, one.wz);
+        one.gust--;
+        if (fast < 0.004) {
+            if ((one.slot + this.army.age()) % 10 == 0) {
+                double floor = this.floor(level, one.x, one.z);
+                if (!Double.isNaN(floor) && floor < one.y - 0.6) {
+                    one.air = true;
+                    one.vx = one.vy = one.vz = 0;
+                } else if (!Double.isNaN(floor) && floor <= one.y + 0.6) {
+                    one.y = floor;
+                }
+            }
+            return;
+        }
+        double nx = one.x + one.wx, nz = one.z + one.wz;
+        double here = this.floor(level, nx, nz), ahead = this.floor(level, nx + one.wx / fast * 0.3, nz + one.wz / fast * 0.3);
+        double rise = Double.isNaN(here) || Double.isNaN(ahead) ? 99 : Math.max(here, ahead) - one.y;
+        if (rise <= 0.6) {
+            one.x = nx;
+            one.z = nz;
+            one.stuck = Math.max(0, one.stuck - 1);
+            if (here < one.y - 0.6) {
+                // Over an edge: off a high one he jumps, off a block he just drops.
+                this.leap(one, here < one.y - 1.6 ? 0.36 : 0);
+                return;
+            }
+            one.level = here == one.y ? one.level + 1 : 0;
+            one.y = here;
+            return;
+        }
+        if (rise <= 1.25) {
+            this.leap(one, 0.42);
+            return;
+        }
+        one.stuck++;
+        one.level = 0;
+        if (one.stuck > 14 + one.id % 13 && rise < 18 && one.gust <= 0) {
+            // A wind charge at his own feet, and over it.
+            this.leap(one, Army.up(rise + 0.6));
+            one.stuck = 0;
+            one.gust = 70;
+            this.army.gusts(level, one.x, one.y, one.z);
+            return;
+        }
+        // Along it.
+        for (int axis = 0; axis < 2; axis++) {
+            boolean x = axis == 0 == Math.abs(one.wx) > Math.abs(one.wz);
+            double tx = one.x + (x ? one.wx : 0), tz = one.z + (x ? 0 : one.wz);
+            double floor = this.floor(level, tx + (x ? Math.signum(one.wx) * 0.3 : 0), tz + (x ? 0 : Math.signum(one.wz) * 0.3));
+            if (!Double.isNaN(floor) && Math.abs(floor - one.y) <= 0.6 && Math.abs(this.floor(level, tx, tz) - one.y) <= 0.6) {
+                one.x = tx;
+                one.z = tz;
+                one.y = this.floor(level, tx, tz);
+                return;
             }
         }
     }
@@ -184,6 +273,8 @@ final class Extras {
     private void walk(ServerLevel level, Extra one, int ticks) {
         LivingEntity prey = one.prey;
         Vec3 post = one.post;
+        one.wx = 0;
+        one.wz = 0;
         if (one.crouch) {
             return;
         }
@@ -201,7 +292,7 @@ final class Extras {
         }
         double length = Math.hypot(wx, wz), pace = this.army.orders.speed;
         boolean sprint = post == null && length > 4.5;
-        double speed = ticks * (post != null ? one.hop ? pace : 0.2 : sprint ? pace * (0.92 + one.id * 7 % 11 * 0.02) : 0.19);
+        double speed = post != null ? (one.hop ? pace : 0.2) : sprint ? pace * (0.92 + one.id * 7 % 11 * 0.02) : 0.19;
         if (length > 0.2) {
             double run = Math.min(speed, length);
             wx = wx / length * run;
@@ -217,53 +308,16 @@ final class Extras {
             wz = 0;
         }
         double[] push = this.army.room(one.x, one.z, one);
-        wx += push[0] * ticks;
-        wz += push[1] * ticks;
-        double floor = one.y;
-        if (wx * wx + wz * wz > 1.0E-4) {
-            boolean went = false;
-            for (int way = 0; way < 3 && !went; way++) {
-                double turn = way == 0 ? 0 : (way == 1 ? 1.1 : -1.1) * ((one.id & 1) == 0 ? 1 : -1), c = Math.cos(turn), s = Math.sin(turn);
-                double tx = one.x + wx * c - wz * s, tz = one.z + wx * s + wz * c;
-                double there = this.army.ground.column(level, Mth.floor(tx), Mth.floor(tz));
-                if (!Double.isNaN(there) && there - one.y < Army.CLIMB + one.stuck && Bounds.in(tx, tz)) {
-                    if (one.y - there > 1.3) {
-                        // Over the edge: off it he jumps, the way he was going.
-                        double fast = Math.max(0.16, Math.hypot(wx, wz) / ticks), over = Math.max(1.0E-3, Math.hypot(tx - one.x, tz - one.z));
-                        one.vx = (tx - one.x) / over * fast;
-                        one.vz = (tz - one.z) / over * fast;
-                        one.vy = 0.36;
-                        one.air = true;
-                        one.hop = false;
-                        one.guard = false;
-                        one.yaw = (float) (Mth.atan2(one.vz, one.vx) * Mth.RAD_TO_DEG) - 90.0F;
-                        return;
-                    }
-                    one.x = tx;
-                    one.z = tz;
-                    floor = there;
-                    went = true;
-                }
-            }
-            // Nowhere to go but up: he pillars, like anybody would.
-            one.stuck = went ? 0 : Math.min(12, one.stuck + 1);
-            if (!went) {
-                floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
-            }
-        } else if ((one.slot + this.army.age()) % 15 < ticks) {
-            floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
-        }
-        if (!Double.isNaN(floor)) {
-            one.y = Mth.clamp(floor, one.y - 0.7 * ticks, one.y + 0.5 * ticks);
-        }
-        boolean still = wx * wx + wz * wz < 0.02;
+        one.wx = wx + push[0];
+        one.wz = wz + push[1];
+        boolean still = one.wx * one.wx + one.wz * one.wz < 0.002;
         // Eyes on where he's running, then on whoever he's after.
         boolean ahead = post == null ? sprint && length > 9 : length > 0.6;
         float yaw = post != null && length < 0.6 ? one.postYaw : (float) (Mth.atan2(ahead ? wz : pz - one.z, ahead ? wx : px - one.x) * Mth.RAD_TO_DEG) - 90.0F;
         one.yaw = Mth.approachDegrees(one.yaw, yaw, 20 * ticks);
         int beat = Math.floorMod(this.army.age() + one.id * 37, 100);
         if (post == null) {
-            one.hop = sprint ? one.id % 9 != 0 || beat < 50 : beat < 12;
+            one.hop = one.level > 8 && (sprint ? one.id % 9 != 0 || beat < 50 : beat < 12);
             one.guard = !sprint && beat >= 45 && beat < 45 + one.id % 5 * 10;
         } else if (still) {
             one.guard = false;
@@ -292,7 +346,7 @@ final class Extras {
             out[at + 8] = (byte) Math.round(one.yaw * 256 / 360);
             out[at + 9] = (byte) (one.dying << 1 | (one.guard ? 1 : 0) | (one.bare ? 64 : 0));
             out[at + 10] = (byte) (one.name % Army.FACES + (this.army.great ? 128 : 0));
-            out[at + 11] = (byte) ((one.crouch ? 1 : 0) | (this.army.ghost(one.id) ? 2 : 0) | (one.hop && !one.air && one.dying == 0 ? 4 : 0));
+            out[at + 11] = (byte) ((one.crouch ? 1 : 0) | (this.army.great ? 2 : 0) | (one.hop && !one.air && one.dying == 0 ? 4 : 0) | (one.air ? 8 : 0));
             at += BYTES;
         }
         player.connection.send(new net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket(new ThrongPayload(out)));

@@ -79,7 +79,7 @@ public final class RealView {
     private int pitQuads;
     private int[] pitRuns = new int[0];
     private int holes = -1;
-    private static final int AREA = 120, ACROSS = AREA * 2;
+    private static final int AREA = 120, ACROSS = AREA * 2, PIECES = ACROSS / 16 + 1;
 
     private RealView(Region region) {
         this.region = region;
@@ -351,32 +351,32 @@ public final class RealView {
         int[] down = new int[flat.length], field = Scars.field(times, out);
         for (int z = 0; z < ACROSS; z++) {
             for (int x = 0; x < ACROSS; x++) {
-                down[z * ACROSS + x] = field[z * Scars.SIDE + x];
+                down[z * ACROSS + x] = flat[z * ACROSS + x] < 0 ? 0 : field[z * Scars.SIDE + x];
             }
         }
         float ox = (float) (Mth.floor(Council.MIDDLE.x) - AREA - this.region.x - this.left), oz = (float) (Mth.floor(Council.MIDDLE.z) - AREA - this.region.z - this.top);
         float top = Mth.floor(Council.MIDDLE.y) - this.bottom;
         this.pitQuads = 0;
-        this.pitRuns = new int[(ACROSS / 16) * (ACROSS / 16) * 2];
+        // Piece by piece as the game's own sections lie, so one's drawn just where the game has none.
+        int offX = Math.floorMod(Mth.floor(Council.MIDDLE.x) - AREA, 16), offZ = Math.floorMod(Mth.floor(Council.MIDDLE.z) - AREA, 16);
+        this.pitRuns = new int[PIECES * PIECES * 2];
         try (ByteBufferBuilder bytes = new ByteBufferBuilder(1 << 20)) {
             BufferBuilder to = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
-            for (int cz = 0; cz < ACROSS; cz += 16) {
-                for (int cx = 0; cx < ACROSS; cx += 16) {
-                    int begins = this.pitQuads;
-                    for (int z = cz; z < cz + 16; z++) {
-                        for (int x = cx; x < cx + 16; x++) {
-                            int i = z * ACROSS + x, d = down[i], what = flat[i];
-                            if (what < 0) {
-                                continue;
+            for (int pz = 0; pz < PIECES; pz++) {
+                for (int px = 0; px < PIECES; px++) {
+                    int begins = this.pitQuads, x0 = Math.max(0, px * 16 - offX), x1 = Math.min(ACROSS, px * 16 - offX + 16), z0 = Math.max(0, pz * 16 - offZ), z1 = Math.min(ACROSS, pz * 16 - offZ + 16);
+                    for (int z = z0; z < z1; z++) {
+                        for (int x = x0; x < x1; x++) {
+                            int i = z * ACROSS + x, d = down[i], what = flat[i], run = 1;
+                            if (what >= 0) {
+                                while (x + run < x1 && down[i + run] == d && (d > 0 ? flat[i + run] >= 0 : flat[i + run] == what)) {
+                                    run++;
+                                }
+                                this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.92F : 1, 0);
+                                this.pitQuads++;
                             }
-                            int run = 1;
-                            while (x + run < cx + 16 && down[i + run] == d && (d > 0 ? flat[i + run] >= 0 : flat[i + run] == what)) {
-                                run++;
-                            }
-                            this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.8F : 1, 0);
-                            this.pitQuads++;
+                            // Its sides, wherever the ground beside it's gone: under whatever stands there too.
                             for (int k = x; k < x + run; k++) {
-                                int j = z * ACROSS + k;
                                 for (int way = 0; way < 6; way += way == 1 ? 3 : 1) {
                                     int nx = k + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 4 ? 1 : way == 5 ? -1 : 0);
                                     int beside = nx < 0 || nz < 0 || nx >= ACROSS || nz >= ACROSS ? 0 : down[nz * ACROSS + nx];
@@ -389,7 +389,7 @@ public final class RealView {
                             x += run - 1;
                         }
                     }
-                    int g = (cz / 16 * (ACROSS / 16) + cx / 16) * 2;
+                    int g = (pz * PIECES + px) * 2;
                     this.pitRuns[g] = begins;
                     this.pitRuns[g + 1] = this.pitQuads - begins;
                 }
@@ -508,11 +508,8 @@ public final class RealView {
             pass.setVertexBuffer(0, land.pit.slice());
             int y = Mth.floor(Council.MIDDLE.y) - 1 >> 4;
             for (int g = 0; g < land.pitRuns.length; g += 2) {
-                int x = Mth.floor(Council.MIDDLE.x) - AREA + g / 2 % (ACROSS / 16) * 16, z = Mth.floor(Council.MIDDLE.z) - AREA + g / 2 / (ACROSS / 16) * 16;
-                boolean all = true;
-                for (int k = 0; k < 4; k++) {
-                    all &= DRAWN.contains(net.minecraft.core.SectionPos.asLong(x + (k & 1) * 15 >> 4, y, z + (k >> 1) * 15 >> 4));
-                }
+                int x = (Mth.floor(Council.MIDDLE.x) - AREA >> 4) + g / 2 % PIECES, z = (Mth.floor(Council.MIDDLE.z) - AREA >> 4) + g / 2 / PIECES;
+                boolean all = DRAWN.contains(net.minecraft.core.SectionPos.asLong(x, y, z));
                 if (land.pitRuns[g + 1] > 0 && !all) {
                     pass.drawIndexed(land.pitRuns[g + 1] * 6, 1, 0, land.pitRuns[g] * 4, 0);
                 }

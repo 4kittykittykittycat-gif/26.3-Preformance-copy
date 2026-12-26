@@ -101,6 +101,7 @@ final class MissionKit {
     static ItemStack[] greatKit(net.minecraft.server.level.ServerLevel level) {
         HolderLookup.RegistryLookup<Enchantment> e = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         ItemStack[] kit = lawKit(level, 1, 1, true);
+        kit[6].set(DataComponents.BASE_COLOR, DyeColor.BLACK);
         net.minecraft.world.item.Item[] items = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
         for (int i = 0; i < 4; i++) {
             kit[i] = enchanted(items[i], e, Enchantments.PROTECTION, 1);
@@ -116,7 +117,7 @@ final class MissionKit {
         ItemStack guard = ItemStack.EMPTY;
         if (shields) {
             guard = new ItemStack(Items.SHIELD);
-            guard.set(DataComponents.BASE_COLOR, DyeColor.PURPLE);
+            guard.set(DataComponents.BASE_COLOR, DyeColor.WHITE);
             guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(
                     level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
         }

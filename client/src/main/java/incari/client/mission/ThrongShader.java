@@ -63,9 +63,8 @@ public final class ThrongShader {
                 int part = UV1.x;
                 int flags = int(state.z + 0.5);
                 int skin = flags & 255;
-                bool ghost = (flags & 1024) != 0;
                 bool low = (flags & 2048) != 0;
-                bool guard = (flags & 256) != 0 || (ghost && !low);
+                bool guard = (flags & 256) != 0;
                 float swing = cos(state.x) * state.y;
                 float pitch = 0.0, turn = 0.0;
                 vec3 joint = vec3(0.0);
@@ -91,7 +90,7 @@ public final class ThrongShader {
                     joint += part == 0 ? vec3(0.0, 4.2, 0.0) / 16.0 : part == 4 || part == 5 ? vec3(0.0, 0.2, 4.0) / 16.0 : vec3(0.0, 3.2, 0.0) / 16.0;
                     pitch += part == 1 ? 0.5 : part == 2 || part == 3 || part == 6 ? 0.4 : 0.0;
                 }
-                bool gone = (part >= 6 && (flags & 512) != 0) || (ghost && part != 7);
+                bool gone = (part >= 6 && (flags & 512) != 0);
                 vec3 p = turnY(turnX(gone ? vec3(0.0) : Position, pitch), turn) + joint;
                 vec3 n = turnY(turnX(Normal, pitch), turn);
                 // Out of the model's own upside-down space, and lying down as he dies.
