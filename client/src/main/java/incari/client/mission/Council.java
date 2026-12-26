@@ -432,6 +432,12 @@ final class Council extends Chapter {
         return who == Hero.Who.WEMMBU ? this.wemmbu : who == Hero.Who.FLAME ? this.flame : this.others.here.get(who);
     }
 
+    /** No ground of his own any more: after whoever's left, wherever they are. */
+    private static void hunts(Hero hero) {
+        hero.home = null;
+        hero.might = hero.who.style == Hero.Style.SWORD ? 1.9F : 1.3F;
+    }
+
     /** Everybody into it, each on his own ground. */
     private void loose(ServerLevel level, double share) {
         this.others.share = share;
@@ -522,9 +528,7 @@ final class Council extends Chapter {
                     this.lastAt = this.age;
                     for (Hero hero : this.side()) {
                         this.others.loose(level, hero, this.age);
-                        // No ground of his own any more: after whoever's left, wherever they are.
-                        hero.home = null;
-                        hero.might = hero.who.style == Hero.Style.SWORD ? 1.9F : 1.3F;
+                        hunts(hero);
                     }
                     this.mission.say("Wemmbu", "That\u2019s it, I\u2019m OUT. No more rods! Finish them by hand!");
                 }
@@ -552,6 +556,7 @@ final class Council extends Chapter {
             int men = this.law.standing();
             if (this.step == HOLD && men < STRUCK || this.lastAt > 0 && this.age > this.lastAt + LAST_TICKS) {
                 hero.most = Integer.MAX_VALUE; // the last of them: nobody holds back
+                hunts(hero);
             } else if (this.lastAt > 0) {
                 this.others.share(hero, 34, this.age - this.lastAt, LAST_TICKS);
             } else {
