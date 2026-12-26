@@ -641,6 +641,12 @@ final class Hero extends Mannequin {
             prey = this.foes.nearest(this.position(), 48);
             this.mark = prey;
         }
+        if (this.home == null && prey != null && this.foes.orders.open && this.sinceSwing > 50 && this.pearl == 0 && this.shotFor == 0 && this.onGround() && this.casting <= 0
+                && this.tickCount % 40 == 0 && prey.body.distanceTo(this) > 3.5) {
+            // Holes and walls between them: a pearl's quicker.
+            this.pearl(level, prey.body.position().lerp(this.position(), 0.08));
+            return;
+        }
         Vec3 place = this.home;
         if (place != null && this.onGround() && this.shotFor == 0) {
             double away = Math.hypot(place.x - this.getX(), place.z - this.getZ());

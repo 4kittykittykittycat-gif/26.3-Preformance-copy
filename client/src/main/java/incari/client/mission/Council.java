@@ -563,6 +563,7 @@ final class Council extends Chapter {
                 this.others.keep(hero, this.age, this.step == HOLD ? 2600 : 8400);
             }
         }
+        this.stragglers(level, player, allies);
         // Off the wall and across the yard they come at a dead run.
         orders.speed = this.step == BATTLE && this.age < 900 ? 0.29 : 0.26;
         this.law.tick(level, player, allies, this.step == CAPTURE);
@@ -584,6 +585,42 @@ final class Council extends Chapter {
             LOGGER.info("[Unstable] Mission 04: step {} age {} men {} ({} real) fell {} ms {} player hp {} at {} kills {}", this.step, this.age, this.law.standing(), this.law.men.size(),
                     this.law.fallen, Math.round(this.law.spent / 1.0E6) / 100.0, Math.round(player.getHealth()), Math.round(player.position().distanceTo(MIDDLE)), kills);
             this.law.spent = 0;
+        }
+    }
+
+    private int fewSince;
+
+    /** The last of a round never drags on: whoever's a long way off and nobody's got to goes to whichever of them is nearest. */
+    private void stragglers(ServerLevel level, ServerPlayer player, List<Hero> allies) {
+        int men = this.law.standing();
+        if (this.step == HOLD && men < STRUCK && this.fewSince == 0) {
+            this.fewSince = this.age;
+        }
+        double gone = this.step == HOLD ? this.fewSince == 0 ? 0 : (this.age - this.fewSince) / 700.0 : this.lastAt == 0 ? 0 : (double) (this.age - this.lastAt) / LAST_TICKS;
+        int due = (int) ((this.step == HOLD ? STRUCK : LEAVES[1]) * (1 - gone)) + 15;
+        if (gone <= 0 || men <= Math.max(due, FEW + 2) && gone < 1.4 || this.age % 8 != 0 || allies.isEmpty()) {
+            return;
+        }
+        Army.Man far = null;
+        double most = gone > 1.4 ? 9 * 9 : 26 * 26;
+        for (Army.Man man : this.law.everyone()) {
+            double d = man.off(player.position());
+            if (d > most && man.doom == 0) {
+                most = d;
+                far = man;
+            }
+        }
+        if (far == null) {
+            return;
+        }
+        Vec3 at = new Vec3(far.x(), far.y(), far.z());
+        Hero by = allies.get(0);
+        for (Hero hero : allies) {
+            by = hero.distanceToSqr(at) < by.distanceToSqr(at) ? hero : by;
+        }
+        if (this.law.real(level, far) instanceof Army.Fighter man) {
+            man.body.damageCooldownTime = 0;
+            man.body.hurtServer(level, level.damageSources().mobAttack(by), 2000.0F);
         }
     }
 
@@ -1397,6 +1434,7 @@ final class Council extends Chapter {
         this.carted = false;
         this.slain = false;
         this.lastAt = 0;
+        this.fewSince = 0;
         this.cue = -1;
         this.lined = 0;
         this.mapped = 0;
@@ -1497,6 +1535,10 @@ final class Council extends Chapter {
                 this.crowd(level, to == 11 ? FEW : to == 14 ? 200 : LEAVES[1]);
                 this.slain = to == 11;
                 this.lastAt = 1;
+                for (int more = 0; to == 15 && more < 4; more++) {
+                    this.scars.wrecked(level);
+                }
+                this.law.ground.forget();
                 for (Hero hero : this.side()) {
                     hero.home = null;
                     hero.might = 1.9F;

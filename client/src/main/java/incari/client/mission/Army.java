@@ -887,6 +887,7 @@ final class Army implements CityPerson.Watcher {
         double x = me.x, z = me.z;
         int cy = Mth.floor(me.y + 0.55);
         double floor = me.y;
+        this.climbs = CLIMB + (this.orders.open ? Math.min(12, man.lost * 0.4) : 0);
         if (wx * wx + wz * wz > 1.0E-6) {
             floor = this.floor(level, Mth.floor(x + wx), cy, Mth.floor(z + wz));
             if (!Double.isNaN(floor)) {
@@ -905,6 +906,9 @@ final class Army implements CityPerson.Watcher {
                         man.lost++;
                     }
                 }
+            }
+            if (this.orders.open && (x != me.x || z != me.z)) {
+                man.lost = 0;
             }
         }
         if (this.orders.open && floor == me.y && (this.tick + index) % 8 == 0) {
@@ -1115,12 +1119,14 @@ final class Army implements CityPerson.Watcher {
     }
 
     /** The floor to step to: up to two and a half up a crater's side in the open, or as {@link Ground#under} has it. */
+    private double climbs = CLIMB;
+
     private double floor(ServerLevel level, int x, int y, int z) {
         if (!this.orders.open) {
             return this.ground.under(level, x, y, z);
         }
         double floor = this.ground.column(level, x, z);
-        return floor - y > CLIMB ? Double.NaN : floor;
+        return floor - y > this.climbs ? Double.NaN : floor;
     }
 
     private void fly(ServerLevel level, Fighter man, Vec3 me, Vec3 thrown) {

@@ -45,7 +45,7 @@ final class Extras {
         boolean plunge;
         /** On his knees behind the wall; running and jumping as anyone does who's in a hurry. */
         boolean crouch, hop;
-        /** Till when he's caught on something, and which way he's trying round it. */
+        /** How often in a row he's got nowhere. */
         int stuck;
 
         Extra(int slot, int id, int name) {
@@ -226,7 +226,7 @@ final class Extras {
                 double turn = way == 0 ? 0 : (way == 1 ? 1.1 : -1.1) * ((one.id & 1) == 0 ? 1 : -1), c = Math.cos(turn), s = Math.sin(turn);
                 double tx = one.x + wx * c - wz * s, tz = one.z + wx * s + wz * c;
                 double there = this.army.ground.column(level, Mth.floor(tx), Mth.floor(tz));
-                if (!Double.isNaN(there) && there - one.y < Army.CLIMB && Bounds.in(tx, tz)) {
+                if (!Double.isNaN(there) && there - one.y < Army.CLIMB + one.stuck && Bounds.in(tx, tz)) {
                     if (one.y - there > 1.3) {
                         // Over the edge: off it he jumps, the way he was going.
                         double fast = Math.max(0.16, Math.hypot(wx, wz) / ticks), over = Math.max(1.0E-3, Math.hypot(tx - one.x, tz - one.z));
@@ -245,6 +245,8 @@ final class Extras {
                     went = true;
                 }
             }
+            // Nowhere to go but up: he pillars, like anybody would.
+            one.stuck = went ? 0 : Math.min(12, one.stuck + 1);
             if (!went) {
                 floor = this.army.ground.column(level, Mth.floor(one.x), Mth.floor(one.z));
             }
