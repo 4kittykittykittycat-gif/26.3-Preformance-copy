@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sat, 26 Dec 2026 16:48:35 -0500
+Subject: [PATCH] light: The council's broken yard is in daylight at once
+
+
+diff --git a/src/main/java/net/minecraft/client/multiplayer/ClientLevel.java b/src/main/java/net/minecraft/client/multiplayer/ClientLevel.java
+index 0dc59b287c2c223a9dc7ea21aa97fd528b91e0a2..1bf43a955cadcbad198a96965ba00479e68e0b0a 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/ClientLevel.java
++++ b/src/main/java/net/minecraft/client/multiplayer/ClientLevel.java
+@@ -1022,2 +1022,9 @@
+ 
++    // Incari start: and so is whoever's down in it
++    @Override
++    public int getBrightness(final net.minecraft.world.level.LightLayer layer, final BlockPos pos) {
++        return layer == net.minecraft.world.level.LightLayer.SKY && incari.client.mission.Bounds.open(pos.getX(), pos.getY(), pos.getZ()) ? 15 : super.getBrightness(layer, pos);
++    }
++    // Incari end
++
+     @Override
+diff --git a/src/main/java/net/minecraft/client/renderer/chunk/RenderSectionRegion.java b/src/main/java/net/minecraft/client/renderer/chunk/RenderSectionRegion.java
+index 0cdb2562a818ffc8c4ca8386932ac20859a047d6..e672c8fe984f8ebef4cc51477d2ffad22e01a4d8 100644
+--- a/src/main/java/net/minecraft/client/renderer/chunk/RenderSectionRegion.java
++++ b/src/main/java/net/minecraft/client/renderer/chunk/RenderSectionRegion.java
+@@ -74,2 +74,9 @@
+ 
++    // Incari start: the council's broken yard is in daylight at once, not once its light's been worked out
++    @Override
++    public int getBrightness(final net.minecraft.world.level.LightLayer layer, final BlockPos pos) {
++        return layer == net.minecraft.world.level.LightLayer.SKY && incari.client.mission.Bounds.open(pos.getX(), pos.getY(), pos.getZ()) ? 15 : BlockAndTintGetter.super.getBrightness(layer, pos);
++    }
++    // Incari end
++
+     // Incari start: a section's copy, for reading its blocks in bulk

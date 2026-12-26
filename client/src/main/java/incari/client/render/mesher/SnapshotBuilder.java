@@ -163,6 +163,9 @@ final class SnapshotBuilder {
                     light[index] = wholeLight
                             ? sectionLight.at(x, y, z)
                             : (byte) (sky.getLightValue(pos) << 4 | blockLight.getLightValue(pos));
+                    if (incari.client.mission.Bounds.open(ox + x, oy + y, oz + z)) {
+                        light[index] |= (byte) 0xF0;
+                    }
                     int flags = tables.flags(id);
                     boolean inside = x >= 0 && x < 16 && y >= 0 && y < 16 && z >= 0 && z < 16;
                     if (inside) {

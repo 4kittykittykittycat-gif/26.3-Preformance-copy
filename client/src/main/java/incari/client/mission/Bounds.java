@@ -61,6 +61,16 @@ public final class Bounds {
         return in(Mth.floor(x), Mth.floor(z));
     }
 
+    private static final int FLOOR = Mth.floor(Council.MIDDLE.y);
+
+    /**
+     * Whether a place is in the council's yard, at its floor or in what's been blown out of it: always under the open sky, so
+     * always in daylight, and not black till the light of thousands of blocks gone at once is worked out. Any thread.
+     */
+    public static boolean open(int x, int y, int z) {
+        return y <= FLOOR + 1 && y >= FLOOR - 14 && Council.inside(x + 0.5, z + 0.5, 0);
+    }
+
     /** What a player moving through {@code sweep} runs into at the edge; nothing at all anywhere else. */
     public static void walls(double x, double z, AABB sweep, List<VoxelShape> into) {
         if (x < X || z < Z || x > X + WIDE || z > Z + DEEP || !in(x, z)) {

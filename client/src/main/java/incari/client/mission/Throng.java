@@ -278,7 +278,7 @@ public final class Throng {
 
     private static final @Nullable NativeImage[] plate = new NativeImage[2], legs = new NativeImage[2];
     /** What the light of an enchantment does to the dark armour, seen from any way off. */
-    private static final int GLINT = 0x130920;
+    private static final int GLINT = 0x070311;
 
     private static void paint() throws IOException {
         NativeImage all = sheet;
