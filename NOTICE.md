@@ -52,3 +52,9 @@ Wemmbu's, FlameFrags' and LettuceK's are their own.
 
 The orbital strike in Mission 04 is drawn from scratch, with ring sizes and speeds measured from the Orbital Strike
 Cannon datapack by Shanahan_7. Nothing of the datapack is included.
+
+## Music
+
+The Last Crossing score is the project's own. The final battle can also play songs by AZALI
+(https://azali.bandcamp.com) from the player's own files: they stay in the player's browser, all rights in them are
+AZALI's, and none of them is in this repository or in a build.

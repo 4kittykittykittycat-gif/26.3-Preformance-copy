@@ -609,7 +609,14 @@ final class MenuModel {
             JsonObject credits = item("r", "credits", Component.translatable("credits_and_attribution.button.credits"));
             credits.addProperty("ico", "book");
             credits.addProperty("ev", "credits");
-            p.tab("Credits")
+            p.tab("Unstable SMP")
+                    .add(wide(link("Battle music: AZALI", "https://azali.bandcamp.com")))
+                    .add(wide(link("Based on: Wemmbu\u2019s \u201CUnstable SMP: The LAW\u201D", "https://www.youtube.com/watch?v=f_aRA-KcTQs")))
+                    .add(wide(link("Skins: the community at skin_db, Creative Commons", "https://github.com/shivajiva101/skin_db")))
+                    .add(wide(item("i", "", Component.literal("Capital City: built by cosmic_gamerYT"))))
+                    .add(wide(item("i", "", Component.literal("Prison and northern council: built by abfielder"))))
+                    .add(wide(item("i", "", Component.literal("Orbital strike: after Shanahan_7\u2019s Orbital Strike Cannon"))));
+            p.tab("Minecraft")
                     .add(wide(credits))
                     .add(wide(link(Component.translatable("credits_and_attribution.button.attribution").getString(),
                             CommonLinks.ATTRIBUTION.toString())))
