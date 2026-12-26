@@ -1501,7 +1501,7 @@ public final class Mission {
         }
         // A reload: the progress and the enemies still standing, as they were.
         switch (this.stage) {
-            case BRIEF -> this.teleport(player, START, 180.0F, 0.0F);
+            case BRIEF -> this.teleport(player, HALFWAY, 180.0F, 0.0F);
             case APPROACH, GATE_FIGHT -> this.guards.spawn(level, this.guardsDown);
             case GRACE, VAULT_FIGHT -> {
                 // Mid-fight reload: the fight again from the pre-book checkpoint (one consistent snapshot).
@@ -1724,7 +1724,7 @@ public final class Mission {
             return;
         }
         switch (this.stage) {
-            case BRIEF -> this.teleport(player, START, 180.0F, 0.0F);
+            case BRIEF -> this.teleport(player, HALFWAY, 180.0F, 0.0F);
             case APPROACH, GATE_FIGHT, LOOT -> {
                 this.stage = Stage.APPROACH;
                 this.guardsDown.clear();
@@ -1909,11 +1909,10 @@ public final class Mission {
         this.putBook(level);
         this.stage = Stage.BRIEF;
         this.briefAnchor = HALFWAY;
-        this.briefAnchor = START;
         this.guards.spawn(level, this.guardsDown);
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
-        this.teleport(player, START, 180.0F, 0.0F);
+        this.teleport(player, HALFWAY, 180.0F, 0.0F);
         LOGGER.info("[Unstable] Replay started");
         this.save();
     }
@@ -2205,7 +2204,6 @@ public final class Mission {
         this.removeBooks(level, player);
         this.stage = Stage.BRIEF;
         this.briefAnchor = HALFWAY;
-        this.briefAnchor = START;
         this.down.clear();
         this.guardsDown.clear();
         this.attempt++;
@@ -2231,7 +2229,7 @@ public final class Mission {
         if (player != null) {
             MissionKit.give(player);
             this.kitGiven = true;
-            this.teleport(player, START, 180.0F, 0.0F);
+            this.teleport(player, HALFWAY, 180.0F, 0.0F);
         }
         this.save();
     }

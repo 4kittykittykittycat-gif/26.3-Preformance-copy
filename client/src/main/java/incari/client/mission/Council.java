@@ -937,7 +937,7 @@ final class Council extends Chapter {
         }
         if (first || shot <= 1 && time == 1) {
             // Under the arch when their shot begins; the one before it sees them from the sky, on their way.
-            double back = shot <= 0 ? 58 : 41;
+            double back = shot <= 0 ? 58 : 31;
             this.abreast((hero, off) -> {
                 Vec3 at = this.on(level, GATEWAY.add(back + off.x * 1.5, 0, off.z * 0.62));
                 hero.setPos(at);
