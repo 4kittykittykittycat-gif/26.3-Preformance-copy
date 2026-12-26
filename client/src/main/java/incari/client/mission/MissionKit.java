@@ -97,13 +97,26 @@ final class MissionKit {
     }
 
     /** The Law's own: diamond from helmet to boots, a sword, an axe for one in six, the shield. */
+    /** The second army's: all netherite, Protection I. */
+    static ItemStack[] greatKit(net.minecraft.server.level.ServerLevel level) {
+        HolderLookup.RegistryLookup<Enchantment> e = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack[] kit = lawKit(level, 1, 1, true);
+        net.minecraft.world.item.Item[] items = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
+        for (int i = 0; i < 4; i++) {
+            kit[i] = enchanted(items[i], e, Enchantments.PROTECTION, 1);
+        }
+        kit[4] = enchanted(Items.NETHERITE_SWORD, e, Enchantments.SHARPNESS, 1);
+        kit[5] = enchanted(Items.NETHERITE_AXE, e, Enchantments.SHARPNESS, 1);
+        return kit;
+    }
+
     static ItemStack[] lawKit(net.minecraft.server.level.ServerLevel level, int protection, int sharpness, boolean shields) {
         HolderLookup.RegistryLookup<Enchantment> e = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         boolean great = sharpness >= 5;
         ItemStack guard = ItemStack.EMPTY;
         if (shields) {
             guard = new ItemStack(Items.SHIELD);
-            guard.set(DataComponents.BASE_COLOR, DyeColor.WHITE);
+            guard.set(DataComponents.BASE_COLOR, DyeColor.PURPLE);
             guard.set(DataComponents.BANNER_PATTERNS, new BannerPatternLayers(List.of(new BannerPatternLayers.Layer(
                     level.registryAccess().lookupOrThrow(Registries.BANNER_PATTERN).getOrThrow(BannerPatterns.FLOWER), DyeColor.YELLOW))));
         }

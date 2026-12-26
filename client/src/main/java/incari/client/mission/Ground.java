@@ -58,6 +58,22 @@ final class Ground {
                 return Double.NaN;
             }
             known = Float.NaN;
+            if (Council.wall(x, z)) {
+                // The top of the great wall, over the gallery that's inside it.
+                for (int at = y + 17; at > y + 8; at--) {
+                    VoxelShape shape = level.getBlockState(pos.set(x, at, z)).getCollisionShape(level, pos);
+                    if (!shape.isEmpty()) {
+                        if (at < y + 17) {
+                            known = (float) (at + shape.max(Direction.Axis.Y));
+                        }
+                        break;
+                    }
+                }
+                if (!Float.isNaN(known)) {
+                    this.tops[i] = known;
+                    return known;
+                }
+            }
             // Open from head height down to the first thing that can be stood on (a crater's floor, the steps out of
             // the gate); where that's no way down, the stands and the steps up.
             if (GridPath.open(level, pos.set(x, y + 2, z)) && GridPath.open(level, pos.set(x, y + 1, z))) {

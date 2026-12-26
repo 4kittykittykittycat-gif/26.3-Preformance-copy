@@ -63,7 +63,9 @@ public final class ThrongShader {
                 int part = UV1.x;
                 int flags = int(state.z + 0.5);
                 int skin = flags & 255;
-                bool guard = (flags & 256) != 0;
+                bool ghost = (flags & 1024) != 0;
+                bool low = (flags & 2048) != 0;
+                bool guard = (flags & 256) != 0 || (ghost && !low);
                 float swing = cos(state.x) * state.y;
                 float pitch = 0.0, turn = 0.0;
                 vec3 joint = vec3(0.0);
@@ -84,7 +86,13 @@ public final class ThrongShader {
                     joint = guard ? vec3(2.0, 9.0, -10.0) / 16.0 : vec3(8.6, 9.5, -2.0) / 16.0;
                     turn = guard ? 0.25 : -1.5708;
                 }
-                vec3 p = turnY(turnX(part >= 6 && (flags & 512) != 0 ? vec3(0.0) : Position, pitch), turn) + joint;
+                if (low) {
+                    // On his knees, as the game has it: bent over, his legs behind him.
+                    joint += part == 0 ? vec3(0.0, 4.2, 0.0) / 16.0 : part == 4 || part == 5 ? vec3(0.0, 0.2, 4.0) / 16.0 : vec3(0.0, 3.2, 0.0) / 16.0;
+                    pitch += part == 1 ? 0.5 : part == 2 || part == 3 || part == 6 ? 0.4 : 0.0;
+                }
+                bool gone = (part >= 6 && (flags & 512) != 0) || (ghost && part != 7);
+                vec3 p = turnY(turnX(gone ? vec3(0.0) : Position, pitch), turn) + joint;
                 vec3 n = turnY(turnX(Normal, pitch), turn);
                 // Out of the model's own upside-down space, and lying down as he dies.
                 p = vec3(-p.x, 1.501 - p.y, p.z) * 0.9375;
@@ -98,8 +106,8 @@ public final class ThrongShader {
                 sphericalVertexDistance = fog_spherical_distance(p);
                 cylindricalVertexDistance = fog_cylindrical_distance(p);
                 vertexColor = minecraft_mix_light(Light0_Direction, Light1_Direction, n, Color) * sample_lightmap(Sampler2, UV2);
-                int tile = part < 6 ? skin : 120;
-                texCoord0 = (vec2(float(tile % 16), float(tile / 16)) + UV0) / vec2(16.0, 8.0);
+                int tile = part < 6 ? skin : (skin & 128) + 120;
+                texCoord0 = (vec2(float(tile % 16), float(tile / 16)) + UV0) / vec2(16.0, 16.0);
                 hurt = state.w > 0.0 ? 0.3 : 0.0;
             }
             """;

@@ -563,7 +563,7 @@ public final class MissionClient {
 
     /** The player's own body in the battle's scenes: it only waits near whoever they're on. */
     public static boolean unseen(net.minecraft.world.entity.Entity one) {
-        return one instanceof LocalPlayer && (Cinema.active() && Cinema.script() == Cinema.OUTPOST || scene == Council.STRIKE || scene == Council.FLAME || scene >= Council.MORE);
+        return one instanceof LocalPlayer && (Cinema.active() && Cinema.script() == Cinema.OUTPOST || scene == Council.STRIKE || scene >= Council.MORE && scene != Council.TALK);
     }
 
     /** Whether a scene's camera is up where the clouds are. */
@@ -798,24 +798,26 @@ public final class MissionClient {
         return Cinema.active();
     }
 
-    /** How far out each strike's hole reaches by now. */
-    /** The holes there already are, without whichever's being made. */
-    static double[] holesBefore() {
-        double[] out = new double[Scars.STRIKES.length];
-        if (sceneTime(Cinema.ORBITAL, 0) < 0) {
-            for (int n = 0; n < out.length; n++) {
-                out[n] = (number(wire, "hole") >> n & 1) != 0 ? 200 : 0;
-            }
+    /** How often each place has been struck by now, a letter each; the scene's three as they go off. */
+    static String struck() {
+        String times = wire.has("hole") ? wire.get("hole").getAsString() : "";
+        double time = sceneTime(Cinema.ORBITAL, 0);
+        if (time < 0) {
+            return times;
         }
-        return out;
+        StringBuilder out = new StringBuilder();
+        for (int n = 0; n < Council.DROPS.length; n++) {
+            out.append(time > Council.DROPS[n] + 4 ? '1' : '0');
+        }
+        return out.toString();
     }
 
+    /** How far out the last hole on each place reaches by now. */
     static double[] holes() {
         double[] out = new double[Scars.STRIKES.length];
         double time = sceneTime(Cinema.ORBITAL, 0);
         for (int n = 0; n < out.length; n++) {
-            out[n] = (number(wire, "hole") >> n & 1) != 0 && time < 0 ? 200
-                    : time >= 0 && n < Council.DROPS.length ? Math.max(0, time - Council.DROPS[n] - 4) * 20 * Council.WAVE : 0;
+            out[n] = time >= 0 && n < Council.DROPS.length ? Math.max(0, time - Council.DROPS[n] - 4) * 20 * Council.WAVE : 200;
         }
         return out;
     }
@@ -1127,7 +1129,7 @@ public final class MissionClient {
             return;
         }
         briefingDone = true;
-        chained = Cinema.script() == Cinema.ORBITAL || Cinema.script() == Cinema.SENT ? Util.getMillis() + 4000 : 0;
+        chained = Cinema.script() == Cinema.SUMMIT ? Util.getMillis() + 4000 : 0;
         if (near8 > 0) {
             reach(minecraft, near8);
             near8 = 0;

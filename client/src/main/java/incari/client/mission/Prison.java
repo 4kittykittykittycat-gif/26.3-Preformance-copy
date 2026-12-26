@@ -139,7 +139,7 @@ final class Prison extends Chapter {
     /** Ticks till the lit TNT opens its gate, or -1. */
     private int lit = -1;
     /** The cell block's guards still to beat: the ones already down stay down after a death. */
-    private int block = 15;
+    private int block = 40;
     /** How long one's stood there unlit. */
     private int waited;
     private int spotted;
@@ -279,7 +279,7 @@ final class Prison extends Chapter {
         this.nextGuard = 60;
         this.warned = false;
         this.playerKills = 0;
-        this.block = 15;
+        this.block = 40;
         Hero w = this.wemmbu;
         this.killsBefore = w == null ? 0 : w.kills;
         this.mission.checkpoint(player);
@@ -774,63 +774,55 @@ final class Prison extends Chapter {
         }
     }
 
-    /** The cell block's fifteen, spread over its floor in rows, shields up, waiting; after a death, whoever was left. */
+    /** The cell block's forty, all over its floor and every way round; after a death, whoever was left. */
     private void ranks(ServerLevel level) {
         this.guards.clear();
         ItemStack[] kit = MissionKit.lawKit(level, 1, 2, true);
-        for (int i = 0; i < this.block; i++) {
-            Vec3 at = at(321.5 + i / 3 * 4.2, 37, 255.5 + (i % 3 - 1) * 4.6 + (i / 3 % 2 == 0 ? 0 : 1.6));
+        net.minecraft.util.RandomSource random = level.getRandom();
+        for (int i = 0, tries = 0; i < this.block && tries < 400; tries++) {
+            int n = tries % 45;
+            Vec3 at = at(314.5 + n / 5 * 3.1 + random.nextDouble() * 1.8, 37, 255.5 + (n % 5 - 2) * 4.3 + random.nextDouble() * 2.4 - 1.2);
             Army.Fighter man = this.guards.add(level, at, 90, kit);
             if (man != null) {
                 man.post = at;
-                man.postYaw = 90;
+                man.postYaw = 90 + random.nextInt(80) - 40;
+                i++;
             }
         }
         this.guards.orders.open = false;
-        this.guards.orders.speed = 0.25;
+        this.guards.orders.speed = 0.26;
     }
 
     private void block(ServerLevel level, ServerPlayer player) {
         this.outline(null);
         this.press(this.guards.orders);
-        this.guards.orders.playerShare = 0.5;
+        this.guards.orders.playerShare = 0.3;
+        this.guards.orders.brave = true;
         int left = this.guards.standing();
         this.block = Math.max(1, left);
         Hero w = this.wemmbu;
         boolean go = this.age > 50;
-        if (go) {
-            // They keep their places, spread over the floor; a few at a time step out, whoever's nearest or has been hit.
-            int out = 0;
-            Army.Fighter next = null;
-            for (Army.Fighter man : this.guards.men) {
-                if (man.post == null) {
-                    out++;
-                } else if (man.body.hurtTime > 0 || man.body.distanceTo(player) < 3.4) {
-                    man.post = null;
-                    out++;
-                } else if (next == null || man.body.distanceToSqr(player) < next.body.distanceToSqr(player)) {
-                    next = man;
-                }
-            }
-            if (next != null && out < 2 + this.mission.hard() && this.age % 30 == 0) {
-                next.post = null;
+        for (Army.Fighter man : this.guards.men) {
+            // At them, all of them; the ones at the back a moment after the front.
+            if (man.post != null && (this.age > 50 + Math.max(0, man.post.x - at(314.5, 0, 0).x) * 1.1 + man.id % 5 * 4 || man.body.hurtTime > 0 || man.body.distanceTo(player) < 4)) {
+                man.post = null;
             }
         }
         if (this.age == 50) {
-            this.mission.say("Law captain", "Hold the line! They do NOT leave this room!");
+            this.mission.say("Law captain", "They do NOT leave this room! GET THEM!");
         }
         this.goal = Goal.to("Clear the cell block \u00B7 " + left + " left", "swords", "red", at(323.5, 40, 255.5), "Cell block");
         if (w != null) {
             int his = w.kills - this.killsBefore;
-            // Twelve for him, three for the player; if the player's still at it a minute and a half in, he finishes it.
-            this.share(this.age >= 1800 ? 99 : 12);
-            boolean enough = his >= 12 && this.age < 1800;
+            // Thirty-five for him, five for the player; if the player's still at it a minute and a half in, he finishes it.
+            this.share(this.age >= 2400 ? 99 : 35);
+            boolean enough = his >= 35 && this.age < 2400;
             w.mode = !go || enough ? Hero.Mode.FOLLOW : Hero.Mode.FIGHT;
             if (enough && this.said == 0) {
                 this.said = 1;
-                this.mission.say("Wemmbu", "That\u2019s my twelve. The rest are yours. Go on.");
+                this.mission.say("Wemmbu", "That\u2019s thirty-five. The rest are yours. Go on.");
             }
-            if (this.age == 1800 && left > 0) {
+            if (this.age == 2400 && left > 0) {
                 this.mission.say("Wemmbu", "Alright, alright, I\u2019ll finish this.");
             }
         }

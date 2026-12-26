@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Everyone who turns up at the council after FlameFrags, what each does when he does, and the end of the
+ * Everyone who comes to the council with Wemmbu and FlameFrags, a cart done as TheobaldTheBird does it, and the end of the
  * Law's commander: the scenes' own side of it ({@link Cinema} has their cameras). Each has a part of
  * the field to himself and so many he may finish, spread over the battle. Server thread.
  */
@@ -31,9 +31,8 @@ final class Arrivals {
             Map.entry(Hero.Who.EGG, new Part(-58, -22, 15)), Map.entry(Hero.Who.LOMEDY, new Part(-60, 20, 15)),
             Map.entry(Hero.Who.MAPICC, new Part(-34, 48, 15)), Map.entry(Hero.Who.JADEN, new Part(-6, 58, 30)),
             Map.entry(Hero.Who.MINUTE, new Part(0, 0, 30))));
-    static final Hero.Who[] FIVE = {Hero.Who.ZAM, Hero.Who.SPOKE, Hero.Who.EGG, Hero.Who.LOMEDY, Hero.Who.MAPICC};
-    /** Where Theobald's cart goes, Jaden_Man comes down, minutetech dives, and the commander stands last. */
-    static final Vec3 CART = mid(57.5, -1.5), HOP = mid(-6, 58), DIVE = mid(0, 3), LAST = mid(52.5, 0.5);
+    /** Where Theobald's cart goes, and where the commander stands last: on the whole ground before the gate. */
+    static final Vec3 CART = mid(86.5, 8.5), LAST = mid(88.5, -7.5);
 
     private final Council council;
     private final Army law;
@@ -80,14 +79,22 @@ final class Arrivals {
         this.had.put(hero.who, hero.kills);
     }
 
-    /** All of them at once, already at it (the battle taken up again after the page was closed). */
-    void all(ServerLevel level, int age) {
+    /** All nine, in at the gate with the others. */
+    void come(ServerLevel level, Vec3 at) {
         for (Hero.Who who : PARTS.keySet()) {
-            if (who != Hero.Who.WEMMBU && who != Hero.Who.FLAME) {
-                this.loose(level, this.come(level, who, home(who), 90), age);
+            if (who != Hero.Who.WEMMBU && who != Hero.Who.FLAME && !this.here.containsKey(who)) {
+                this.come(level, who, at, 90);
             }
         }
-        this.commander(level, mid(70, 8));
+    }
+
+    /** How much of his own count each is to have, this round. */
+    double share = 1;
+
+    /** An even share of what's left, a little more of it as time goes on. */
+    void share(Hero hero, int kills, int gone, int all) {
+        Integer before = this.had.get(hero.who);
+        hero.most = (before == null ? hero.kills : before) + 1 + (int) ((double) kills * gone / all);
     }
 
     void commander(ServerLevel level, Vec3 at) {
@@ -105,7 +112,7 @@ final class Arrivals {
             return;
         }
         double gone = Mth.clamp((double) (age - from + 60) / Math.max(200, end - from - 200), 0.04, 1);
-        hero.most = before + Mth.ceil(part.kills * gone);
+        hero.most = before + Mth.ceil(part.kills * this.share * gone);
     }
 
     void clear(ServerLevel level) {
@@ -153,6 +160,22 @@ final class Arrivals {
         }
     }
 
+    /** A dozen behind the cart and to its far side: nobody between it and Theobald, or it and the camera. */
+    private void gang(ServerLevel level) {
+        ItemStack[] kit = MissionKit.lawKit(level, 1, 1, true);
+        this.law.focus = CART;
+        for (int i = 0; i < 12; i++) {
+            double a = Math.PI * (1.0 + (i % 6 - 0.6) * 0.105), r = 1.5 + i / 6 * 1.5 + i % 2 * 0.4;
+            Vec3 spot = CART.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+            Army.Man man = this.law.add(level, this.council.on(level, spot), -90, kit);
+            if (man != null) {
+                man.post = spot;
+                man.postYaw = -90 + i * 17 % 30 - 15;
+                this.knot.add(man);
+            }
+        }
+    }
+
     private void look(Hero hero, float yaw) {
         hero.setYRot(yaw);
         hero.setYHeadRot(yaw);
@@ -171,190 +194,42 @@ final class Arrivals {
             Council.pace(level, 20);
         }
         switch (scene) {
-            case Council.MORE -> this.more(level, shot, time);
-            case Council.BIRDS -> this.birds(level, shot, time);
-            case Council.FIVE -> this.five(level, shot, time);
-            case Council.JADEN -> this.jaden(level, shot, time);
-            case Council.MINUTE -> this.minute(level, shot, time);
+            case Council.BIRDS -> this.cart(level, shot, time);
             default -> this.slain(level, shot, time);
         }
     }
 
-    /** Seven hundred more, from every side, and the one who's brought them. */
-    private void more(ServerLevel level, int shot, int time) {
-        if (shot == 0 && time == 1) {
-            level.playSound(null, Council.MIDDLE.x, Council.MIDDLE.y, Council.MIDDLE.z, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 60.0F, 0.9F);
+    /**
+     * Theobald's cart, start to finish and slowly enough to follow: the rail, the TNT minecart on it, flint and
+     * steel to the ground between, and one bolt through the fire into it.
+     */
+    private void cart(ServerLevel level, int shot, int time) {
+        Vec3 stand = CART.add(5.6, 0, 0.2);
+        Hero theo = this.come(level, Hero.Who.THEO, stand, 90), parrot = this.come(level, Hero.Who.PARROT, stand.add(2.2, 0, 2.6), 90);
+        if (this.knot.isEmpty()) {
+            this.law.stage(level, CART.add(1, 0, 0), 15);
+            this.gang(level);
+            for (Hero one : new Hero[] {theo, parrot}) {
+                one.tidy(level);
+                one.mode = Hero.Mode.STILL;
+                one.setDeltaMovement(Vec3.ZERO);
+                one.setPos(this.council.on(level, one == theo ? stand : stand.add(2.2, 0, 2.6)));
+                this.look(one, 90);
+            }
+            theo.xbox(level, CART, 12, true);
         }
-        this.commander(level, mid(88, 4));
-        Hero g = this.god;
-        if (g != null && shot == 1) {
-            if (time == 1) {
-                this.law.stage(level, mid(80, 3), 13);
-                g.setPos(this.council.on(level, mid(86, 4)));
-            }
-            g.mode = Hero.Mode.WALK;
-            g.pace = 0.42;
-            g.going = this.council.on(level, mid(76, 4));
-        } else if (g != null && shot == 2 && time == 1) {
-            g.mode = Hero.Mode.STILL;
-            this.look(g, 90);
+        if (theo.mode != Hero.Mode.STILL) {
+            theo.mode = Hero.Mode.STILL;
         }
-    }
-
-    /** Parrot and Theobald: in at a run, a pearl, a crossbow, one cart, sixteen. */
-    private void birds(ServerLevel level, int shot, int time) {
-        Hero theo = this.come(level, Hero.Who.THEO, mid(92, -2), 90), parrot = this.come(level, Hero.Who.PARROT, mid(93.5, 1.4), 90);
-        if (shot == 0) {
-            if (time == 1) {
-                this.knot(level, CART, 22, 1.0);
-                this.law.stage(level, mid(68, 1), 17);
-                if (this.god != null) {
-                    this.god.setPos(this.council.on(level, mid(30, -8)));
-                    this.god.mode = Hero.Mode.STILL;
-                }
-            }
-            theo.mode = Hero.Mode.WALK;
-            theo.pace = 1;
-            theo.going = this.council.on(level, mid(74, -2));
-            parrot.mode = Hero.Mode.WALK;
-            parrot.pace = 1;
-            parrot.going = this.council.on(level, mid(75, 1.4));
-        } else if (shot == 1) {
-            if (time == 1) {
-                theo.setPos(this.council.on(level, mid(76, -2)));
-                parrot.setPos(this.council.on(level, mid(77, 1.4)));
-                theo.mode = Hero.Mode.STILL;
-                this.look(theo, 90);
-            }
-            if (time == 7) {
-                theo.pearl(level, mid(70.5, -1.6));
-            }
-        } else if (shot == 2) {
-            if (time == 1) {
-                theo.setPos(this.council.on(level, mid(70.5, -1.6)));
-                theo.mode = Hero.Mode.STILL;
-                parrot.mode = Hero.Mode.STILL;
-                this.look(theo, 90);
-            }
-            if (time == 7) {
-                theo.spills = 54;
-                theo.shoot(level, this.council.on(level, CART), 22, 16);
-            }
-            if (time == 17) {
-                this.slowly(level, 42);
-            }
-        } else if (shot == 4 && time == 1) {
+        if (shot == 2 && time == 12) {
+            theo.let();
+            this.slowly(level, 9);
+        }
+        if (shot == 3 && time == 1) {
+            Council.pace(level, 20);
             for (Army.Man man : this.knot) {
                 man.post = null;
             }
-            parrot.setPos(this.council.on(level, mid(66, 2.4)));
-            parrot.mode = Hero.Mode.WALK;
-            parrot.going = this.council.on(level, mid(48, 4));
-        }
-    }
-
-    /** Five of them, from five sides, each into somebody. */
-    private void five(ServerLevel level, int shot, int time) {
-        if (shot == 0) {
-            for (Hero.Who who : FIVE) {
-                Vec3 home = home(who), out = home.subtract(Council.MIDDLE).normalize().scale(17);
-                Hero hero = this.come(level, who, home.add(out), 0);
-                hero.mode = Hero.Mode.WALK;
-                hero.pace = 1;
-                hero.going = this.council.on(level, home);
-            }
-            return;
-        }
-        Hero hero = this.here.get(FIVE[Math.min(shot - 1, 4)]);
-        if (hero == null) {
-            return;
-        }
-        Vec3 home = this.council.on(level, home(hero.who));
-        if (time == 1) {
-            for (Army.Man man : this.knot) {
-                man.post = null;
-            }
-            this.knot.clear();
-            hero.setPos(home);
-            hero.setDeltaMovement(Vec3.ZERO);
-            hero.mode = Hero.Mode.STILL;
-            float yaw = (float) (Mth.atan2(Council.MIDDLE.z - home.z, Council.MIDDLE.x - home.x) * Mth.RAD_TO_DEG) - 90.0F;
-            this.look(hero, yaw);
-            Vec3 ahead = home.add(hero.getLookAngle().multiply(2.3, 0, 2.3));
-            Army.Fighter man = this.law.add(level, this.council.on(level, ahead), yaw + 180, MissionKit.lawKit(level, 1, 1, true));
-            this.law.focus = home;
-            if (man != null) {
-                man.post = ahead;
-                man.postYaw = yaw + 180;
-                this.knot.add(man);
-            }
-            this.law.stage(level, home, 6.5);
-        }
-        if (time == 9 || time == 17) {
-            if (!this.knot.isEmpty() && this.knot.get(0) instanceof Army.Fighter man) {
-                hero.slay(level, man, time == 17);
-            }
-        }
-        if (time == 26) {
-            hero.mode = Hero.Mode.FIGHT;
-            hero.home = home;
-        }
-    }
-
-    /** No wings: a wind charge, up, and down on six of them. */
-    private void jaden(ServerLevel level, int shot, int time) {
-        Vec3 from = HOP.add(1.5, 0, 9);
-        Hero j = this.come(level, Hero.Who.JADEN, from, 170);
-        if (shot == 0) {
-            if (time == 1) {
-                this.knot(level, HOP, 8, 1.0);
-                this.law.stage(level, HOP.add(3, 0, 3.5), 12);
-                j.splash = 5;
-            }
-            j.mode = Hero.Mode.STILL;
-            this.look(j, 170);
-        } else if (shot == 1) {
-            if (time == 1) {
-                j.leap(level, HOP);
-            }
-            if (time == 14) {
-                this.slowly(level, 20);
-            }
-        } else if (time == 1) {
-            j.mode = Hero.Mode.STILL;
-            j.land();
-        }
-    }
-
-    /** Rockets, a long way up, and straight down. */
-    private void minute(ServerLevel level, int shot, int time) {
-        Hero m = this.come(level, Hero.Who.MINUTE, mid(-70, -30), 0);
-        if (shot == 0) {
-            if (time == 1) {
-                m.setPos(mid(-66, -34).add(0, 34, 0));
-                m.mode = Hero.Mode.FIGHT;
-                m.home = DIVE;
-                m.soar(level, DIVE.add(0, 30, 0));
-                this.knot(level, DIVE, 13, 1.0);
-                this.law.stage(level, DIVE.add(3, 0, 2.5), 12);
-            }
-            m.going = DIVE.add(6, 30, 3);
-            m.soared = 40;
-        } else if (shot == 1) {
-            if (time == 1) {
-                m.setPos(DIVE.add(-1.5, 25, 0.5));
-                m.setDeltaMovement(0, -0.3, 0);
-                m.splash = 9;
-                m.fold();
-            }
-            if (time == 14) {
-                this.slowly(level, 18);
-            }
-        } else if (shot == 2 && time == 1) {
-            m.splash = 2;
-            m.soar(level, DIVE.add(20, 26, -14));
-        } else if (shot == 2) {
-            m.soared = 10;
         }
     }
 
@@ -415,23 +290,11 @@ final class Arrivals {
     void over(ServerLevel level, int scene, int age) {
         Council.pace(level, 20);
         switch (scene) {
-            case Council.MORE -> {
-                this.commander(level, mid(76, 4));
-                if (this.god != null) {
-                    this.god.mode = Hero.Mode.FIGHT;
-                }
-            }
             case Council.BIRDS -> {
-                this.loose(level, this.come(level, Hero.Who.THEO, mid(70, -2), 90), age);
-                this.loose(level, this.come(level, Hero.Who.PARROT, mid(64, 3), 90), age);
+                this.come(level, Hero.Who.THEO, CART.add(5.6, 0, 0), 90).unheld(level);
+                this.loose(level, this.come(level, Hero.Who.THEO, CART.add(5.6, 0, 0), 90), age);
+                this.loose(level, this.come(level, Hero.Who.PARROT, CART.add(8, 0, 2), 90), age);
             }
-            case Council.FIVE -> {
-                for (Hero.Who who : FIVE) {
-                    this.loose(level, this.come(level, who, home(who), 90), age);
-                }
-            }
-            case Council.JADEN -> this.loose(level, this.come(level, Hero.Who.JADEN, HOP, 90), age);
-            case Council.MINUTE -> this.loose(level, this.come(level, Hero.Who.MINUTE, DIVE, 90), age);
             default -> {
                 if (this.god != null) {
                     if (!this.god.doomed) {

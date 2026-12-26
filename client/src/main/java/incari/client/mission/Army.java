@@ -46,6 +46,8 @@ final class Army implements CityPerson.Watcher {
         boolean scatter;
         /** Room between them, as a part of the usual: 1 in a crowd, more for a few who keep their distance. */
         double room = 1;
+        /** They fight as players do indoors too: apples and all. */
+        boolean brave;
         /** They come no nearer than this to the player (a scene, or the moment before a fight). */
         double hold;
         /** Rings turn slowly, so the crowd never looks frozen. */
@@ -99,6 +101,14 @@ final class Army implements CityPerson.Watcher {
         boolean air;
         double vy;
         int guardFor;
+        /** How far off the floor a jump has him, and how long he's been in it (-1: not). */
+        double lift;
+        int jump = -1;
+        /** Ticks left of stepping back from a blow, and of an apple. */
+        int back;
+        int eat;
+        boolean ate;
+        ItemStack held = ItemStack.EMPTY;
 
         Fighter(CityPerson body, int id, boolean axe) {
             super(id);
@@ -145,6 +155,8 @@ final class Army implements CityPerson.Watcher {
     private double wide;
     private ItemStack[] kit = new ItemStack[0];
     private boolean changed;
+    /** Whom a scene has them all go for, wherever the unseen player is. */
+    @Nullable LivingEntity decoy;
     /** Fell so far, whoever did it. */
     int fallen;
     /** Told of each that falls, before its body goes. */
@@ -164,6 +176,32 @@ final class Army implements CityPerson.Watcher {
         Arrays.fill(this.head, -1);
     }
     long spent;
+    /** In netherite: the second round's. */
+    boolean great;
+    /** How high a side they get up, in the open: a jump, a block under them, another. */
+    static final double CLIMB = 4.2;
+
+    /** One of those nobody can see, but for the shield he's behind. */
+    boolean ghost(int id) {
+        return this.great && id % 8 == 3;
+    }
+
+    /** Side to side, in blocks: nobody stands still in a fight, and no two go together. */
+    static double strafe(int id, double t) {
+        return 1.5 * Math.sin(t * (0.075 + id % 7 * 0.008) + id * 2.399) + 0.9 * Math.sin(t * (0.031 + id % 5 * 0.004) + id * 1.37);
+    }
+
+    /** Anything from a half less to a half more, always the same for the same man. */
+    private static double loose(int seed) {
+        seed ^= seed >>> 15;
+        seed *= 0x2C1B3C6D;
+        return ((seed ^ seed >>> 13) & 1023) / 1023.0 - 0.5;
+    }
+
+    /** In and out of reach. */
+    static double lunge(int id, double t) {
+        return 0.9 * Math.sin(t * (0.055 + id % 6 * 0.007) + id * 0.77);
+    }
 
     Army(int firstSkin) {
         this.nextSkin = firstSkin;
@@ -215,11 +253,12 @@ final class Army implements CityPerson.Watcher {
         man.postYaw = one.postYaw;
         man.doom = one.doom;
         man.by = one.by;
+        man.jump = one.hop ? (this.tick + one.id * 7) % 12 : -1;
         this.changed = true;
     }
 
     private boolean fade(ServerLevel level, Fighter man) {
-        Extras.Extra one = this.extras.add(level, man.id, man.body.index, man.x(), man.y(), man.z(), man.body.getYRot());
+        Extras.Extra one = this.extras.add(level, man.id, man.body.index, man.x(), man.y() - man.lift, man.z(), man.body.getYRot());
         if (one == null) {
             return false;
         }
@@ -359,8 +398,9 @@ final class Army implements CityPerson.Watcher {
         CityPerson body = new CityPerson(level, CityPerson.Kind.SOLDIER, skin, this);
         Mission.introduce(body, Skins.people(this.real == Integer.MAX_VALUE ? skin : skin % FACES));
         body.setCustomName(Component.literal(Skins.name(skin)));
-        boolean axe = !kit[5].isEmpty() && id % 6 == 5;
-        for (int slot = 0; slot < 5; slot++) {
+        boolean ghost = this.ghost(id), axe = !ghost && !kit[5].isEmpty() && id % 6 == 5;
+        body.setInvisible(ghost);
+        for (int slot = 0; slot < 5 && !ghost; slot++) {
             body.setItemSlot(WORN[slot], kit[slot == 4 && axe ? 5 : slot].copy());
         }
         body.setItemSlot(EquipmentSlot.OFFHAND, kit[6].copy());
@@ -385,6 +425,7 @@ final class Army implements CityPerson.Watcher {
         Arrays.fill(this.head, -1);
         this.flows.forEach(Ground.Flow::clear);
         this.fallen = 0;
+        this.great = false;
     }
 
     // The watcher: the player's blows always count.
@@ -428,7 +469,9 @@ final class Army implements CityPerson.Watcher {
             return fell;
         }
         this.hunted.clear();
-        if (!player.isDeadOrDying()) {
+        if (this.decoy != null) {
+            this.hunted.add(this.decoy);
+        } else if (!player.isDeadOrDying()) {
             this.hunted.add(player);
         }
         for (Hero ally : allies) {
@@ -449,7 +492,9 @@ final class Army implements CityPerson.Watcher {
         if (this.tick % 10 == 1) {
             this.muster(level, player);
         }
-        this.cast(level, player, busy);
+        if (this.standing() < 5000 || (this.tick & 1) == 0) {
+            this.cast(level, player, busy);
+        }
         if (this.works != null && !busy) {
             this.build(level, player, this.works);
         }
@@ -485,6 +530,17 @@ final class Army implements CityPerson.Watcher {
         }
     }
 
+    /** Gone, without a word (nobody sees him go). */
+    void remove(Man man) {
+        if (man instanceof Extras.Extra one) {
+            this.extras.take(one);
+        } else if (man instanceof Fighter real) {
+            real.body.discard();
+            this.men.remove(real);
+        }
+        this.changed = true;
+    }
+
     /** How many are only waiting their turn to go. */
     int doomed() {
         int many = 0;
@@ -500,7 +556,7 @@ final class Army implements CityPerson.Watcher {
 
     /** Who goes after whom, and everyone's place in the ranks. */
     private void muster(ServerLevel level, ServerPlayer player) {
-        if (this.orders.scatter && this.standing() > 1500 && this.tick % 20 != 1) {
+        if (this.orders.scatter && this.standing() > 1500 && this.tick % (this.standing() > 5000 ? 30 : 20) != 1) {
             return;
         }
         if (this.orders.scatter) {
@@ -599,8 +655,9 @@ final class Army implements CityPerson.Watcher {
             // The rows are cut where the wall is, or behind him, so nobody has to run all the way round.
             double cut = Math.atan2(z - Council.MIDDLE.z, x - Council.MIDDLE.x);
             int row = 0;
-            for (double r = 5.5; i < pack.size() && r < 250; r += 2.5, row++) {
-                int round = Math.min(turns.length, (int) (Mth.TWO_PI * r / 2.2)), places = 0;
+            boolean tight = this.standing() > 5000;
+            for (double r = 5.5; i < pack.size() && r < 250; r += tight ? 2.0 : 2.5, row++) {
+                int round = Math.min(turns.length, (int) (Mth.TWO_PI * r / (tight ? 1.9 : 2.2))), places = 0;
                 for (int j = 0; j < round; j++) {
                     double turn = (j + (row & 1) * 0.5) * Mth.TWO_PI / round, px = x + Math.cos(cut + turn) * r, pz = z + Math.sin(cut + turn) * r;
                     if (this.onStage(px, pz) || !Bounds.in(px, pz) || Double.isNaN(this.ground.column(level, Mth.floor(px), Mth.floor(pz)))) {
@@ -625,8 +682,9 @@ final class Army implements CityPerson.Watcher {
                 for (int m = 0; m < many; m++) {
                     Man man = line.get(m);
                     man.rank = 20 + Math.min(row, 60);
-                    man.radius = r;
-                    man.angle = cut + turns[(int) ((long) m * places / many)];
+                    // No ranks: each a step or so out of line, his own way.
+                    man.radius = r + (tight ? 2.0 : 2.5) * loose(man.id * 0x9E3779B9);
+                    man.angle = cut + turns[(int) ((long) m * places / many)] + 1.9 * loose(man.id * 0x85EBCA6B) / r;
                 }
                 i += many;
             }
@@ -724,7 +782,7 @@ final class Army implements CityPerson.Watcher {
 
     private void act(ServerLevel level, ServerPlayer player, Fighter man, int index, boolean busy) {
         CityPerson body = man.body;
-        Vec3 me = body.position();
+        Vec3 me = body.position().subtract(0, man.lift, 0);
         // Thrown: flies as anything does, and lands.
         Vec3 thrown = body.getDeltaMovement();
         if (thrown.y > 0.05) {
@@ -732,6 +790,11 @@ final class Army implements CityPerson.Watcher {
             man.vy = Math.min(thrown.y, 1.4);
             body.setDeltaMovement(thrown.x, 0, thrown.z);
             thrown = body.getDeltaMovement();
+        }
+        if (man.air && man.lift > 0) {
+            me = body.position();
+            man.lift = 0;
+            man.jump = -1;
         }
         if (man.air) {
             this.fly(level, man, me, thrown);
@@ -770,10 +833,18 @@ final class Army implements CityPerson.Watcher {
         Vec3 post = man.post;
         if (post != null) {
             want = new Vec3(post.x - me.x, 0, post.z - me.z);
-            speed = 0.2;
+            speed = want.horizontalDistance() > 2.4 ? 0.29 : 0.2;
         } else {
             boolean level0 = Math.abs(prey.getY() - me.y) < 3.2;
-            double goalX = prey.getX() + Math.cos(man.angle) * man.radius - me.x, goalZ = prey.getZ() + Math.sin(man.angle) * man.radius - me.z;
+            double t = this.tick, round = man.radius + lunge(man.id, t) * (front ? 0.7 : 1), angle = man.angle + strafe(man.id, t) / Math.max(3, man.radius);
+            if (man.back > 0) {
+                man.back--;
+                round += 2.4;
+            }
+            if (man.eat > 0) {
+                round += 9;
+            }
+            double goalX = prey.getX() + Math.cos(angle) * round - me.x, goalZ = prey.getZ() + Math.sin(angle) * round - me.z;
             boolean near = flat < man.radius + 7 && level0;
             Ground.Flow flow = this.orders.open ? null : this.flows.get(Math.max(0, this.hunted.indexOf(prey)));
             boolean placeOpen = near && !Double.isNaN(this.ground.under(level, Mth.floor(me.x + goalX), Mth.floor(prey.getY() + 0.5), Mth.floor(me.z + goalZ)));
@@ -801,7 +872,7 @@ final class Army implements CityPerson.Watcher {
         }
         double run = Math.min(speed * step, length);
         if (!front && post == null && man.rank != 99 && flat < man.radius + 3 && length < 3) {
-            run = Math.min(run, 0.13 * step); // in the ring: side steps, not a sprint
+            run = Math.min(run, (man.eat > 0 ? 0.1 : 0.19) * step); // in among them: side to side, not a sprint
         }
         double wx = walking ? want.x / length * run : 0, wz = walking ? want.z / length * run : 0;
         // Room between them.
@@ -839,12 +910,32 @@ final class Army implements CityPerson.Watcher {
         if (this.orders.open && floor == me.y && (this.tick + index) % 8 == 0) {
             floor = this.floor(level, Mth.floor(x), cy, Mth.floor(z)); // blown from under him
         }
-        double y = Double.isNaN(floor) ? me.y : Mth.clamp(floor, me.y - 0.6, me.y + 0.45);
-        if (x != me.x || y != me.y || z != me.z) {
-            body.setPos(x, y, z);
+        if (this.orders.open && !Double.isNaN(floor) && me.y - floor > 1.3) {
+            // Over an edge: off it he jumps.
+            man.air = true;
+            man.vy = 0.36;
+            body.setDeltaMovement((x - me.x) / step, 0, (z - me.z) / step);
+            body.setPos(me.x, me.y + man.lift, me.z);
+            man.lift = 0;
+            man.jump = -1;
+            return;
         }
-        body.setSprinting(walking && run > 0.2);
-        boolean ahead = this.orders.scatter && man.rank == 99 && walking && post == null;
+        double y = Double.isNaN(floor) ? me.y : Mth.clamp(floor, me.y - 0.6, me.y + 0.45);
+        boolean sprint = walking && run > 0.2 * step;
+        this.jump(level, man, prey, sprint && length > 4.5 && post == null, front && !busy, (int) step);
+        y += man.lift;
+        if (x != me.x || y != me.y + man.lift || z != me.z || man.jump >= 0) {
+            body.setPos(x, y, z);
+            body.setOnGround(man.lift == 0);
+        }
+        body.setSprinting(sprint);
+        if (this.eats(level, man, front)) {
+            float away = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+            body.setYRot(Mth.approachDegrees(body.getYRot(), away, 30));
+            body.setYHeadRot(body.getYRot());
+            return;
+        }
+        boolean ahead = walking && post == null && (this.orders.scatter && man.rank == 99 || sprint && length > 9);
         float yaw = post != null && !walking ? man.postYaw : (float) (Mth.atan2(ahead ? wz : dz, ahead ? wx : dx) * Mth.RAD_TO_DEG) - 90.0F;
         float turned = Mth.approachDegrees(body.getYRot(), yaw, 30);
         body.setYRot(turned);
@@ -866,6 +957,56 @@ final class Army implements CityPerson.Watcher {
             return;
         }
         this.strike(level, player, man, prey);
+    }
+
+    /** A player's jump, tick by tick: 1.25 up and down again in twelve. */
+    private static final double[] JUMP = {0.42, 0.75, 1.0, 1.17, 1.25, 1.25, 1.17, 1.02, 0.79, 0.49, 0.12, 0};
+
+    /** Sprinting, he jumps as he goes; in reach, he jumps so as to come down as he strikes. */
+    private void jump(ServerLevel level, Fighter man, LivingEntity prey, boolean sprint, boolean front, int step) {
+        if (man.jump < 0) {
+            boolean go = sprint ? man.id % 9 != 0 || this.tick / 50 % 2 == 0
+                    : front ? man.cooldown == 8 && man.id % 4 != 3 && man.off(prey.position()) < 25 : Math.floorMod(this.tick + man.id * 37, 100) < step;
+            if (!go || man.eat > 0 || man.climb != 0) {
+                man.lift = 0;
+                return;
+            }
+        }
+        man.jump += step;
+        if (man.jump >= JUMP.length) {
+            man.jump = -1;
+            man.lift = 0;
+        } else {
+            net.minecraft.core.BlockPos head = net.minecraft.core.BlockPos.containing(man.x(), man.y() - man.lift + 2 + JUMP[man.jump], man.z());
+            man.lift = GridPath.open(level, head) ? JUMP[man.jump] : 0;
+        }
+    }
+
+    /** Badly hurt: back out of it, an apple, and in again. Once each, and not everybody. */
+    private boolean eats(ServerLevel level, Fighter man, boolean front) {
+        CityPerson body = man.body;
+        if (man.eat == 0) {
+            if (man.ate || man.id % 3 != 0 || !this.orders.scatter && !this.orders.brave || body.getHealth() > body.getMaxHealth() * 0.5F || man.doom > 0) {
+                return false;
+            }
+            man.ate = true;
+            man.eat = 44;
+            man.held = body.getMainHandItem();
+            body.stopUsingItem();
+            body.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE));
+            return true;
+        }
+        man.eat--;
+        if (man.eat == 33) {
+            body.startUsingItem(InteractionHand.MAIN_HAND);
+        }
+        if (man.eat == 1) {
+            body.stopUsingItem();
+            body.setItemSlot(EquipmentSlot.MAINHAND, man.held);
+            body.heal(8);
+            level.playSound(null, body.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.HOSTILE, 0.6F, 1.0F);
+        }
+        return true;
     }
 
     /**
@@ -979,7 +1120,7 @@ final class Army implements CityPerson.Watcher {
             return this.ground.under(level, x, y, z);
         }
         double floor = this.ground.column(level, x, z);
-        return floor - y > 2.6 ? Double.NaN : floor;
+        return floor - y > CLIMB ? Double.NaN : floor;
     }
 
     private void fly(ServerLevel level, Fighter man, Vec3 me, Vec3 thrown) {
@@ -1035,6 +1176,11 @@ final class Army implements CityPerson.Watcher {
             }
         }
         boolean hit = prey.hurtServer(level, level.damageSources().mobAttack(body), this.orders.damage);
+        man.back = 6 + random.nextInt(9); // hit, and out again
+        if (hit && man.jump > 6) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, prey.getX(), prey.getY() + 1.1, prey.getZ(), 9, 0.25, 0.4, 0.25, 0.25);
+            level.playSound(null, body.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 0.6F, 1.0F);
+        }
         level.playSound(null, body.blockPosition(), hit ? SoundEvents.PLAYER_ATTACK_STRONG : SoundEvents.PLAYER_ATTACK_NODAMAGE,
                 SoundSource.HOSTILE, 0.6F, 1.0F);
     }
@@ -1052,6 +1198,19 @@ final class Army implements CityPerson.Watcher {
             }
         }
         return best;
+    }
+
+    /** Where the nearest of them all is, however far. */
+    @Nullable Vec3 closest(Vec3 to) {
+        Man best = null;
+        double near = Double.MAX_VALUE;
+        for (Man man : this.everyone()) {
+            if (man.off(to) < near) {
+                near = man.off(to);
+                best = man;
+            }
+        }
+        return best == null ? null : new Vec3(best.x(), best.y(), best.z());
     }
 
     /** How far off the nearest of them all is, up to a distance. */

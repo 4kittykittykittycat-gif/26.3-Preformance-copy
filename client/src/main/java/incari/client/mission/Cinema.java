@@ -35,7 +35,7 @@ public final class Cinema {
 
     /** Whether whoever a fixed shot opens on has got to where it looks (only the few that open on someone arriving). */
     static boolean there(Shot shot) {
-        String who = shot == PAIR.shots[1] || shot == PAIR.shots[2] ? "TheobaldTheBird" : shot == CHARGE.shots[0] ? "Jaden_Man" : null;
+        String who = null;
         if (who == null || shot == arrived) {
             return true;
         }
@@ -154,20 +154,20 @@ public final class Cinema {
         "Get to the northern council. Everybody\u2019s meeting us there. This ends today.",
     }, "", false, false);
 
-    /** Mission 04's opening. */
+    /** Mission 04's opening: all twelve of them in at the gate together, and what's waiting. */
     static final Script SUMMIT = new Script(new Shot[] {
-        new Shot(0.0, 6.4, snow(760, 175, 300), snow(620, 96, 290), snow(280, 62, 286), snow(300, 40, 286)),
-        new Shot(6.4, 11.4, snow(548, 30, 318), snow(538, 21, 304), snow(400, 8, 286), snow(400, 8, 286)),
-        new Shot(11.4, 17.6, snow(526.4, 8.9, 288.6), snow(525.0, 8.8, 287.8), snow(521.5, 8.5, 286), snow(521.5, 8.5, 286)),
-        new Shot(17.6, 22.0, snow(357.0, 9.0, 289.0), snow(355.6, 8.8, 288.0), snow(352, 8.6, 286), snow(352, 8.6, 286)),
-        new Shot(22.0, 26.4, snow(531.0, 11.0, 291.0), snow(533.0, 12.6, 292.5), snow(516, 8.4, 285), snow(490, 8.0, 283)),
-    }, 26.4, 27.8, new double[][] {{0.4, 6.1}, {6.6, 11.2}, {11.7, 14.3}, {14.6, 17.4}, {17.8, 21.8}, {22.2, 26.2}}, new String[] {
-        "The northern council. The Law\u2019s whole army is here. So is LettuceK.",
-        "Relax. Everyone\u2019s meeting us. Big army. Huge. They\u2019ll be standing right behind you.",
-        "...",
-        "Uhh. Okay. So everyone else was supposed to be here by now.",
-        "LettuceK|FOUR THOUSAND of us, and one of you. Did your friends get lost?",
-        "New plan! Hold them off. One minute. You\u2019ll be FINE. Probably.",
+        new Shot(0.0, 5.6, snow(700, 120, 318), snow(622, 52, 300), snow(380, 40, 286), snow(540, 8, 286)),
+        new Shot(5.6, 11.0, by(-6.4, 0.7, 2.4), by(-5.0, 1.3, -2.2), by(1, 1.0, 0), by(1.5, 1.2, 0), "Wemmbu"),
+        new Shot(11.0, 15.6, snow(531.5, 9.4, 290.5), snow(534.0, 16.5, 290.0), snow(505, 9.0, 285), snow(430, 5.0, 286)),
+        new Shot(15.6, 20.4, snow(323.6, 33.2, 285.4), snow(322.6, 33.6, 284.4), snow(319.4, 33.4, 282.6), snow(319.4, 33.5, 282.6)),
+        new Shot(20.4, 24.6, snow(515.8, 8.2, 276.0), snow(515.8, 8.8, 296.0), snow(521.5, 8.5, 279.0), snow(521.5, 8.6, 293.0)),
+    }, 24.6, 24.61, new double[][] {{0.4, 5.4}, {5.9, 10.8}, {11.3, 15.4}, {15.9, 20.2}, {20.7, 22.4}, {22.6, 24.5}}, new String[] {
+        "The northern council. The Law\u2019s whole army\u2019s in there. And this time nobody\u2019s late.",
+        "Wemmbu|Everybody stay together. Nobody dies. That\u2019s the plan, that\u2019s the WHOLE plan.",
+        "FlameFrags|That is... a lot of diamond armor.",
+        "LettuceK|Three thousand of us. And you brought, what, TWELVE?",
+        "ParrotX2|Is he counting us?",
+        "Wemmbu|Watch the sky.",
     }, "THE NORTHERN COUNCIL");
 
     private static double strike(int shot) {
@@ -185,49 +185,44 @@ public final class Cinema {
         new Shot(strike(7), strike(8), mid(6, 78, 8), mid(2, 84, 14), mid(20, 0, -34), mid(20, 0, -35)),
         new Shot(strike(8), 21.6, mid(96, 30, 34), mid(92, 58, -34), mid(0, 0, 0), mid(-4, 0, 0)),
     }, 21.6, 21.61, new double[][] {{0.6, 3.8}, {4.4, 6.8}, {8.95, 9.45}, {11.6, 12.25}, {18.0, 21.4}}, new String[] {
-        "Wemmbu|HEYYY! You might want to MOVE!",
+        "Wemmbu|HEYYY! Lettuce! LOOK UP!",
         "Wemmbu|Orbital strike. Away.",
         "Wemmbu|Two.",
         "Wemmbu|Three.",
-        "THAT\u2019S what I was waiting for! ...I totally planned that.",
-    }, "", false, false);
-
-    /** Where FlameFrags's cart goes off, from the middle. */
-    private static final double CART = 75.5;
-
-    private static final Script FLAMES = new Script(new Shot[] {
-        new Shot(0.0, 3.6, by(-5.2, 0.6, -2.2), by(-2.9, 1.2, -1.2), by(0, 1.1, 0), by(0, 1.25, 0), "FlameFrags"),
-        new Shot(3.6, 6.3, by(-2.6, 1.0, 1.9), by(-2.2, 1.3, 1.5), by(0, 1.4, 0), by(0, 1.6, 0), "FlameFrags"),
-        new Shot(6.3, 8.5, mid(CART + 2.4, 0.8, 1.9), mid(CART + 1.7, 0.75, 1.2), mid(CART - 0.4, 1.9, -3.0), mid(CART - 0.3, 1.0, -3.0)),
-        new Shot(8.5, 12.4, mid(CART + 3, 2.2, 13), mid(CART + 5, 3.4, 11.5), mid(CART - 1, 1.6, 0), mid(CART - 1.5, 2.6, 0)),
-        new Shot(12.4, 16.4, mid(CART + 16, 5.5, 3), mid(CART + 19, 11, 4), mid(CART, 1.5, 0), mid(0, -2, 0)),
-    }, 16.4, 17.6, new double[][] {{0.4, 3.4}, {3.8, 6.2}, {10.2, 12.3}, {12.7, 16.2}}, new String[] {
-        "FlameFrags|You two started without me?",
-        "FlameFrags|Carts are loaded. Bow\u2019s lit. Watch this.",
-        "FlameFrags|That\u2019s ten.",
-        "Wemmbu|That\u2019s SIX hundred. Only thirty-four hundred to go. Let\u2019s GO!",
+        "Six hundred, gone. GO GO GO, before they get up!",
     }, "", false, false);
 
     private static Vec3 end(double x, double y, double z) {
         return Council.FINALE.add(x, y, z);
     }
 
+    /** Ten left. LettuceK runs for the gate, and everybody's already standing in it. */
     private static final Script YIELD = new Script(new Shot[] {
-        new Shot(0.0, 5.6, end(2.4, 2.4, 6.8), end(1.4, 2.0, 5.4), end(-9, 1.6, 0), end(-1, 1.6, 0)),
-        new Shot(5.6, 9.4, end(2.6, 1.8, 2.2), end(2.2, 1.7, 1.8), end(-1.5, 1.5, 0), end(0, 1.5, 0)),
-    }, 9.4, 10.4, new double[][] {{0.5, 5.2}, {5.9, 9.2}}, new String[] {
-        "LettuceK|Enough! ENOUGH! Weapons down, all of you!",
-        "LettuceK|...Fine. You win. THIS time.",
+        new Shot(0.0, 3.8, by(5.6, 0.7, 2.6), by(4.4, 1.2, 1.9), by(0, 1.0, 0), by(-0.5, 1.1, 0), "LettuceK"),
+        new Shot(3.8, 8.0, end(-4.6, 2.5, -2.1), end(-3.4, 2.2, -1.5), end(4, 1.4, 0.4), end(5, 1.3, 0.2)),
+        new Shot(8.0, 12.0, end(2.6, 1.7, 1.5), end(2.2, 1.65, 1.1), end(0, 1.5, 0), end(-0.4, 1.5, 0)),
+        new Shot(12.0, 18.6, end(2.2, 2.6, 6.2), end(-0.6, 2.0, 7.0), end(-3.6, 1.0, 0), end(-5.4, 0.8, -0.4)),
+        new Shot(18.6, 23.6, end(2.4, 1.3, -1.6), end(1.75, 1.5, -1.1), end(0, 1.5, 0), end(0, 1.45, 0)),
+        new Shot(23.6, 27.2, end(5.7, 1.7, 0.7), end(5.3, 1.65, 1.1), end(4.4, 1.5, 3.2), end(4.4, 1.55, 3.2)),
+    }, 27.2, 28.4, new double[][] {{0.2, 3.6}, {4.2, 7.8}, {8.4, 11.8}, {12.8, 18.4}, {19.4, 23.4}, {23.9, 27.1}}, new String[] {
+        "Ten left! And LettuceK\u2019s running. He\u2019s going for the GATE!",
+        "Wemmbu|Going somewhere?",
+        "LettuceK|...What are you all standing there for? GET them!",
+        "Law captain|There were eleven thousand of us this morning. No. Swords down.",
+        "LettuceK|...Fine. Fine! You win.",
+        "Wemmbu|He\u2019s all yours. Go on. You earned it.",
     }, "", false, false);
 
     private static final Script TAKEN = new Script(new Shot[] {
         new Shot(0.0, 7.6, end(3.3, 1.9, 2.1), end(2.8, 1.7, 1.7), end(0.3, 1.3, -0.4), end(0.2, 1.2, -0.3)),
-        new Shot(7.6, 12.6, by(2.6, 1.1, -4.6), by(4.6, 2.4, -5.6), by(0, 1.2, 0), by(0, 1.2, 0.6), "LettuceK"),
-        new Shot(12.6, 21.6, end(7.4, 1.75, 2.2), end(6.7, 1.65, 2.4), end(4.4, 1.55, 3.2), end(4.4, 1.55, 3.2)),
-    }, 21.6, 22.6, new double[][] {{0.5, 3.6}, {4.2, 7.4}, {8.0, 12.2}, {12.9, 16.0}, {16.2, 18.2}, {18.4, 21.8}}, new String[] {
+        new Shot(7.6, 13.0, by(2.6, 1.1, -4.6), by(4.6, 2.4, -5.6), by(0, 1.2, 0), by(0, 1.2, 0.6), "LettuceK"),
+        new Shot(13.0, 18.6, end(-3.4, 1.4, 5.6), end(-6.4, 4.6, 3.4), end(9, 1.8, 0), end(10, 2.6, 0)),
+        new Shot(18.6, 27.8, end(7.4, 1.75, 2.2), end(6.7, 1.65, 2.4), end(4.4, 1.55, 3.2), end(4.4, 1.55, 3.2)),
+    }, 27.8, 28.8, new double[][] {{0.5, 3.6}, {4.2, 7.4}, {8.0, 12.6}, {13.4, 18.2}, {18.9, 22.0}, {22.2, 24.2}, {24.4, 28.0}}, new String[] {
         "FlameFrags|Armor. All of it. On the floor.",
         "LettuceK|You\u2019re joking. ...You\u2019re not joking.",
         "FlameFrags|Walk. Nice and slow.",
+        "ParrotX2|WE DID IT! WE ACTUALLY DID IT!",
         "Wemmbu|You came down into that hole for me. Nobody does that.",
         "Wemmbu|So. Thank you. Seriously.",
         "Wemmbu|But your journey\u2019s not over. Not even close.",
@@ -245,64 +240,16 @@ public final class Cinema {
         return spot.add(x, y, z);
     }
 
-    /** Seven hundred more, and TheG0DofWar. */
-    static final Script SENT = new Script(new Shot[] {
-        new Shot(0.0, 4.2, mid(20, 46, 60), mid(4, 30, 40), mid(6, 0, 0), mid(30, 0, -20)),
-        new Shot(4.2, 7.4, by(-4.6, 0.5, -1.6), by(-3.0, 1.0, -1.1), by(0, 1.2, 0), by(0, 1.35, 0), "TheG0DofWar"),
-        new Shot(7.4, 10.4, by(2.6, 2.3, 1.7), by(4.4, 4.0, 2.6), by(-8, 1.0, 0), by(-40, 0, 0), "TheG0DofWar"),
-    }, 10.4, 10.41, new double[][] {{0.5, 4.0}, {4.5, 7.2}, {7.6, 10.2}}, new String[] {
-        "Wemmbu|All that, and it didn\u2019t even make a DENT?",
-        "TheG0DofWar|I turn my back for five minutes.",
-        "TheG0DofWar|Nobody walks out of this circle. Nobody!",
-    }, "", false, false);
-
-    /** ParrotX2 and TheobaldTheBird. */
+    /** A TNT minecart, fire, and a bolt through the one into the other. */
     private static final Script PAIR = new Script(new Shot[] {
-        new Shot(0.0, 3.4, by(-6.2, 1.0, 5.4), by(-5.0, 1.3, 4.4), by(0.6, 1.1, 1.6), by(0.6, 1.2, 1.6), "TheobaldTheBird"),
-        new Shot(3.4, 5.2, mid(70.5, 1.5, -8.6), mid(71.5, 1.9, -7.6), mid(75.0, 1.3, -1.8), mid(71.5, 1.2, -1.6)),
-        new Shot(5.2, 7.1, mid(68.2, 1.3, 0.7), mid(68.6, 1.5, 0.3), mid(70.5, 1.5, -1.6), mid(70.5, 1.6, -1.6)),
-        new Shot(7.1, 11.4, mid(61, 1.6, 10.5), mid(62.5, 2.8, 9), mid(57.5, 2.2, -1.5), mid(57.5, 4.0, -1.5)),
-        new Shot(11.4, 15.6, mid(61.5, 0.7, 5.6), mid(60, 0.6, 6.4), mid(58, 4.6, 0), mid(55, 1.6, 3)),
-    }, 15.6, 16.8, new double[][] {{0.3, 3.2}, {3.5, 5.1}, {5.4, 7.0}, {8.8, 11.2}, {11.6, 15.2}}, new String[] {
-        "ParrotX2|Did we miss it? Tell me we didn\u2019t miss it.",
-        "TheobaldTheBird|Pearl\u2019s out. Keep up!",
-        "TheobaldTheBird|One cart. Watch.",
-        "ParrotX2|SIXTEEN? In ONE cart?!",
-        "TheobaldTheBird|And look at all that loot.",
-    }, "", false, false);
-
-    private static final Script QUINTET = new Script(new Shot[] {
-        new Shot(0.0, 3.2, mid(0, 40, 6), mid(0, 27, 3), mid(-26, 0, -20), mid(-34, 0, 0)),
-        new Shot(3.2, 4.8, by(-2.6, 1.0, 2.2), by(-2.0, 1.4, 1.8), by(0, 1.25, 0), by(0.3, 1.25, 0.3), "PrinceZam"),
-        new Shot(4.8, 6.4, by(2.8, 1.8, -1.6), by(2.2, 1.3, -1.9), by(0, 1.25, 0), by(0.3, 1.25, 0.3), "SpokeIsHere"),
-        new Shot(6.4, 8.0, by(1.6, 0.6, 2.9), by(1.9, 1.0, 2.3), by(0, 1.25, 0), by(0.3, 1.25, 0), "Eggchan"),
-        new Shot(8.0, 9.6, by(1.8, 2.0, 2.4), by(2.2, 1.4, 2.0), by(0, 1.25, 0), by(0.3, 1.25, 0), "Lomedy"),
-        new Shot(9.6, 11.4, by(2.9, 0.8, 0.8), by(2.3, 1.2, 1.4), by(0, 1.25, 0), by(0.3, 1.25, -0.3), "Mapicc"),
-    }, 11.4, 12.6, new double[][] {{0.3, 3.1}, {3.3, 4.7}, {4.9, 6.3}, {6.5, 7.9}, {8.1, 9.5}, {9.7, 11.3}}, new String[] {
-        "Wait. Is that... all FIVE of them?",
-        "PrinceZam|Sorry. Traffic.",
-        "SpokeIsHere|Spoke is here.",
-        "Eggchan|Eyes on you!",
-        "Lomedy|Which one\u2019s next?",
-        "Mapicc|Oh, this is going to be FUN.",
-    }, "", false, false);
-
-    private static final Script CHARGE = new Script(new Shot[] {
-        new Shot(0.0, 1.9, near(Arrivals.HOP, 3.6, 0.5, 6.6), near(Arrivals.HOP, 3.3, 0.8, 6.9), near(Arrivals.HOP, 1.5, 1.3, 9), near(Arrivals.HOP, 1.5, 1.4, 9)),
-        new Shot(1.9, 5.6, near(Arrivals.HOP, 10, 1.4, 4), near(Arrivals.HOP, 8.5, 2.2, 5), near(Arrivals.HOP, 0.5, 5.0, 4), near(Arrivals.HOP, 0, 1.6, 0)),
-        new Shot(5.6, 7.8, by(-2.4, 0.9, 2.2), by(-2.0, 1.4, 1.8), by(0, 1.3, 0), by(0, 1.4, 0), "Jaden_Man"),
-    }, 7.8, 9.0, new double[][] {{0.2, 1.8}, {5.7, 7.7}}, new String[] {
-        "Jaden_Man|Who needs wings?",
-        "Jaden_Man|Next.",
-    }, "", false, false);
-
-    private static final Script ROCKET = new Script(new Shot[] {
-        new Shot(0.0, 3.4, by(-4.5, 1.4, 3.6), by(3.6, 2.2, 3.4), by(0, 0.4, 0), by(4, 0, 2), "minutetech"),
-        new Shot(3.4, 7.4, near(Arrivals.DIVE, 9.5, 1.3, 6.5), near(Arrivals.DIVE, 8, 2.0, 7), near(Arrivals.DIVE, -1, 14, 0), near(Arrivals.DIVE, 0, 1.6, 0)),
-        new Shot(7.4, 10.0, near(Arrivals.DIVE, 6, 1.2, 6), near(Arrivals.DIVE, 7, 1.8, 8), near(Arrivals.DIVE, 0, 3, 0), near(Arrivals.DIVE, 8, 16, -5)),
-    }, 10.0, 11.2, new double[][] {{0.3, 3.2}, {7.6, 9.8}}, new String[] {
-        "minutetech|You guys might want to look up.",
-        "Who IS that?!",
+        new Shot(0.0, 3.1, near(Arrivals.CART, 3.4, 1.0, 4.2), near(Arrivals.CART, 2.6, 1.2, 4.6), near(Arrivals.CART, 3.4, 0.9, 0.1), near(Arrivals.CART, 2.6, 0.9, 0.1)),
+        new Shot(3.1, 5.6, near(Arrivals.CART, 7.4, 2.3, 1.5), near(Arrivals.CART, 7.1, 2.1, 1.3), near(Arrivals.CART, 1.6, 0.6, 0), near(Arrivals.CART, 1.0, 0.7, 0)),
+        new Shot(5.6, 7.8, near(Arrivals.CART, 2.6, 1.1, 3.6), near(Arrivals.CART, 2.2, 1.1, 3.4), near(Arrivals.CART, 2.6, 0.9, 0), near(Arrivals.CART, 1.0, 1.0, 0)),
+        new Shot(7.8, 11.0, near(Arrivals.CART, 11.5, 2.4, 6.5), near(Arrivals.CART, 13, 3.6, 6), near(Arrivals.CART, 0, 2.6, 0), near(Arrivals.CART, 0, 1.4, 0)),
+    }, 11.0, 12.2, new double[][] {{0.3, 2.9}, {3.3, 5.4}, {8.2, 10.8}}, new String[] {
+        "TheobaldTheBird|Rail. Cart.",
+        "TheobaldTheBird|Fire. And one through it.",
+        "ParrotX2|Do that AGAIN!",
     }, "", false, false);
 
     private static final Script SLIMED = new Script(new Shot[] {
@@ -317,8 +264,38 @@ public final class Cinema {
         "minutetech|Slimed.",
     }, "", false, false);
 
+    private static Vec3 wall(double angle, double out, double y) {
+        double a = angle * Mth.DEG_TO_RAD;
+        return snow(412 + Math.cos(a) * out, y, 286 + Math.sin(a) * out);
+    }
+
+    /** "Turn around." */
+    static final Script PARLEY = new Script(new Shot[] {
+        new Shot(0.0, 5.4, snow(356, 9.4, 292.5), snow(350.5, 9.0, 290.0), snow(322, 21.0, 285), snow(320, 24.0, 285)),
+        new Shot(5.4, 9.6, snow(324.6, 32.6, 285.2), snow(323.4, 33.0, 284.6), snow(319.4, 33.3, 282.6), snow(319.4, 33.4, 282.6)),
+        new Shot(9.6, 13.4, snow(334.9, 8.1, 282.2), snow(335.4, 8.3, 282.7), snow(337.9, 8.5, 284.25), snow(337.9, 8.6, 284.25)),
+        new Shot(13.4, 17.2, snow(323.8, 32.4, 291.0), snow(322.6, 33.2, 290.0), snow(319.4, 33.4, 288.4), snow(319.4, 33.5, 288.4)),
+        new Shot(17.2, 21.6, snow(346.2, 8.0, 281.5), snow(347.0, 9.2, 285.0), snow(338.5, 8.6, 286), snow(338.0, 8.4, 286)),
+        new Shot(21.6, 27.2, wall(27.0, 158.6, 24.4), wall(23.6, 158.8, 24.0), wall(18.0, 165.5, 20.4), wall(12, 165.5, 20.6)),
+        new Shot(27.2, 32.0, wall(-34, 153, 27), wall(-50, 151, 25), wall(-46, 164, 20), wall(-62, 164, 20)),
+        new Shot(32.0, 37.6, snow(500, 24, 262), snow(470, 40, 312), wall(8, 162, 19), wall(38, 162, 15)),
+        new Shot(37.6, 42.6, wall(44, 142, 7), wall(42, 137, 9), wall(48, 164, 16), wall(46, 158, 9)),
+        new Shot(42.6, 50.2, snow(548, 74, 384), snow(476, 56, 362), snow(500, 5, 325), snow(440, 5, 290)),
+        new Shot(50.2, 55.0, snow(331.5, 10.4, 289.0), snow(329.5, 12.4, 287.5), snow(380, 7.5, 286), snow(470, 6, 286)),
+    }, 55.0, 56.4, new double[][] {{0.4, 5.2}, {5.7, 9.4}, {9.9, 13.2}, {14.2, 17.0}, {18.8, 21.4}, {32.4, 37.2}, {38.4, 42.2}, {43.0, 49.6}, {50.5, 54.8}}, new String[] {
+        "LettuceK|Three thousand. You went through THREE THOUSAND of them.",
+        "LettuceK|...You know what? Good warm-up.",
+        "Wemmbu|Warm-up? Lettuce, there\u2019s nobody LEFT.",
+        "TheG0DofWar|Turn around.",
+        "FlameFrags|...I don\u2019t see anyone.",
+        "LettuceK|Eight thousand. All netherite. All for you.",
+        "TheG0DofWar|TAKE THEM!",
+        "They\u2019re coming off the WALL! Off ALL of it!",
+        "Wemmbu|Okay. THAT\u2019S an army. ...I\u2019m going to need every rod I\u2019ve got.",
+    }, "", false, false);
+
     /** Every scene by its number, as the server asks for it. */
-    static final Script[] SCENES = {OUTPOST, CITY, JAIL, FREED, AWAY, SUMMIT, STRIKE, FLAMES, YIELD, TAKEN, CORDON, SENT, PAIR, QUINTET, CHARGE, ROCKET, SLIMED};
+    static final Script[] SCENES = {OUTPOST, CITY, JAIL, FREED, AWAY, SUMMIT, STRIKE, STRIKE, YIELD, TAKEN, CORDON, SLIMED, PAIR, SLIMED, SLIMED, SLIMED, SLIMED, PARLEY};
 
     private static Script script = OUTPOST;
 

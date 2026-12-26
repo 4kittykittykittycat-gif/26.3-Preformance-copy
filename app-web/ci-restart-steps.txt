@@ -346,78 +346,76 @@ shot:build/ci-shots/98l-free.png
 until:!!document.querySelector('[data-next=continue]')
 sleep:900
 shot:build/ci-shots/98m-passed.png
-# Mission 04, The Northern Council, on from the card: the opening, eight hundred to one, the three strikes, the battle, the end.
+# Mission 04, The Northern Council, on from the card: in at the gate, the three strikes, the first round, the talk, eight thousand off the wall, the end.
 eval:document.querySelector('[data-next=continue]').click()
 wait:.*\[Unstable\] Mission 04: M4_BRIEF.*
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('whole army is here') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('nobody') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:2500
 shot:build/ci-shots/99a-council.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Hold them off') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Everybody stay') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/99b-arrive.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Three thousand') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1200
-shot:build/ci-shots/99b-alone.png
-until:!JSON.parse(window.__unstable.lastHud || '{}').cine
-until:/^\d:\d\d$/.test(JSON.parse(window.__unstable.lastHud || '{}').timer || '')
-sleep:9000
-shot:build/ci-shots/99c-eight-hundred.png
-eval:window.__f = 0; window.__t = performance.now(); (function n() { window.__f++; requestAnimationFrame(n); })(); 'counting'
-sleep:6000
-eval:'four thousand men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
-eval:window.__unstable.dev('unstable dev chapter 4 10')
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('want to MOVE') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+shot:build/ci-shots/99b-lettuce.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('LOOK UP') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1200
 shot:build/ci-shots/99d-wemmbu.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Away') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1500
 shot:build/ci-shots/99e-rod.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Two')
-sleep:1500
-shot:build/ci-shots/99f-second.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Three')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Three.')
 sleep:1500
 shot:build/ci-shots/99f-third.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('waiting for') && !JSON.parse(window.__unstable.lastHud || '{}').fade
-sleep:300
-shot:build/ci-shots/99g-strike.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('gone. GO') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1500
 shot:build/ci-shots/99g-crater.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('without me') && !JSON.parse(window.__unstable.lastHud || '{}').fade
-sleep:2200
-shot:build/ci-shots/99h-flame.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Watch this')
-sleep:3000
-shot:build/ci-shots/99h-insta-cart.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('ten')
-shot:build/ci-shots/99h-ten.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('hundred to go')
-sleep:1500
-shot:build/ci-shots/99h-half.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('DENT')
-sleep:2500
-shot:build/ci-shots/99h-more.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Watch.')
-sleep:1800
-shot:build/ci-shots/99h-theobald.png
-until:!JSON.parse(window.__unstable.lastHud || '{}').cine && (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text.includes('Break')
-sleep:5000
-shot:build/ci-shots/99i-battle.png
+until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+sleep:6000
+shot:build/ci-shots/99g-first-round.png
+eval:window.__f = 0; window.__t = performance.now(); (function n() { window.__f++; requestAnimationFrame(n); })(); 'counting'
+sleep:8000
+eval:'two thousand four hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:window.__unstable.dev('unstable dev chapter 4 12')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Rail') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/99h-cart.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('AGAIN')
+shot:build/ci-shots/99h-boom.png
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+eval:window.__unstable.dev('unstable dev chapter 4 13')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('went through') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/99i-talk.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Turn around') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+shot:build/ci-shots/99i-turn.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('All netherite') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/99i-wall.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('off the WALL') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:2000
+shot:build/ci-shots/99i-ants.png
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('an army') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:1500
+shot:build/ci-shots/99i-army.png
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Break the second/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+sleep:12000
+shot:build/ci-shots/99i-second-round.png
 eval:window.__f = 0; window.__t = performance.now(); 'counting'
 sleep:8000
-eval:'thirty-five hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
-eval:window.__unstable.dev('unstable dev chapter 4 13')
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Spoke is here')
-shot:build/ci-shots/99i-five.png
-eval:window.__unstable.dev('unstable dev chapter 4 15')
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('look up')
-sleep:2500
-shot:build/ci-shots/99i-minutetech.png
-eval:window.__unstable.dev('unstable dev chapter 4 16')
-until:JSON.parse(window.__unstable.lastHud || '{}').cine === true && !JSON.parse(window.__unstable.lastHud || '{}').fade
-sleep:3500
+eval:'eight thousand men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:window.__unstable.dev('unstable dev chapter 4 14')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('all you') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 shot:build/ci-shots/99i-commander.png
-sleep:2500
+sleep:5000
 shot:build/ci-shots/99i-slain.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+eval:window.__unstable.dev('unstable dev chapter 4 11')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Swords down') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+sleep:3000
+shot:build/ci-shots/99j-yield.png
 eval:window.__unstable.dev('unstable dev chapter 4 2')
 sleep:5000
 until:(JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text === 'Capture LettuceK'

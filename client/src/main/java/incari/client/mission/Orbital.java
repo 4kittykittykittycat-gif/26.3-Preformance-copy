@@ -74,13 +74,18 @@ public final class Orbital {
 
     private static float[] under(int n, double since) {
         if (UNDER[n] == null || since < SEEN[n]) {
-            double[] holes = MissionClient.holesBefore();
+            double[] all = new double[Scars.STRIKES.length];
+            java.util.Arrays.fill(all, 200);
+            String times = MissionClient.struck();
+            // In its scene they fall one after another on a yard nothing's been dropped on yet.
+            int[] holes = MissionClient.sceneTime(Cinema.ORBITAL, 0) >= 0 ? new int[Scars.SIDE * Scars.SIDE] : Scars.field(times, all);
             float[] under = new float[ANGLES.length];
             int at = 0;
             for (int ring = 0; ring < COUNT.length; ring++) {
                 double away = SPEED[ring] * OUT[FUSE];
                 for (int i = 0; i < COUNT[ring]; i++, at++) {
-                    under[at] = Scars.depth(Math.floor(Scars.STRIKES[n].x + Math.cos(ANGLES[at]) * away), Math.floor(Scars.STRIKES[n].z + Math.sin(ANGLES[at]) * away), holes);
+                    int x = Mth.floor(Scars.STRIKES[n].x + Math.cos(ANGLES[at]) * away) + Scars.AREA, z = Mth.floor(Scars.STRIKES[n].z + Math.sin(ANGLES[at]) * away) + Scars.AREA;
+                    under[at] = x < 0 || z < 0 || x >= Scars.SIDE || z >= Scars.SIDE ? 0 : holes[z * Scars.SIDE + x];
                 }
             }
             UNDER[n] = under;

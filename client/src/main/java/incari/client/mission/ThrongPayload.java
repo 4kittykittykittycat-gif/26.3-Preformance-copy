@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record ThrongPayload(byte[] data) implements CustomPacketPayload {
 
     public static final StreamCodec<FriendlyByteBuf, ThrongPayload> STREAM_CODEC =
-            CustomPacketPayload.codec((payload, out) -> out.writeByteArray(payload.data), in -> new ThrongPayload(in.readByteArray(65536)));
+            CustomPacketPayload.codec((payload, out) -> out.writeByteArray(payload.data), in -> new ThrongPayload(in.readByteArray(131072)));
     public static final CustomPacketPayload.Type<ThrongPayload> TYPE = CustomPacketPayload.createType("unstable_throng");
 
     @Override

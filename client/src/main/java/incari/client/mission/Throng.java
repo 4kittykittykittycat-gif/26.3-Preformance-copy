@@ -1,6 +1,5 @@
 package incari.client.mission;
 
-import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -30,7 +29,7 @@ import org.slf4j.Logger;
 
 /**
  * Draws the army's far soldiers ({@link Extras}): one model, in the Law's diamond with a sword and its
- * shield, drawn hundreds of times in one or two calls, and posed on the graphics card
+ * shield, drawn thousands of times in a few calls, and posed on the graphics card
  * ({@link ThrongShader}). What each costs the processor is eight numbers a frame. Their faces and armour are the game's own and
  * {@link MissionSkins}'s, laid together on one sheet. Client, render thread.
  */
@@ -45,23 +44,26 @@ public final class Throng {
     private static final float[] x1 = new float[MOST], y1 = new float[MOST], z1 = new float[MOST], yaw1 = new float[MOST];
     private static final float[] x = new float[MOST], y = new float[MOST], z = new float[MOST], yaw = new float[MOST];
     private static final float[] walked = new float[MOST], pace = new float[MOST];
-    private static final byte[] skin = new byte[MOST], flags = new byte[MOST];
+    private static final byte[] skin = new byte[MOST], flags = new byte[MOST], looks = new byte[MOST];
+    /** How closely each is drawn this frame: 0 all of him, 1 what can be told apart, 2 far off, -1 not at all. */
+    private static final byte[] closely = new byte[MOST];
+    private static final int CLOSE = 26, MIDDLING = 70;
     private static int count;
     private static int highest;
     private static double toldAt;
     private static double lastFrame;
     private static int every = Extras.EVERY;
 
-    private static @Nullable GpuBuffer model;
-    private static int indices;
+    private static final @Nullable GpuBuffer[] model = new GpuBuffer[3];
+    private static final int[] indices = new int[3];
     private static @Nullable MappableRingBuffer men;
     private static @Nullable NativeImage sheet;
     private static int painted;
     private static @Nullable DynamicTexture texture;
     private static boolean broken;
     private static int drawn;
-    private static final GpuBufferSlice[] parts = new GpuBufferSlice[8];
-    private static final int[] each = new int[8];
+    private static final GpuBufferSlice[] parts = new GpuBufferSlice[MOST / ThrongShader.EACH + 3];
+    private static final int[] each = new int[parts.length], which = new int[parts.length];
 
     private Throng() {}
 
@@ -80,7 +82,7 @@ public final class Throng {
         every = Math.max(1, in[0]);
         count = 0;
         highest = 0;
-        for (int at = 1; at + 11 <= in.length; at += 11) {
+        for (int at = 1; at + Extras.BYTES <= in.length; at += Extras.BYTES) {
             int slot = Region.u16(in, at);
             if (slot >= MOST) {
                 continue;
@@ -104,6 +106,7 @@ public final class Throng {
             yaw0[slot] = yaw[slot];
             flags[slot] = in[at + 9];
             skin[slot] = in[at + 10];
+            looks[slot] = in[at + 11];
             count++;
             highest = Math.max(highest, slot + 1);
         }
@@ -139,8 +142,10 @@ public final class Throng {
         if (!ready() || broken) {
             return;
         }
-        if (model == null) {
-            build();
+        if (model[0] == null) {
+            for (int close = 0; close < 3; close++) {
+                build(close);
+            }
         }
         MappableRingBuffer ring = men;
         if (ring == null) {
@@ -157,65 +162,98 @@ public final class Throng {
         GpuBuffer buffer = ring.currentBuffer();
         boolean filming = Cinema.active();
         org.joml.Vector3fc look = minecraft.gameRenderer.mainCamera().forwardVector();
-        try (GpuBufferSlice.MappedView view = buffer.map(false, true)) {
-            Std140Builder to = Std140Builder.intoBuffer(view.data());
-            int most = ThrongShader.EACH * parts.length;
-            for (int i = 0; i < highest && drawn < most; i++) {
-                if (!here[i]) {
+        int[] many = new int[3];
+        for (int i = 0; i < highest; i++) {
+            closely[i] = -1;
+            if (!here[i]) {
+                continue;
+            }
+            float nx = Mth.lerp(k, x0[i], x1[i]), nz = Mth.lerp(k, z0[i], z1[i]);
+            y[i] = Mth.lerp(k, y0[i], y1[i]);
+            yaw[i] = Mth.rotLerp(k, yaw0[i], yaw1[i]);
+            if (step > 0) {
+                float went = Mth.sqrt((nx - x[i]) * (nx - x[i]) + (nz - z[i]) * (nz - z[i])) / step;
+                pace[i] += (Math.min(1, went * 4) - pace[i]) * Math.min(1, 0.4F * step);
+                walked[i] += pace[i] * step * 0.6662F;
+            }
+            x[i] = nx;
+            z[i] = nz;
+            float ax = nx + ox, ay = y[i] + 1 + oy, az = nz + oz, away = ax * ax + ay * ay + az * az;
+            if (filming && away < 6) {
+                continue; // in front of the camera
+            }
+            if (ax * look.x() + ay * look.y() + az * look.z() < 0.35F * Mth.sqrt(away) - 3) {
+                continue; // behind, or well off to the side
+            }
+            closely[i] = (byte) (away < CLOSE * CLOSE ? 0 : away < MIDDLING * MIDDLING ? 1 : 2);
+            many[closely[i]]++;
+        }
+        // Each kind has blocks of numbers of its own, one after another.
+        int part = 0;
+        int[] from = new int[3];
+        java.util.Arrays.fill(each, 0);
+        for (int close = 0; close < 3; close++) {
+            from[close] = part * ThrongShader.EACH;
+            for (int left = many[close]; left > 0 && part < parts.length; left -= ThrongShader.EACH, part++) {
+                each[part] = Math.min(left, ThrongShader.EACH);
+                which[part] = close;
+                parts[part] = buffer.slice((long) part * ThrongShader.EACH * 32, ThrongShader.EACH * 32L);
+            }
+            drawn += many[close];
+        }
+        if (drawn == 0) {
+            return;
+        }
+        try (GpuBufferSlice.MappedView view = buffer.slice(0, (long) part * ThrongShader.EACH * 32).map(false, true)) {
+            java.nio.ByteBuffer to = view.data().order(java.nio.ByteOrder.nativeOrder());
+            int start = to.position();
+            for (int i = 0; i < highest; i++) {
+                if (closely[i] < 0) {
                     continue;
                 }
-                float nx = Mth.lerp(k, x0[i], x1[i]), nz = Mth.lerp(k, z0[i], z1[i]);
-                y[i] = Mth.lerp(k, y0[i], y1[i]);
-                yaw[i] = Mth.rotLerp(k, yaw0[i], yaw1[i]);
-                if (step > 0) {
-                    float went = Mth.sqrt((nx - x[i]) * (nx - x[i]) + (nz - z[i]) * (nz - z[i])) / step;
-                    pace[i] += (Math.min(1, went * 4) - pace[i]) * Math.min(1, 0.4F * step);
-                    walked[i] += pace[i] * step * 0.6662F;
+                int at = start + from[closely[i]]++ * 32, bits = flags[i] & 255, dying = bits >> 1 & 31, own = looks[i];
+                if (at + 32 > to.limit()) {
+                    continue;
                 }
-                x[i] = nx;
-                z[i] = nz;
-                float ax = nx + ox, ay = y[i] + 1 + oy, az = nz + oz;
-                if (filming && ax * ax + ay * ay + az * az < 6) {
-                    continue; // in front of the camera
-                }
-                if (ax * look.x() + ay * look.y() + az * look.z() < 0.35F * Mth.sqrt(ax * ax + ay * ay + az * az) - 3) {
-                    continue; // behind, or well off to the side
-                }
-                int bits = flags[i] & 255, dying = bits >> 1 & 31;
                 float fall = dying == 0 ? 0 : Math.min(1, Mth.sqrt(Math.max(0.05F, (dying + k * every - 1) / 20.0F * 1.6F)));
-                to.putVec4(nx + ox, y[i] + oy, nz + oz, yaw[i] * Mth.DEG_TO_RAD);
-                to.putVec4(walked[i] + i, pace[i], (skin[i] & 255) + ((bits & 1) != 0 ? 256 : 0) + ((bits & 64) != 0 ? 512 : 0), fall);
-                drawn++;
+                float up = 0;
+                if ((own & 4) != 0) {
+                    // A jump: 1.25 up and down in twelve ticks, each in his own time.
+                    float p = (float) ((now + i * 7 % 12) % 12 / 12);
+                    up = 5.0F * p * (1 - p);
+                }
+                to.putFloat(at, x[i] + ox).putFloat(at + 4, y[i] + up + oy).putFloat(at + 8, z[i] + oz).putFloat(at + 12, yaw[i] * Mth.DEG_TO_RAD);
+                to.putFloat(at + 16, walked[i] + i).putFloat(at + 20, pace[i]);
+                to.putFloat(at + 24, (skin[i] & 255) + ((bits & 1) != 0 ? 256 : 0) + ((bits & 64) != 0 ? 512 : 0) + ((own & 2) != 0 ? 1024 : 0) + ((own & 1) != 0 ? 2048 : 0));
+                to.putFloat(at + 28, fall);
             }
-        }
-        for (int i = 0; i < parts.length; i++) {
-            each[i] = Mth.clamp(drawn - i * ThrongShader.EACH, 0, ThrongShader.EACH);
-            parts[i] = buffer.slice((long) i * ThrongShader.EACH * 32, ThrongShader.EACH * 32L);
         }
     }
 
     /** In the level's own pass, before the blocks. */
     public static void draw(RenderPass pass, Matrix4fc view) {
-        GpuBuffer mesh = model;
         DynamicTexture faces = texture;
-        if (drawn == 0 || mesh == null || faces == null) {
+        if (drawn == 0 || model[0] == null || faces == null) {
             return;
         }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(view), new Vector4f(1, 1, 1, 1));
         RenderSystem.AutoStorageIndexBuffer order = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        GpuBuffer index = order.getBuffer(indices);
+        GpuBuffer index = order.getBuffer(indices[0]);
         pass.pushDebugGroup(() -> "Far soldiers");
         pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.INCARI_THRONG));
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
         pass.setUniform("Sampler0", faces.getTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
         Minecraft.getInstance().gameRenderer.incariBindLightmap(pass);
-        pass.setVertexBuffer(0, mesh.slice());
         pass.setIndexBuffer(index, order.type());
         for (int i = 0; i < parts.length; i++) {
-            if (each[i] > 0) {
+            GpuBuffer mesh = model[which[i]];
+            if (each[i] > 0 && mesh != null) {
+                if (i == 0 || which[i] != which[i - 1]) {
+                    pass.setVertexBuffer(0, mesh.slice());
+                }
                 pass.setUniform("ThrongMen", parts[i]);
-                pass.drawIndexed(indices, each[i], 0, 0, 0);
+                pass.drawIndexed(indices[which[i]], each[i], 0, 0, 0);
             }
         }
         pass.popDebugGroup();
@@ -229,56 +267,77 @@ public final class Throng {
         }
     }
 
-    private static @Nullable NativeImage plate;
-    private static @Nullable NativeImage legs;
+    private static final @Nullable NativeImage[] plate = new NativeImage[2], legs = new NativeImage[2];
+    /** What the light of an enchantment does to the dark armour, seen from any way off. */
+    private static final int GLINT = 0x1C0C2E;
 
     private static void paint() throws IOException {
-        NativeImage all = sheet, metal = plate, trousers = legs;
-        if (all == null || metal == null || trousers == null) {
+        NativeImage all = sheet;
+        if (all == null) {
             if (!MissionSkins.loaded()) {
                 return;
             }
-            all = new NativeImage(16 * 64, 8 * 64, true);
-            metal = load("entity/equipment/humanoid/diamond");
-            trousers = load("entity/equipment/humanoid_leggings/diamond");
+            all = new NativeImage(16 * 64, 16 * 64, true);
             sheet = all;
-            plate = metal;
-            legs = trousers;
-            try (NativeImage sword = load("item/diamond_sword"); NativeImage guard = load("entity/shield/shield_base"); NativeImage flower = load("entity/shield/flower")) {
-                int tx = 120 % 16 * 64, ty = 120 / 16 * 64;
-                over(all, tx + 32, ty, sword, 0, 0, 16, 16, 0xFFFFFF);
-                over(all, tx, ty, guard, 0, 0, 32, 32, 0xFFFFFF);
-                over(all, tx, ty, flower, 0, 0, 32, 32, 0xFED83D);
+            String[] kinds = {"diamond", "netherite"};
+            for (int kind = 0; kind < 2; kind++) {
+                plate[kind] = load("entity/equipment/humanoid/" + kinds[kind]);
+                legs[kind] = load("entity/equipment/humanoid_leggings/" + kinds[kind]);
+                try (NativeImage sword = load("item/" + kinds[kind] + "_sword"); NativeImage guard = load("entity/shield/shield_base");
+                        NativeImage cloth = load("entity/shield/base"); NativeImage flower = load("entity/shield/flower")) {
+                    int tx = 120 % 16 * 64, ty = 120 / 16 * 64 + kind * 512;
+                    over(all, tx + 32, ty, sword, 0, 0, 16, 16, 0xFFFFFF);
+                    over(all, tx, ty, guard, 0, 0, 32, 32, 0xFFFFFF);
+                    over(all, tx, ty, cloth, 0, 0, 32, 32, 0x8932B8);
+                    over(all, tx, ty, flower, 0, 0, 32, 32, 0xFED83D);
+                }
             }
             return;
         }
-        for (int i = 0; i < 6 && painted < Army.FACES; i++, painted++) {
-            int tx = painted % 16 * 64, ty = painted / 16 * 64;
+        for (int i = 0; i < 4 && painted < Army.FACES; i++, painted++) {
             NativeImage own = MissionSkins.pixels(painted);
             if (own == null) {
                 own = MissionSkins.pixels(0);
             }
+            for (int kind = 0; kind < 2; kind++) {
+                int tx = painted % 16 * 64, ty = painted / 16 * 64 + kind * 512;
+                NativeImage metal = plate[kind], trousers = legs[kind];
+                if (own != null) {
+                    over(all, tx, ty, own, 0, 0, 64, 64, 0xFFFFFF);
+                    over(all, tx, ty, own, 32, 0, 32, 16, 0xFFFFFF); // hair and hats
+                }
+                if (metal == null || trousers == null) {
+                    continue;
+                }
+                glint = kind == 0 ? 0 : GLINT;
+                over(all, tx, ty, trousers, 0, 16, 16, 16, 0xFFFFFF, 0, 16);
+                over(all, tx, ty, trousers, 0, 16, 16, 16, 0xFFFFFF, 16, 48);
+                over(all, tx, ty, metal, 0, 0, 64, 32, 0xFFFFFF);
+                over(all, tx, ty, metal, 0, 16, 16, 16, 0xFFFFFF, 16, 48);
+                over(all, tx, ty, metal, 40, 16, 16, 16, 0xFFFFFF, 32, 48);
+                glint = 0;
+            }
             if (own != null) {
-                over(all, tx, ty, own, 0, 0, 64, 64, 0xFFFFFF);
-                over(all, tx, ty, own, 32, 0, 32, 16, 0xFFFFFF); // hair and hats
                 own.close();
             }
-            over(all, tx, ty, trousers, 0, 16, 16, 16, 0xFFFFFF, 0, 16);
-            over(all, tx, ty, trousers, 0, 16, 16, 16, 0xFFFFFF, 16, 48);
-            over(all, tx, ty, metal, 0, 0, 64, 32, 0xFFFFFF);
-            over(all, tx, ty, metal, 0, 16, 16, 16, 0xFFFFFF, 16, 48);
-            over(all, tx, ty, metal, 40, 16, 16, 16, 0xFFFFFF, 32, 48);
         }
         if (painted >= Army.FACES) {
-            metal.close();
-            trousers.close();
-            plate = null;
-            legs = null;
+            for (int kind = 0; kind < 2; kind++) {
+                NativeImage metal = plate[kind], trousers = legs[kind];
+                if (metal != null && trousers != null) {
+                    metal.close();
+                    trousers.close();
+                }
+                plate[kind] = null;
+                legs[kind] = null;
+            }
             sheet = null;
             texture = new DynamicTexture(() -> "Far soldiers", all);
             LOGGER.info("[Unstable] The far soldiers' sheet is ready");
         }
     }
+
+    private static int glint;
 
     private static void over(NativeImage to, int tx, int ty, NativeImage from, int x, int y, int w, int h, int tint) {
         over(to, tx, ty, from, x, y, w, h, tint, x == 32 && y == 0 && w == 32 ? 0 : x, y);
@@ -293,6 +352,11 @@ public final class Throng {
                     continue;
                 }
                 int r = (c >> 16 & 255) * (tint >> 16 & 255) / 255, g = (c >> 8 & 255) * (tint >> 8 & 255) / 255, b = (c & 255) * (tint & 255) / 255;
+                if (glint != 0) {
+                    r = Math.min(255, r + (glint >> 16 & 255));
+                    g = Math.min(255, g + (glint >> 8 & 255));
+                    b = Math.min(255, b + (glint & 255));
+                }
                 int was = to.getPixel(tx + px + dx, ty + py + dy);
                 if (a < 250) {
                     r = (r * a + (was >> 16 & 255) * (255 - a)) / 255;
@@ -306,21 +370,27 @@ public final class Throng {
 
     // The model: the game's player, each limb about its joint, in blocks.
 
-    private static void build() {
+    // Which of a box's faces: front, back, the two sides, top, bottom.
+    private static final int ALL = 63, ROUND = 15, FACE = 3;
+
+    private static void build(int close) {
         try (ByteBufferBuilder room = new ByteBufferBuilder(16384)) {
             BufferBuilder out = new BufferBuilder(room, PrimitiveTopology.QUADS, DefaultVertexFormat.ENTITY);
-            box(out, 0, -4, -8, -4, 8, 8, 8, 0.8F, 0, 0);
-            box(out, 1, -4, 0, -2, 8, 12, 4, 0.7F, 16, 16);
-            box(out, 2, -3, -2, -2, 4, 12, 4, 0.6F, 40, 16);
-            box(out, 3, -1, -2, -2, 4, 12, 4, 0.6F, 32, 48);
-            box(out, 4, -2, 0, -2, 4, 12, 4, 0.45F, 0, 16);
-            box(out, 5, -2, 0, -2, 4, 12, 4, 0.45F, 16, 48);
+            boolean whole = close == 0, far = close == 2;
+            box(out, 0, -4, -8, -4, 8, 8, 8, 0.8F, 0, 0, whole ? ALL : ROUND | 16);
+            box(out, 1, -4, 0, -2, 8, 12, 4, 0.7F, 16, 16, whole ? ALL : FACE);
+            box(out, 2, -3, -2, -2, 4, 12, 4, 0.6F, 40, 16, whole ? ALL : far ? FACE | 4 : FACE | 4 | 16);
+            box(out, 3, -1, -2, -2, 4, 12, 4, 0.6F, 32, 48, whole ? ALL : far ? FACE | 8 : FACE | 8 | 16);
+            box(out, 4, -2, 0, -2, 4, 12, 4, 0.45F, 0, 16, whole ? ALL : far ? FACE | 4 : ROUND);
+            box(out, 5, -2, 0, -2, 4, 12, 4, 0.45F, 16, 48, whole ? ALL : far ? FACE | 8 : ROUND);
             // The shield, face forward, turned by the shader to where it's held.
-            box(out, 7, -6, -11, -1, 12, 22, 1, 0, 0, 0);
-            sword(out);
+            box(out, 7, -6, -11, -1, 12, 22, 1, 0, 0, 0, whole ? ALL : FACE);
+            if (!far) {
+                sword(out);
+            }
             try (MeshData data = out.buildOrThrow()) {
-                model = RenderSystem.getDevice().createBuffer(() -> "Far soldier", GpuBuffer.USAGE_VERTEX, data.vertexBuffer());
-                indices = data.drawState().indexCount();
+                model[close] = RenderSystem.getDevice().createBuffer(() -> "Far soldier", GpuBuffer.USAGE_VERTEX, data.vertexBuffer());
+                indices[close] = data.drawState().indexCount();
             }
         }
     }
@@ -332,15 +402,27 @@ public final class Throng {
     }
 
     /** A box as the game unfolds one from its texture. */
-    private static void box(BufferBuilder out, int part, float x, float y, float z, int w, int h, int d, float grow, int u, int v) {
+    private static void box(BufferBuilder out, int part, float x, float y, float z, int w, int h, int d, float grow, int u, int v, int faces) {
         float ax = x - grow, ay = y - grow, az = z - grow, bx = x + w + grow, by = y + h + grow, bz = z + d + grow;
         // front, back, the two sides, top, bottom
-        side(out, part, ax, ay, az, bx, ay, az, bx, by, az, ax, by, az, u + d, v + d, w, h, 0, 0, -1);
-        side(out, part, bx, ay, bz, ax, ay, bz, ax, by, bz, bx, by, bz, u + d + w + d, v + d, w, h, 0, 0, 1);
-        side(out, part, ax, ay, bz, ax, ay, az, ax, by, az, ax, by, bz, u, v + d, d, h, -1, 0, 0);
-        side(out, part, bx, ay, az, bx, ay, bz, bx, by, bz, bx, by, az, u + d + w, v + d, d, h, 1, 0, 0);
-        side(out, part, ax, ay, bz, bx, ay, bz, bx, ay, az, ax, ay, az, u + d, v, w, d, 0, -1, 0);
-        side(out, part, ax, by, bz, bx, by, bz, bx, by, az, ax, by, az, u + d + w, v, w, d, 0, 1, 0);
+        if ((faces & 1) != 0) {
+            side(out, part, ax, ay, az, bx, ay, az, bx, by, az, ax, by, az, u + d, v + d, w, h, 0, 0, -1);
+        }
+        if ((faces & 2) != 0) {
+            side(out, part, bx, ay, bz, ax, ay, bz, ax, by, bz, bx, by, bz, u + d + w + d, v + d, w, h, 0, 0, 1);
+        }
+        if ((faces & 4) != 0) {
+            side(out, part, ax, ay, bz, ax, ay, az, ax, by, az, ax, by, bz, u, v + d, d, h, -1, 0, 0);
+        }
+        if ((faces & 8) != 0) {
+            side(out, part, bx, ay, az, bx, ay, bz, bx, by, bz, bx, by, az, u + d + w, v + d, d, h, 1, 0, 0);
+        }
+        if ((faces & 16) != 0) {
+            side(out, part, ax, ay, bz, bx, ay, bz, bx, ay, az, ax, ay, az, u + d, v, w, d, 0, -1, 0);
+        }
+        if ((faces & 32) != 0) {
+            side(out, part, ax, by, bz, bx, by, bz, bx, by, az, ax, by, az, u + d + w, v, w, d, 0, 1, 0);
+        }
     }
 
     private static void side(BufferBuilder out, int part, float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz,

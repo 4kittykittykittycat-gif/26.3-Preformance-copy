@@ -161,12 +161,14 @@ until:!document.getElementById('unstable').hidden
 until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start Mission 04'
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] In a world.*
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('whole army is here') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('nobody') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 shot:build/ci-shots/L4-council.png
 eval:window.__unstable.dev('unstable briefing')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('LOOK UP') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+eval:window.__unstable.dev('unstable briefing')
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
-until:/^Hold out until/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
-# In Mission 04, holding and in the battle.
+until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+# In Mission 04, in the first round and in the second.
 until:window.incariStorage.pending() === 0 || true
 reload
 sleep:9000
@@ -174,9 +176,9 @@ until:!document.getElementById('unstable').hidden
 until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 04'
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] In a world.*
-until:/^Hold out until/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
-eval:window.__unstable.dev('unstable dev chapter 4 1')
 until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+eval:window.__unstable.dev('unstable dev chapter 4 1')
+until:/^Break the second/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
 sleep:3000
 until:window.incariStorage.pending() === 0 || true
 reload
@@ -185,7 +187,7 @@ until:!document.getElementById('unstable').hidden
 until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Continue Mission 04'
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] In a world.*
-until:/^Break the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+until:/^Break the second/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
 eval:window.__unstable.dev('unstable dev chapter 4 2')
 until:/^Capture/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
 eval:window.__unstable.dev('unstable dev scene 9')

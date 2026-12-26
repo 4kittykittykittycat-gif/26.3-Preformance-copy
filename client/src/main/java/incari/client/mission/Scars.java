@@ -29,8 +29,9 @@ final class Scars {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     /** How far down a cart may dig: many on one spot make a pit, not a shaft. */
-    private static final int DEEPEST = 4;
-    private static final int REACH = 40, ACROSS = REACH * 2 + 1, AREA = 120;
+    private static final int DEEPEST = 13;
+    private static final int REACH = 40, ACROSS = REACH * 2 + 1;
+    static final int AREA = 120;
     /** Where strikes land, from the middle: the scene's three first. */
     static final Vec3[] STRIKES = {
         new Vec3(20, 0, 35), new Vec3(-40, 0, 0), new Vec3(20, 0, -35),
@@ -55,12 +56,49 @@ final class Scars {
     };
     /** A marker in the world's folder while the floor's broken, for after a reload. */
     private static final String MARK = "unstable-scars";
-    /** Three bits a column, 81 by 81, how many blocks are gone from its top. */
-    private static final String HOLE = "eNrdVV1MHFUUPndmYLaBMkNBuwRkBo3YqqGQaiBB2EUbQrRJ2ydJ1BR9IE2KKX2xkFBnaDQFi5ZEYxpTl0180aQxvBgxJe4QpJhoXGJNSoyRSYvFWJuuaSgL7M71nHtn1wdffVDvw51vzj33nO/8zQD8Y2v/X9D9m7C8tzYTwrJ00pMyLdvlC1Rak0lcDBV3th6VssHGmhPCUEOiXv/sWyE8NwOJnwUafh+MtED1CsB3cUKdZ0x7jdw0WK5Sf4+QfTwOZWM6IuuHDNT8uMcGMHzTPrB3C2U7Egz368cAlFawIfLcCAC7qiK9Pf2I8pMagNaOJALPf9TU8IC9Z0dK0MQ0wJsZ0zbdso8B+ofBhLjSjGaaQUm6ShajBJOVIiUXzERc2eWCgZ5yPdrTLlOWMEwAx4yXIO1nJ1mlpzyEifjc2xsdiD+2DjA/uuuSxq6tALSMeMj4+KoLD7wNY983N6ZdUFnkwYsQbUSDsWQEoGIQQB3wWcQFjqwnpqEaeiyMfsE8ABoYyOY1dKRBN4a3z4WFalupA4hA3AcFPqV6JfG8bxhR/H5gyh91GPL0LTCVJxJ48PjaJIDegTxq39WgsmoKX9VxO+I23KS0//4bYIyUf+Vgqa1fQj20AS/NBSQzN6FC/VAUVEsY8Iio6Mmvurt2m4S6k18ka0UTKC+2Lb8qEEv0d6myMQZKPmmRfdGrZA8nBYqMPtUeInCNYqeVh092bgL+g8sozozhFyKZL4yMejdoCmWbuZUwUj7ipATQeTC1Iq8vciMthsuIpdSbwpCV/wmODApZ7hvY4csbDPQhUlR5F1TlxKnjoQaZMRZ8KFnMYG31rSEov72Nd/RsxFSqA9RU0zTeJ7G4CkegPczJySgaq47hO/uaallPFn3yijMALRmcI9CwMTqyEZK1YblmyZWKZowLIjAH32QQlgt62hY8PdADgdTDQpfQLDDeQzcqUZAS8dyHHCyPbt9CTnrQh+hJRKyTZFU4AOC8gdtOivTOElm+glsg8kvKV3plPwG8MgYh63bpGAMzREpZJmTIYAg3z8Tz5hjFWYavQ+fxqO00bvWHUL3JwTyoCWSnbpwBGOfkKoaDY+aIsZFHbweFLABTveaLQkGTL/T0667OAmINdw/priVodt/4yJ8QdVSPzGYqZDfsWx1pld2Q5m2jEp06vX1BtpD1JV/ukz015dwI28pIZQv9tVJAoETh/7xYcbiYVxROF9FQAdivh78uVsmX4hJ94IiepRZyclIGR5174Q2LhzksMXi+TuZynm+Oy1bd3gjWhcGok+J8UQhjnOdvS2Rxvi6qUss5l81oLCIU86jnC0jdLqCGFCmK/yqnFZf2cNHl6AleULxDKKBjcSpm6AVCp4QTQuuCPhl8K2wgzn8RiGQyvg5EmwLtLliGs3SZslh3lRCFX3G54FgRFAKZGVpQYOjQFWsDia2JAdhyOH9mhqKbw/PMMil6mIegWSSsk/PLMrGtnG+ERXH49nL47dsIqkPZr+fD4qZyTli93pFY+OV8p8mYkeh5djas1DE2typRFF6WX1D8N8L+Yo+o3r+kbf8EPXLgzQ==";
+    /**
+     * Four strikes' holes, three bits a column, 81 by 81 each, how many blocks are gone from its top: what the
+     * game's own blasts leave of stone when a strike's TNT goes off together, each one's rays cast, and
+     * nothing smoothed. Plates, pits, and bits still standing.
+     */
+    private static final String HOLE = String.join("",
+            "eNrlWn9wHFUdf+/2kg2kzab8akvbbCo4ZRRJBbStTbMH6MgMSqo4IzMoiT9mZIbRtlBNYi63WyLTOiqBcawKaI6RsToorSPaStPc1iBFgSaOP1ptzW1I6aVSsntN293L7e3X73tvb5MxoQ06zkC9f/",
+            "rJ2/fj+77v++Pzvq+E/C9/NBGhoQj9OUJ/j1CpsgxbRo2rBbqoMLRGoMv+5igCxZb6SjdHNdf3Sfv59MpzVWSTw5C8LUFOMESrj7xMPIbmdcmwRe9HVJFKwzNwD5sEzK+8BMZ67Af1Cw621GsMPUgP",
+            "PfS9Zfh1weDXrhoY1hOEntkxvmVolWoRumbATgw93WMQouXHD99Y3JEmRN2YCTYvlU1Crhyi+sE2yqa+KA4DGXIddqTHmg/JxkL8fPHACXevJVu4Jc/L/MlfhrqQ/Gug6Mut2G9ynj7RpTJh+y+FDm",
+            "8Ta/t0dQ5OV+IsZFMJwNcYavVL4K2wmD5SuwG0JxHV1Y0Ueu/8MSJ12VdLPf3zsaPSXYKng53YJg1Aw++CZpPpZnAwkUrg15j5QftVnTXFd9HOERhjH18n65wOrx4RkJutfXsPI8qQdMeKRUUcUpPw",
+            "O95Zo+EYuj013HZbM5P18i/BvX/9wzGm9Z1fPHN26FmGbGiaeOF2dgCvHlSSZBFDbU+R1VwCcnSMgMfRql00OckRauqKNo7QApqW8GNERaq/8UJ7UCw/RNKuPSGKHb6xbC5Nka1dRi6Q35TPlHVApJ",
+            "NR23jUT7fKaMOENU8gFRzFEPCkrwi11zX5suiqPNQkTfBGxbyY5IXPjA4T4CrunACiB2wNKIDBfUYGAyxtkEmgm7quWUvZV0uFrKUyCc6QNru/DmcE+TnJzfYi6hq1tzi39eKCehHMpGzjKpoPKU3L",
+            "YZvia/DozhFsk3ovzQzeZXSxuUcAbJPJTQsAOYe5FDlZhFFfwSFSEGQn/EqHSbMKiiDvYW0qQGYB28CwDBnoZZrScQP+EmYjahf6jNi9FsAkn69RzUDQwTaq9oBvj1/PtPB8EABsx4XlHKi23oMdpV",
+            "Gw8zDAhlgAA7Cfqe7hxTACPLAERHeEEbtE8yBoZT5j1PlaUztbzWxM3a4ym1RNTe9QMo44FHg5y8bIg+C6+mm2ZdtVC5uYiiXIyr5Xx+cGI0libETXKcKXwxm9Mlq7C0+Hny1qaoPGTxR3pvUKnzGI",
+            "mot8xiv7jHw0cpDx+EyfiZML+Fc1CyLnbJu98b/y5MQbfDJmtMTeOBDgx20hqCc3z2XHhNSWF4mLYeXh4bdyAwu7sTlIhxa2raoy/GiQuDFTxjn83pS90alRiXh5eGIuos6u0zkfbu3/yh7eCr+Vs2",
+            "hOjdAVUaNsllH1E9GJ2OXPdPdzV4dHog9MmgbneotG/VdYCKKbY1VuB4vsxDcSWgl4ICNVK77Fecxis5E+aLPplZ/o1LySodiY1m018Zi26HJjzzpxeh+yhrP8wGOd+z8K/Ktxysq76xnqb3pHfztv",
+            "09Trjpd4m/qO24a/zEybVnzjL8PJGIvsx24qBMOSxQgZmWzYufgoTje5yF1on9SxJ1zbsvBp2Pd5Qj7yWDZXGnwECWL1YO7FDjiOWpH/WXB3Zw40GBhfx3Twtx5g4tynZ07QCYPEpE8dgUdecZgWnD",
+            "a9Vb8VFzE9Fca0F7DbUKOSOd3CJNxztfx6SbdQN89KEhyt24joYlKRt7sOYwqYT2IFt5TmUTm2oWgbzRydyQdj93EerJV8730MJeGlS1Iap03/8GP9LtNm86ATg1GGGl5zSOmzHHX78QaeApYmA+pz",
+            "pqUoz0r5WvZ14dbXt7RfwxKX8uBB0k5Y4iJDt5uNhC1M0zel66wrhQ04O606ceQfa/P00DvWtYuvxNKSDcIfkzVfrRZtWuyeeFpwvIGyt1dHRIVEjIbc+jbymShYTkudUz6zJPIZJfIZyY58BqLG7I",
+            "jFu1JTzwfOaoYc1QOf0QDSV9PeCdxTwCAa8FGatVoBbkGqo0nOKs5ADqt0TOM531MMX7C92korVSPWed5a2iP0XfQ2uRw1+p4Pu7j4qdSwzs9A06QJbSPfyOCADSwY0MqBPADFqenIfg96DexI/fZA",
+            "HzQZ/YSgU7YHU2g3ups9AF/IJJFadrm5AI6vYjSmUOwr5nADtOjDkX8ACxXt/ToEV7lMsBo1C5/hKzvrwEmhcVLLXwJ79MNMCykVPMZoqK8p4KusX0rZGoDqo+qbKqVikPVR9QpqEwKTewABQCLKd3",
+            "8WXEeoHts8le15Ua+vB2s5S9ZzNwT866oMEDjA0MIs8toJ1k8Z9UmqjyGkmdT1hUKAQsDPcxD7JQVLtkmKWy/NIzdGzMSGhGauEFnUUq1l4nCdBk8TFuHonpoIUb/4SnwtFVqJ3hNI4qC0A4M0JOhO",
+            "ZEDOLD6z+oLJQrE3n4tn98vYeUbFy39XzcrBjHOSiPoZ01XOoAbGuclYbLogwhj281FhcFwejb+k9hz7oNM0V39OhRnng2Vx4rNSg1DeeTMI2791T//HV4hENLsxfV+zqZ+S/7PflAksilBdhBoitD",
+            "BdJuCSuSXMrhXPPSsixa30jM1zOrkP79N3ihBzz7Uhuuv3a2H9Ah5s7K1j27dzHgbbTsk5Hpbch05LNq/VNQ3eOL/IKy70kHGzLmy32nxq69dF+P1TFrZyU9TXFzMjXIgVD4A9wYOk5ugZC4MkveWR",
+            "3zZdN4QBMZY/Nvmy1M5oZT5vWxcZLMJtPrXu9L40wcF9H/jpvcGp9WhWNTusPtjI9q9sPeP+et9uhnZgZnoswwxm4HQx8wBniss3l8Day/e8vLZt3fLNLLPGegoFDzkLHaKjGfhZHLfiVR3Jgo95jX",
+            "oKlCAlvcSqAUXwx2WUcH7D/br94lU4TUVV4ZdgLC6xbHX2Dhiaz8Ktcutn9LFmlhfmt5LMSZUpSXqS6BMiBS8lrhc8zOuRN93kg1HPOfS+yRaOJHPDoxrnUtTSn7nSu5vnB21t5acYe6D+tV/6er3M",
+            "DrKPbpG+yRn3MvLHyrTMvKuaJn/h8RKQZLYnzxJWuaRjTXdlhfu8uLRa5EFy/9gnWx4QfO29v+p5l4gXTvLDgjqTa7QP2MJE5lX2rmgN48k3jDItkdMr53SXeuv/pjxFnUbJykFEtqhTzq1rwpxK8/",
+            "2iUtJOSm6KoxTRISt8xlwFv+VoGSjwvMyngy0g7zA5rxsLZFGa0aBPcp2Q7NHSYUF/LVmU1UjRWQsjwmecXhCeov+xlB3hQtxgIXthHani6MBJ9i05G2xe8817jBKyKljJbyus4awglcIblcMMQ9N6",
+            "8E5Su5qVtEYywDmLkssXj0CRV9WwcoyFOmYMPmSP8wpUa1JDpsXlmt8C37c7hT4aIcDlqEOLAIcYCfGqbRzc7TMehiAzgEUrTUYE+zO4nLQv43pVKJqsplrAUhhHUv0UODVchqEaXdCwWBoLWLy0TX",
+            "3soHMlAZED2CgORwdxrZNbIdjgNHJh3NtVr0l4SlH2+FH6Womc5LwpqQx2N/FypiZR+QWOVOK8dyM/XMlKaqHPIKf0CZOLFjPLMuK4bfh5yMb1YjEraqrzHk8q4bU2pauu+NykaaNhWFV6R8KyszTf",
+            "9CJbKidh6pD/41/8jZvomxlNa+dWEaqNWFh8TrW7OZOT2CXTmGRt9G/tbPWTsCOdFi0vm0WE+mmrc2upry83JGrPVcJKn/dhYOrv8orxRbNQa3qe+lViLtW3qtlOcuWcr8z0giwoRxS8Qov0pa8X4I",
+            "VYmG5JI33NKZcNtGNhfYQ0heerpssvNdXdUjkZf/+nYkRFt+6LYCN392KwvIInKxdzyxcS7JmE3ZZH2aA9zl6L/o11LayUE+RGNryxvfIeUsFkVLRbfFLDXabuZp8sFM8HeYzATESLjndijQfn20ju",
+            "ziQWsMTVSN5zkKz9DnuDQBa369CDuByyrayHV2akOz/EC3iLiySC3k21AnybidDwWPbvwRq+3F3ZtnGDmRXd4ekneIyn735ch22kAhnSTq/FXkZyGEmL/8x8eKeJL4py4agGP3gCdxMLMP3tPpR18K",
+            "kprr+WLx7EGppXWwOBzd4gVxLFBThrsFNQbLmUF7pz78hkhe46UlIY25sv71ZFNtZ2HF8uzqKt9OeE0Oz246MPJ8WDyncHxvq4xzQcIA4nD7HRV9O17eLx+V6HsHxEFn9iu0N5OaBOb/BIp8GpszxO",
+            "GtL8hUwCIh5jDhk+uZxn8h+ZCuElAlJhXRYi4uBt/1LxrCclEtdy+T8uHYryx7ronr/ZjywuGZncNW/3R5up4lizFdXGdpVvO+HDMHpKW7h7zdBDpBjqT8p5VwnHSn5UIcmcEGOppCLjYuGPujaSIc",
+            "anadENhskBRoJKBaQaRdZ1mL2HfpGhIIWviXwZLSWtJmvZgddpkk+Ea6oOhHVwOdAN7jMJ+v4ukyf9JFEz5kL+8IgkwdSAMxEZrCWTOETZhmxDZ+RGxidDsIEZi9qNL6F8p0o3lHSDkXHpgNPJC7lE",
+            "ynnaaaGkz72Eb4ZYGEbyGCBFYrqTkaLhKyk++srI4OB4TmOe4quQA8bsMn3qGbzceIxeqehIRYvpUkE+54vJGXcTBSocYYtl5OZS+LioP58ro1zOFnrvhLP1Ar27WHRSIRM2PRHy7JyVFBNC3orzh8",
+            "nVOv6XC95P3YDvlrp4+1Rw/9xnXPks4SVMGZ9V8SWYyzKCGvZFrVknws2oh3cisZyPPrNWcDO61xSHUkded+QwcnZFPrN0ylNSUyZ3QZKu+v/yXW0uP2PWykTVDAla51bJi5+PBsRixgwGVVVeZ4pp",
+            "Tf1/otjUliuMfy+ZnHNXiemKrIgISiJSYuw82Z+e+xE3DFAXx8ibpECzE9j4f3K4sRkH9dZ5yfwXCEWXVQ==");
+    private static final int KINDS = 4;
 
     private final LongOpenHashSet broken = new LongOpenHashSet();
     private static byte[] hole = new byte[0];
-    private int struck;
     private boolean marked;
 
     /** The floor's top block's y: people stand one above. */
@@ -103,7 +141,7 @@ final class Scars {
             }
             for (int dy = -down; dy < down; dy++) {
                 BlockPos pos = middle.offset(x, dy, z);
-                if (pos.getY() > floor() - DEEPEST && Council.inside(pos.getX(), pos.getZ(), 2) && Math.hypot(pos.getX() - Council.FINALE.x, pos.getZ() - Council.FINALE.z) > 14
+                if (pos.getY() > floor() - DEEPEST && Council.inside(pos.getX(), pos.getZ(), 2) && !kept(pos.getX(), pos.getZ())
                         && !level.getBlockState(pos).isAir() && !level.getBlockState(pos).hasBlockEntity()) {
                     this.breaks(level, pos);
                 }
@@ -111,18 +149,44 @@ final class Scars {
         }
     }
 
-    /** Which have landed. */
-    int struck() {
-        return this.struck; // a bit for each
+    /** How often each place has been struck. */
+    private final int[] times = new int[STRIKES.length];
+    /** What they've dug from each column between them, before {@link #soft}. */
+    private final int[] sum = new int[SIDE * SIDE];
+    static final int SIDE = AREA * 2 + 1;
+
+    int times(int n) {
+        return this.times[n];
     }
 
-    /** How deep a strike's hole is in a column, by its place from that strike's middle. */
-    private static int depth(int dx, int dz) {
-        if (Math.abs(dx) > REACH || Math.abs(dz) > REACH) {
-            return 0;
+    /** Where nothing digs: the ground scenes stand on, before the gate and under the palace. */
+    private static boolean kept(double x, double z) {
+        return Math.hypot(x - Council.FINALE.x, z - Council.FINALE.z) < 22 || Math.hypot(x - Council.PARLEY.x, z - Council.PARLEY.z) < 14;
+    }
+
+    /** How often each place has been struck, a letter each. */
+    String struck() {
+        StringBuilder out = new StringBuilder();
+        for (int many : this.times) {
+            out.append((char) ('0' + many));
+        }
+        return out.toString();
+    }
+
+    /** One of the four holes, turned one of eight ways: no two strikes on a place leave the same. */
+    private static int hole(int key, int dx, int dz) {
+        if ((key >> 4 & 1) != 0) {
+            int was = dx;
+            dx = dz;
+            dz = was;
+        }
+        for (int t = key >> 2 & 3; t > 0; t--) {
+            int was = dx;
+            dx = -dz;
+            dz = was;
         }
         if (hole.length == 0) {
-            byte[] packed = Base64.getDecoder().decode(HOLE), out = new byte[(ACROSS * ACROSS * 3 + 7) / 8];
+            byte[] packed = Base64.getDecoder().decode(HOLE), out = new byte[(ACROSS * ACROSS * 3 * KINDS + 7) / 8];
             Inflater inflater = new Inflater();
             inflater.setInput(packed);
             try {
@@ -134,27 +198,49 @@ final class Scars {
             }
             hole = out;
         }
-        int at = (dz + REACH) * ACROSS + dx + REACH, depth = 0;
+        int at = (key & 3) * 3 * ACROSS * ACROSS + (dz + REACH) * ACROSS + dx + REACH, depth = 0;
         for (int bit = 0; bit < 3; bit++, at += ACROSS * ACROSS) {
             depth |= (hole[at >> 3] >> 7 - (at & 7) & 1) << bit;
         }
         return depth;
     }
 
-    /** The nth strike's hole, the part of it between two distances from its middle. */
+    /** Hole upon hole digs deeper, each a little less than the last; and never under where it all ends. */
+    private static int soft(int sum, int dx, int dz) {
+        return kept(Council.MIDDLE.x + dx + 0.5, Council.MIDDLE.z + dz + 0.5) ? 0 : sum <= 5 ? sum : Math.min(13, 5 + (sum - 5) * 2 / 5);
+    }
+
+    /** Adds the nth place's hole, its {@code time}th there, as far as between two distances from its middle. */
+    private static void lay(int[] sum, int n, int time, double from, double to) {
+        int key = n * 7 + time * 13, cx = Mth.floor(STRIKES[n].x) + AREA, cz = Mth.floor(STRIKES[n].z) + AREA, most = Math.min(REACH, Mth.ceil(to));
+        for (int dz = Math.max(-most, -cz); dz <= most && cz + dz < SIDE; dz++) {
+            for (int dx = Math.max(-most, -cx); dx <= most && cx + dx < SIDE; dx++) {
+                double r = dx * dx + dz * dz;
+                if (r >= from * from && r < to * to) {
+                    sum[(cz + dz) * SIDE + cx + dx] += hole(key, dx, dz);
+                }
+            }
+        }
+    }
+
+    /** The nth place struck, the part of the hole between two distances from its middle; {@code from} 0 is where one begins. */
     void strike(ServerLevel level, int n, double from, double to) {
-        this.struck |= 1 << n;
-        BlockPos middle = BlockPos.containing(Council.MIDDLE.add(STRIKES[n]));
-        int most = Math.min(REACH, Mth.ceil(to));
-        for (int dz = -most; dz <= most; dz++) {
-            for (int dx = -most; dx <= most; dx++) {
-                double r = Math.sqrt(dx * dx + dz * dz);
-                if (r < from || r >= to) {
+        if (from <= 0) {
+            this.times[n]++;
+        }
+        lay(this.sum, n, this.times[n] - 1, from, to);
+        BlockPos middle = BlockPos.containing(Council.MIDDLE);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int cx = Mth.floor(STRIKES[n].x), cz = Mth.floor(STRIKES[n].z), most = Math.min(REACH, Mth.ceil(to));
+        for (int dz = cz - most; dz <= cz + most; dz++) {
+            for (int dx = cx - most; dx <= cx + most; dx++) {
+                double r = Math.sqrt((dx - cx) * (dx - cx) + (dz - cz) * (dz - cz));
+                if (r < from || r >= to || Math.abs(dx) > AREA || Math.abs(dz) > AREA || !Council.inside(middle.getX() + dx, middle.getZ() + dz, 1)) {
                     continue;
                 }
-                for (int down = depth(dx, dz); down > 0; down--) {
-                    BlockPos pos = middle.offset(dx, -down, dz);
-                    if (!level.getBlockState(pos).isAir() && Council.inside(pos.getX(), pos.getZ(), 1)) {
+                for (int down = soft(this.sum[(dz + AREA) * SIDE + dx + AREA], dx, dz); down > 0; down--) {
+                    pos.setWithOffset(middle, dx, -down, dz);
+                    if (!level.getBlockState(pos).isAir()) {
                         this.breaks(level, pos);
                     }
                 }
@@ -162,23 +248,35 @@ final class Scars {
         }
     }
 
-    /** The scene's three, whole. */
+    /** The scene's three, whole (those that aren't yet). */
     void strikes(ServerLevel level) {
         for (int n = 0; n < SCENE; n++) {
+            if (this.times[n] == 0) {
+                this.strike(level, n, 0, REACH + 1);
+            }
+        }
+    }
+
+    /** After a reload: a yard that's been through it. */
+    void wrecked(ServerLevel level) {
+        for (int n = SCENE; n < STRIKES.length; n += 2) {
             this.strike(level, n, 0, REACH + 1);
         }
     }
 
-    /** How deep the strikes' holes are in a column, by its place from the middle; {@code out}: how far each has got. */
-    static int depth(double dx, double dz, double[] out) {
-        int most = 0;
+    /** How deep every column is, {@link #SIDE} by {@link #SIDE} round the middle; {@code out}: how far the last on each place has got. */
+    static int[] field(String times, double[] out) {
+        int[] sum = new int[SIDE * SIDE];
         for (int n = 0; n < STRIKES.length; n++) {
-            double x = dx - STRIKES[n].x, z = dz - STRIKES[n].z;
-            if (out[n] > 0 && x * x + z * z < out[n] * out[n]) {
-                most = Math.max(most, depth(Mth.floor(x), Mth.floor(z)));
+            int many = n < times.length() ? times.charAt(n) - '0' : 0;
+            for (int t = 0; t < many; t++) {
+                lay(sum, n, t, 0, t == many - 1 ? out[n] : REACH + 1);
             }
         }
-        return most;
+        for (int i = 0; i < sum.length; i++) {
+            sum[i] = soft(sum[i], i % SIDE - AREA, i / SIDE - AREA);
+        }
+        return sum;
     }
 
     /** Every block back as the map has it. */
@@ -191,14 +289,15 @@ final class Scars {
             count += put(level, BlockPos.of(key));
         }
         this.broken.clear();
-        this.struck = 0;
+        java.util.Arrays.fill(this.times, 0);
+        java.util.Arrays.fill(this.sum, 0);
         if (!this.marked && Files.exists(mark(level))) {
             // Broken before the page was reloaded: which blocks isn't known any more, so every one's looked at.
             BlockPos middle = BlockPos.containing(Council.MIDDLE);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int dx = -AREA; dx <= AREA; dx++) {
                 for (int dz = -AREA; dz <= AREA; dz++) {
-                    for (int dy = -9; dy <= 1; dy++) {
+                    for (int dy = -14; dy <= 1; dy++) {
                         count += put(level, pos.setWithOffset(middle, dx, dy, dz).immutable());
                     }
                 }

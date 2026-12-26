@@ -335,7 +335,7 @@ public final class RealView {
 
     // The council's floor, holes and all.
 
-    private void dig(double[] out, int stage) {
+    private void dig(String times, double[] out, int stage) {
         short[] flat = this.floor;
         if (flat == null || this.holes == stage) {
             return;
@@ -348,10 +348,10 @@ public final class RealView {
                 break;
             }
         }
-        int[] down = new int[flat.length];
+        int[] down = new int[flat.length], field = Scars.field(times, out);
         for (int z = 0; z < ACROSS; z++) {
             for (int x = 0; x < ACROSS; x++) {
-                down[z * ACROSS + x] = Scars.depth(x - AREA + 0.5, z - AREA + 0.5, out);
+                down[z * ACROSS + x] = field[z * Scars.SIDE + x];
             }
         }
         float ox = (float) (Mth.floor(Council.MIDDLE.x) - AREA - this.region.x - this.left), oz = (float) (Mth.floor(Council.MIDDLE.z) - AREA - this.region.z - this.top);
@@ -422,7 +422,7 @@ public final class RealView {
     // Each frame.
 
     /** Which of it is wanted: whatever the game itself hasn't drawn. */
-    static void prepare(Region region, double[] out, int stage) {
+    static void prepare(Region region, String times, double[] out, int stage) {
         now = null;
         if (!ready(region)) {
             return;
@@ -432,7 +432,7 @@ public final class RealView {
             return;
         }
         now = view;
-        view.dig(out, stage);
+        view.dig(times, out, stage);
     }
 
     private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet DRAWN = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();

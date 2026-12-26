@@ -89,7 +89,7 @@ public final class FarView {
             if (region == null) {
                 RealView.rest();
             } else {
-                RealView.prepare(region, new double[3], 0); // deep under the prison: its own halls, but nothing far off
+                RealView.prepare(region, "", new double[Scars.STRIKES.length], 0); // deep under the prison: its own halls, but nothing far off
             }
             if (mesh != null && Util.getMillis() - builtTime > 20_000) {
                 mesh.close();
@@ -105,12 +105,13 @@ public final class FarView {
             return;
         }
         long now = Util.getMillis();
-        double[] out = region == Region.COUNCIL ? MissionClient.holes() : new double[3];
-        int gone = 0;
-        for (double one : out) {
-            gone += (int) (Math.min(one, 40) / 20);
+        double[] out = region == Region.COUNCIL ? MissionClient.holes() : new double[Scars.STRIKES.length];
+        String times = region == Region.COUNCIL ? MissionClient.struck() : "";
+        int gone = times.hashCode();
+        for (int n = 0; n < Council.DROPS.length; n++) {
+            gone = gone * 31 + (int) (Math.min(out[n], 40) / 20);
         }
-        RealView.prepare(region, out, gone);
+        RealView.prepare(region, times, out, gone);
         boolean covered = RealView.covers(region, region.x + region.width / 2, region.z + region.depth / 2, 1);
         if (mesh == null || builtFor != region || real != covered || camera.distanceTo(builtAt) > MOVED || now - builtTime > (Cinema.active() ? 700 : 3000)) {
             real = covered;

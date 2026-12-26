@@ -600,7 +600,32 @@ final class Hero extends Mannequin {
 
     // Fighting.
 
+    private Vec3 stoodAt = Vec3.ZERO;
+    private int mired, killsThen;
+
+    /** Ten seconds in the same hole with nobody to hit: a pearl out of it, to where they are. */
+    private boolean mired(ServerLevel level) {
+        if (this.position().distanceToSqr(this.stoodAt) > 16 || this.kills != this.killsThen || this.eating > 0 || this.shotFor > 0) {
+            this.stoodAt = this.position();
+            this.killsThen = this.kills;
+            this.mired = 0;
+        }
+        if (++this.mired < 200 || this.pearl > 0 || !this.onGround() || !this.foes.orders.open || this.casting > 0) {
+            return false;
+        }
+        this.mired = 0;
+        Vec3 at = this.foes.thickest(this.position(), 5, 40), to = at != null ? at : this.home;
+        if (to == null) {
+            return false;
+        }
+        this.pearl(level, to);
+        return true;
+    }
+
     private void fight(ServerLevel level) {
+        if (this.mired(level)) {
+            return;
+        }
         if (this.onGround() && this.casts(level)) {
             return;
         }
@@ -626,6 +651,21 @@ final class Hero extends Mannequin {
             }
         }
         if (prey == null) {
+            if (this.foes.orders.open && this.home == null) {
+                // Nobody left round here: pearl after pearl to wherever they still are.
+                Vec3 far = this.foes.closest(this.position());
+                if (far != null) {
+                    if (this.pearl == 0 && this.onGround() && this.tickCount % 26 == 0) {
+                        double away = Math.max(1, Math.hypot(far.x - this.getX(), far.z - this.getZ()));
+                        this.pearl(level, this.position().lerp(far, Math.min(1, 26 / away)));
+                    } else if (this.pearl == 0) {
+                        this.face(far.add(0, 1.5, 0), 40);
+                        this.push(far, 1);
+                        this.setJumping(this.onGround());
+                    }
+                    return;
+                }
+            }
             if (this.leader != null && this.go(level, this.leader.position(), 4)) {
                 this.halt();
             }
@@ -634,6 +674,9 @@ final class Hero extends Mannequin {
         if (this.who.style == Style.CART) {
             this.cartFight(level);
             if (this.shotFor > 0) {
+                if (this.bolt) {
+                    return; // stock still while he sets it up
+                }
                 // Bow up, eyes on the spot, stepping back from it all the while.
                 this.aim();
                 this.push(this.position().add(this.position().subtract(this.landing).multiply(1, 0, 1).normalize().scale(4)), this.shotFor < 6 ? 0.4 : 0.9);
@@ -832,6 +875,9 @@ final class Hero extends Mannequin {
 
     /** A burning arrow that keeps to the arc it was shot in, so the cart under it is always where it lands. */
     private static final class LitArrow extends net.minecraft.world.entity.projectile.arrow.Arrow {
+        /** A bolt: straight, and alight only once it's been through the fire there. */
+        @Nullable BlockPos through;
+
         LitArrow(ServerLevel level, Vec3 from, Vec3 speed) {
             super(level, from.x, from.y, from.z, new ItemStack(Items.ARROW), null);
             this.setDeltaMovement(speed);
@@ -851,9 +897,17 @@ final class Hero extends Mannequin {
             this.yo = this.getY();
             this.zo = this.getZ();
             this.setPos(this.position().add(this.getDeltaMovement()));
-            this.setDeltaMovement(this.getDeltaMovement().scale(0.99).add(0, -0.05, 0));
+            BlockPos lit = this.through;
+            if (lit == null) {
+                this.setDeltaMovement(this.getDeltaMovement().scale(0.99).add(0, -0.05, 0));
+            } else if (this.getRemainingFireTicks() <= 0 && Vec3.atCenterOf(lit).distanceToSqr(this.position()) < 0.8) {
+                this.setRemainingFireTicks(400);
+                if (this.level() instanceof ServerLevel on) {
+                    on.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 8, 0.1, 0.1, 0.1, 0.02);
+                }
+            }
             this.turn();
-            this.setSharedFlagOnFire(true);
+            this.setSharedFlagOnFire(this.getRemainingFireTicks() > 0);
             if (this.tickCount++ > 200) {
                 this.discard();
             }
@@ -882,11 +936,15 @@ final class Hero extends Mannequin {
         if (at == null) {
             return;
         }
-        if (this.who == Who.THEO && at.distanceTo(this.position()) > 9.5) {
+        if (this.who == Who.THEO && at.distanceTo(this.position()) > 6.6) {
             this.pearl(level, this.position().lerp(at, 5 / at.distanceTo(this.position())));
             return;
         }
-        this.shoot(level, at, 13, Math.min(18, this.most - this.kills));
+        if (this.who == Who.THEO) {
+            this.nextCart = this.xbox(level, at, Math.min(14, this.most - this.kills), false) ? 420 + this.random.nextInt(180) : this.nextCart + 15;
+            return;
+        }
+        this.shoot(level, at, 13, Math.min(14, this.most - this.kills));
         // One every twenty to thirty seconds: he has to load up again.
         this.nextCart = 400 + this.random.nextInt(200);
     }
@@ -1032,6 +1090,141 @@ final class Hero extends Mannequin {
         }
     }
 
+    // Theobald's way: the rail and the TNT minecart first, then flint and steel to the ground between, and a
+    // bolt from the crossbow straight through the fire: it comes out burning, and into the cart.
+
+    /** When each part of it comes, in ticks: the rail, the cart, the fire, the crossbow up, and the shot. */
+    private static final int[] QUICK = {3, 9, 17, 24, 31}, SLOW = {14, 34, 56, 74, 1 << 20};
+    private int[] beats = QUICK;
+    private boolean bolt;
+    private @Nullable BlockPos fire;
+    /** Held for the camera: he shoots when it's looking. */
+    private int let;
+
+    /** Lines one up on a place a few steps off; false if there's no straight line to it over ground a fire can stand on. */
+    boolean xbox(ServerLevel level, Vec3 at, int kills, boolean slowly) {
+        double floor = this.foes.ground.column(level, Mth.floor(at.x), Mth.floor(at.z));
+        BlockPos rail = BlockPos.containing(at.x, (Double.isNaN(floor) ? at.y : floor) + 0.01, at.z);
+        Vec3 to = new Vec3(rail.getX() + 0.5, rail.getY() + 0.0625, rail.getZ() + 0.5), from = this.position().add(0, 1.45, 0);
+        if (!level.getBlockState(rail).isAir()) {
+            return false;
+        }
+        BlockPos lit = null;
+        for (double part = 0.66; part > 0.4 && lit == null; part -= 0.08) {
+            Vec3 on = from.lerp(to.add(0, 0.5, 0), part);
+            double under = this.foes.ground.column(level, Mth.floor(on.x), Mth.floor(on.z));
+            BlockPos cell = BlockPos.containing(on);
+            if (!Double.isNaN(under) && Math.abs(under - cell.getY()) < 0.01 && level.getBlockState(cell).isAir() && !cell.equals(rail) && cell.getX() + cell.getZ() != this.getBlockX() + this.getBlockZ()) {
+                lit = cell;
+            }
+        }
+        if (lit == null) {
+            return false;
+        }
+        this.landing = to;
+        this.fire = lit;
+        this.kill = kills;
+        this.bolt = true;
+        this.beats = slowly ? SLOW : QUICK;
+        this.let = 0;
+        this.sinceCart = 0;
+        this.shotFor = 1;
+        return true;
+    }
+
+    /** The camera's on it: go. */
+    void let() {
+        this.let = this.shotFor;
+    }
+
+    /** The scene's over before he did. */
+    void unheld(ServerLevel level) {
+        if (this.shotFor > 0 && this.bolt) {
+            this.goes(level);
+        }
+    }
+
+    private void bolts(ServerLevel level) {
+        int now = this.shotFor++;
+        MinecartTNT on = this.cart;
+        if (on != null) {
+            on.setPos(this.landing);
+            on.setDeltaMovement(Vec3.ZERO);
+        }
+        this.halt();
+        BlockPos rail = BlockPos.containing(this.landing), lit = this.fire;
+        boolean lighting = now >= this.beats[2] - 5 && now < this.beats[3];
+        this.face(lighting && lit != null ? Vec3.atBottomCenterOf(lit) : this.landing.add(0, 0.5, 0), 25);
+        if (now == 1) {
+            this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY); // both hands
+            this.refill = this.beats == SLOW ? 220 : 40;
+            this.hold(new ItemStack(Items.RAIL));
+        }
+        if (now == this.beats[0]) {
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            level.setBlock(rail, Blocks.RAIL.defaultBlockState(), 2 | 16);
+            level.playSound(null, rail, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
+        if (now == this.beats[0] + 2) {
+            this.hold(new ItemStack(Items.TNT_MINECART));
+        }
+        if (now == this.beats[1]) {
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            MinecartTNT made = new MinecartTNT(EntityTypes.TNT_MINECART, level);
+            made.setPos(this.landing);
+            made.addTag("unstable_cart");
+            level.addFreshEntity(made);
+            this.cart = made;
+            level.playSound(null, rail, SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.7F, 0.7F);
+        }
+        if (now == this.beats[1] + 3) {
+            this.hold(new ItemStack(Items.FLINT_AND_STEEL));
+        }
+        if (now == this.beats[2] && lit != null) {
+            this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
+            level.setBlock(lit, Blocks.FIRE.defaultBlockState(), 2 | 16);
+            level.playSound(null, lit, SoundEvents.FLINTANDSTEEL_USE, SoundSource.PLAYERS, 1.2F, 1.0F);
+        }
+        if (now == this.beats[3] - 2) {
+            ItemStack loaded = new ItemStack(Items.CROSSBOW);
+            loaded.set(DataComponents.CHARGED_PROJECTILES, net.minecraft.world.item.component.ChargedProjectiles.of(net.minecraft.world.item.ItemStackTemplate.fromNonEmptyStack(new ItemStack(Items.ARROW))));
+            this.hold(loaded);
+            level.playSound(null, this.blockPosition(), SoundEvents.CROSSBOW_LOADING_END.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
+        if (this.arrow == null && now >= this.beats[3] + 4 && (now == this.beats[4] || this.let > 0)) {
+            this.hold(new ItemStack(Items.CROSSBOW));
+            level.playSound(null, this.blockPosition(), SoundEvents.CROSSBOW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.0F);
+            Vec3 from = this.position().add(0, 1.45, 0).add(this.getLookAngle().multiply(0.5, 0, 0.5)), way = this.landing.add(0, 0.5, 0).subtract(from);
+            LitArrow shot = new LitArrow(level, from, way.normalize().scale(0.95));
+            shot.through = lit;
+            shot.setRemainingFireTicks(0);
+            level.addFreshEntity(shot);
+            this.arrow = shot;
+        }
+        LitArrow shot = this.arrow;
+        if (shot != null && shot.position().distanceToSqr(this.landing.add(0, 0.5, 0)) < 0.75 || now > 400) {
+            this.goes(level);
+        }
+    }
+
+    /** Up it goes, and whoever's round it. */
+    private void goes(ServerLevel level) {
+        Vec3 at = this.landing;
+        this.tidy(level);
+        boom(level, at.add(0, 0.6, 0), 1.3F);
+        Scars scars = this.foes.scars;
+        if (scars != null) {
+            scars.dig(level, at);
+            this.foes.ground.changed(at, 8);
+        }
+        this.kills += this.foes.blast(level, at, this.kill > 12 ? 6.5 : 4.8, 60.0F, this, this.kill);
+        if (this.spills > 0) {
+            this.spill(level, at, this.spills);
+            this.spills = 0;
+        }
+        this.hold(this.sword);
+    }
+
     /** Begins one: the arrow's {@code flight} ticks in the air, and kills at most so many. */
     void shoot(ServerLevel level, Vec3 at, int flight, int kills) {
         double floor = this.foes.ground.column(level, Mth.floor(at.x), Mth.floor(at.z));
@@ -1044,7 +1237,7 @@ final class Hero extends Mannequin {
         this.kill = kills;
         this.sinceCart = 0;
         this.shotFor = 1;
-        this.hold(new ItemStack(this.who == Who.THEO ? Items.CROSSBOW : Items.BOW));
+        this.hold(new ItemStack(Items.BOW));
         this.startUsingItem(InteractionHand.MAIN_HAND);
     }
 
@@ -1055,6 +1248,10 @@ final class Hero extends Mannequin {
 
     private void carts(ServerLevel level) {
         if (this.shotFor == 0) {
+            return;
+        }
+        if (this.bolt) {
+            this.bolts(level);
             return;
         }
         int now = this.shotFor++;
@@ -1069,7 +1266,7 @@ final class Hero extends Mannequin {
         if (now == DRAW) {
             this.stopUsingItem();
             this.swing(InteractionHand.MAIN_HAND, this.getMainHandItem().getAttackAnimation(), false);
-            level.playSound(null, this.blockPosition(), this.who == Who.THEO ? SoundEvents.CROSSBOW_SHOOT : SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.1F);
+            level.playSound(null, this.blockPosition(), SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 1.2F, 1.1F);
             Vec3 from = this.getEyePosition().add(this.getLookAngle().multiply(0.6, 0, 0.6)), to = this.landing.add(0, 0.55, 0);
             // The speed that lands it there on the tick: an arrow keeps 99% of its speed a tick, and falls 0.05 faster.
             double carried = 0, keep = 1, dropped = 0, falling = 0;
@@ -1099,20 +1296,7 @@ final class Hero extends Mannequin {
             this.cart = made;
         }
         if (now >= DRAW + this.flight) {
-            Vec3 at = this.landing;
-            this.tidy(level);
-            boom(level, at.add(0, 0.6, 0), 1.3F);
-            Scars scars = this.foes.scars;
-            if (scars != null) {
-                scars.dig(level, at);
-                this.foes.ground.changed(at, 8);
-            }
-            this.kills += this.foes.blast(level, at, this.kill > 12 ? 6.5 : 4.8, 60.0F, this, this.kill);
-            if (this.spills > 0) {
-                this.spill(level, at, this.spills);
-                this.spills = 0;
-            }
-            this.hold(this.sword);
+            this.goes(level);
         }
     }
 
@@ -1129,6 +1313,12 @@ final class Hero extends Mannequin {
                 level.setBlock(rail, Blocks.AIR.defaultBlockState(), 2 | 16);
             }
         }
+        BlockPos lit = this.fire;
+        if (lit != null && level.getBlockState(lit).is(Blocks.FIRE)) {
+            level.setBlock(lit, Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        this.fire = null;
+        this.bolt = false;
         this.shotFor = 0;
         if (this.cart != null) {
             this.cart.discard();
