@@ -328,7 +328,7 @@ public final class Mission {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("unstable")
                 .then(Commands.literal("briefing").executes(c -> run(c.getSource(), m -> m.event("briefEnd", -1)))
-                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, 9))
+                        .then(Commands.literal("shot").then(Commands.argument("shot", IntegerArgumentType.integer(0, 31))
                                 .executes(c -> run(c.getSource(), m -> m.briefingShot(IntegerArgumentType.getInteger(c, "shot")))))))
                 .then(Commands.literal("continue").executes(c -> run(c.getSource(), Mission::continueCampaign)))
                 .then(Commands.literal("replay").executes(c -> run(c.getSource(), Mission::startReplay)))
