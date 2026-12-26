@@ -34,7 +34,7 @@ final class Scars {
     static final int AREA = 120;
     /** Where strikes land, from the middle: the scene's three first. */
     static final Vec3[] STRIKES = {
-        new Vec3(20, 0, 35), new Vec3(-40, 0, 0), new Vec3(20, 0, -35),
+        new Vec3(-44, 0, 34), new Vec3(-50, 0, 0), new Vec3(-44, 0, -34),
         // Wemmbu's twenty in the battle, wherever the most of them are.
         new Vec3(-72, 0, -84), new Vec3(-72, 0, -46), new Vec3(-76, 0, -6), new Vec3(-72, 0, 40), new Vec3(-72, 0, 82),
         new Vec3(-34, 0, -88), new Vec3(-34, 0, -48), new Vec3(-34, 0, 46), new Vec3(-34, 0, 86), new Vec3(4, 0, -84),

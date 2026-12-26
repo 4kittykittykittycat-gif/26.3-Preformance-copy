@@ -174,22 +174,24 @@ public final class Cinema {
         return Council.STRIKE_AT[shot];
     }
 
+    /** From where he stands on the roof. */
+    private static Vec3 roof(double x, double y, double z) {
+        return Council.PERCH.add(x, y, z);
+    }
+
     private static final Script STRIKE = new Script(new Shot[] {
-        new Shot(strike(0), strike(1), by(-5.5, 0.9, 3.4), by(7.5, 3.4, 2.6), by(0, 0.4, 0), by(-16, -4, 0), "Wemmbu"),
-        new Shot(strike(1), strike(2), by(-3.0, 0.7, 1.9), by(-2.3, 1.2, 1.3), by(0, 1.2, 0), by(0, 1.3, 0), "Wemmbu"),
-        new Shot(strike(2), strike(3), mid(23, 1.4, 38), mid(22, 1.4, 37), mid(20, 60, 36.5), mid(20, 50, 36)),
-        new Shot(strike(3), strike(4), by(-2.2, 1.2, -1.5), by(-1.9, 1.35, -1.2), by(0, 1.2, 0), by(0, 1.2, 0), "Wemmbu"),
-        new Shot(strike(4), strike(5), mid(62, 3.0, 12), mid(66, 5.0, 10), mid(20, 14, 35), mid(20, 5, 35)),
-        new Shot(strike(5), strike(6), by(-2.6, 1.3, 0.9), by(-2.1, 1.4, 0.6), by(0, 1.25, 0), by(0, 1.3, 0), "Wemmbu"),
-        new Shot(strike(6), strike(7), mid(6, 26, 44), mid(12, 32, 48), mid(-40, 8, 0), mid(-40, 2, 0)),
-        new Shot(strike(7), strike(8), mid(6, 78, 8), mid(2, 84, 14), mid(20, 0, -34), mid(20, 0, -35)),
-        new Shot(strike(8), 21.6, mid(96, 30, 34), mid(92, 58, -34), mid(0, 0, 0), mid(-4, 0, 0)),
-    }, 21.6, 21.61, new double[][] {{0.6, 3.8}, {4.4, 6.8}, {8.95, 9.45}, {11.6, 12.25}, {18.0, 21.4}}, new String[] {
+        new Shot(strike(0), strike(1), mid(171, 43.5, 3.5), mid(158, 40.5, 0.5), mid(60, 14, -1), mid(60, 12, -2)),
+        new Shot(strike(1), strike(2), roof(5.4, 2.6, 2.1), roof(4.0, 2.3, 1.7), roof(-20, -4.2, 0), roof(-20, -4.6, 0)),
+        new Shot(strike(2), strike(3), mid(-20, 1.6, 9), mid(-22, 1.5, 8), mid(-46, 34, 0), mid(-46, 18, 0)),
+        new Shot(strike(3), strike(4), mid(12, 40, 0), mid(4, 34, 0), mid(-46, 0, 0), mid(-48, 0, 0)),
+        new Shot(strike(4), strike(5), roof(-3.0, 0.9, 1.7), roof(-2.4, 1.2, 1.3), roof(0, 1.35, 0), roof(0, 1.4, 0)),
+        new Shot(strike(5), 19.4, mid(4, 2.4, 7), mid(20, 6, 4), mid(-24, 1.2, 0), mid(-6, 1, 0)),
+    }, 19.4, 19.41, new double[][] {{0.6, 3.9}, {4.5, 7.7}, {8.0, 9.6}, {13.1, 16.0}, {16.4, 19.2}}, new String[] {
         "Wemmbu|HEYYY! Lettuce! LOOK UP!",
-        "Wemmbu|Orbital strike. Away.",
-        "Wemmbu|Two.",
-        "Wemmbu|Three.",
-        "Six hundred, gone. GO GO GO, before they get up!",
+        "Wemmbu|One for you. One for you. And one for YOU.",
+        "Law captain|What IS that?",
+        "Wemmbu|That\u2019s about thirteen hundred of you. Gone.",
+        "FlameFrags|GO GO GO, before they get up!",
     }, "", false, false);
 
     private static Vec3 end(double x, double y, double z) {

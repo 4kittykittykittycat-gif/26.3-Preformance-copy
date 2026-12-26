@@ -361,13 +361,13 @@ shot:build/ci-shots/99b-lettuce.png
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('LOOK UP') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1200
 shot:build/ci-shots/99d-wemmbu.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Away') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('One for you') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1500
 shot:build/ci-shots/99e-rod.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Three.')
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('What IS')
 sleep:1500
 shot:build/ci-shots/99f-third.png
-until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('gone. GO') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('thirteen hundred') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1500
 shot:build/ci-shots/99g-crater.png
 until:!JSON.parse(window.__unstable.lastHud || '{}').cine
@@ -376,7 +376,7 @@ sleep:6000
 shot:build/ci-shots/99g-first-round.png
 eval:window.__f = 0; window.__t = performance.now(); (function n() { window.__f++; requestAnimationFrame(n); })(); 'counting'
 sleep:8000
-eval:'two thousand four hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+eval:'seventeen hundred men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
 eval:window.__unstable.dev('unstable dev chapter 4 12')
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('Rail') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 sleep:1500
@@ -442,6 +442,12 @@ sleep:600
 eval:document.querySelector('[data-act=options]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:1500
 shot:build/ci-shots/99o-options-reset.png
+# The last fight's music, from the player's own files: picked, counted and cleared.
+eval:(() => { const wav = new Uint8Array(44 + 8000); wav.set([82,73,70,70,100,31,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,64,31,0,0]); const d = new DataTransfer(); for (const n of ['Chaos Construct.wav', 'Playful Massacre.wav']) d.items.add(new File([wav], n, {type: 'audio/wav'})); const i = document.querySelector('#u-songs'); i.files = d.files; i.dispatchEvent(new Event('change')); return 'picked'; })()
+until:document.querySelector('[data-act=songs]').getAttribute('aria-label') === 'Battle Music: 2'
+shot:build/ci-shots/99o-songs.png
+eval:document.querySelector('[data-act=nosongs]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+until:document.querySelector('[data-act=songs]').getAttribute('aria-label') === 'Add Battle Music'
 eval:document.querySelector('[data-act=resetsave]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:400
 shot:build/ci-shots/99p-reset-asked.png

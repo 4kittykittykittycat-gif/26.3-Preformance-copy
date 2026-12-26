@@ -387,6 +387,10 @@ public final class MissionClient {
         };
         JsonObject music = new JsonObject();
         music.addProperty("mode", hud.has("cine") && !hud.has("talk") && (scene < 0 || Cinema.script().travels()) ? "" : mode);
+        String cue = cue(stage);
+        if (!cue.isEmpty()) {
+            music.addProperty("cue", cue); // for the player's own tracks, if they've loaded any
+        }
         music.addProperty("epoch", musicEpoch);
         music.addProperty("parry", parryEvents);
         music.addProperty("volume", minecraft.options.getSoundSourceOptionInstance(SoundSource.MASTER).get()
@@ -858,6 +862,34 @@ public final class MissionClient {
     /** Seconds since its rod broke. */
     static double nukeTime() {
         return (Util.getMillis() - nukeSince) / 1000.0;
+    }
+
+    /** Where the last fight's got to, for its music: what each part of it's called on the page. */
+    private static String cue(int stage) {
+        if (stage < Mission.Stage.M4_BRIEF.ordinal() || stage > Mission.Stage.M4_DONE.ordinal()) {
+            return "";
+        }
+        if (Cinema.active()) {
+            Cinema.Script script = Cinema.script();
+            double time = Cinema.time();
+            if (script == Cinema.SUMMIT) {
+                return "arrive";
+            }
+            if (script == Cinema.ORBITAL) {
+                return time < Council.DROPS[0] + 4 ? "arrive" : "fight"; // it comes in on the first explosion
+            }
+            if (script == Cinema.PARLEY) {
+                return time < 21.6 ? "hush" : time < 38.2 ? "wall" : "horde"; // nothing till they turn round, and all of it as they jump
+            }
+            if (script == Cinema.SCENES[Council.SURRENDER] || script == Cinema.SCENES[Council.TAKEN]) {
+                return "hush";
+            }
+        }
+        if (stage != Mission.Stage.M4_PLAY.ordinal()) {
+            return "";
+        }
+        int step = number(wire, "step");
+        return step == Council.HOLD ? "fight" : step == Council.BATTLE ? wire.has("last") ? "last" : "horde" : "";
     }
 
     static double sceneTime(Cinema.Script script, int shot) {

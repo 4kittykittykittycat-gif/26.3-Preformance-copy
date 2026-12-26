@@ -80,12 +80,14 @@ final class Council extends Chapter {
     static final Vec3 GATEWAY = at(521.5, 7, 286);
     /** Where they stand to hear the Law out, under the palace, and where the Law's two stand to say it. */
     static final Vec3 PARLEY = at(338, 7, 286), LEDGE = at(319.45, 32, 282.6), LEDGE_TOO = at(319.45, 32, 288.4);
-    /** Where Wemmbu calls it from, over the middle. */
-    static final Vec3 PERCH = MIDDLE.add(0, 74, 0);
+    /** Where Wemmbu calls it from: the front corner of the roof of the watchtower north of the gate, the one nearest the gate. */
+    static final Vec3 PERCH = MIDDLE.add(149.5, 36, -9.5);
     /** How far the strike's explosions run outward each tick (Orbital draws them at the same pace). */
     static final double WAVE = 3.6;
-    /** The strike's scene: when each shot starts, and when each rod breaks and lets its rings go (four seconds' fall). */
-    static final double[] STRIKE_AT = {0, 4.0, 6.9, 8.1, 9.3, 10.95, 12.1, 14.7, 17.6}, DROPS = {6.1, 8.9, 11.7};
+    /** The strike's scene: when each shot starts, and when each rod breaks and lets its rings go (four seconds' fall): one after another, left, middle and right. */
+    static final double[] STRIKE_AT = {0, 4.2, 7.9, 9.7, 13.0, 16.2}, DROPS = {5.7, 6.5, 7.3};
+    /** What those three take, together. */
+    private static final int OPENED = 1300;
     /** Where it ends: unbroken floor, east of the circle. */
     static final Vec3 FINALE = at(518, 7, 286);
     /** The first round's, and the second's. */
@@ -95,7 +97,7 @@ final class Council extends Chapter {
     /** How few are left when LettuceK's had enough. */
     private static final int FEW = 10;
     /** Ticks between Wemmbu's strikes, and how many he leaves for everybody's own two hands, in each round. */
-    private static final int[] NUKE_EVERY = {230, 221}, LEAVES = {70, 400};
+    private static final int[] NUKE_EVERY = {300, 221}, LEAVES = {70, 400};
     /** How long the last few hundred of the second round take, one at a time. */
     private static final int LAST_TICKS = 20 * 160;
     /** Ticks from the rod coming out to its breaking, and from that to the TNT going off. */
@@ -242,6 +244,11 @@ final class Council extends Chapter {
         return this.here && this.nuke >= 0 && this.age - this.nukeAt >= CAST ? this.nuke : -1;
     }
 
+    /** Whether it's down to the second round's last few hundred. */
+    boolean last() {
+        return this.here && this.lastAt > 0;
+    }
+
     /** Slow motion, by the game's own tick rate: everyone and everything slows together. */
     static void pace(ServerLevel level, float ticks) {
         net.minecraft.server.ServerTickRateManager rate = level.getServer().tickRateManager();
@@ -263,6 +270,27 @@ final class Council extends Chapter {
         ItemStack[] kit = this.kit(level);
         RandomSource random = level.getRandom();
         int put = 0;
+        if (this.packed) {
+            // Shoulder to shoulder in front of the palace, rank behind rank, as they're found.
+            for (int n = 0; n < 78 * 44 && this.placed < many && put < 260; n++) {
+                double x = MIDDLE.x - 27 - n / 78 * 1.12 + random.nextDouble() * 0.2 - 0.1, z = ROUND_Z + (n % 78 - 38.5 + (n / 78 & 1) * 0.5) * 1.1 + random.nextDouble() * 0.2 - 0.1;
+                if (this.spots.get(n) || !inside(x, z, 2.5)) {
+                    continue;
+                }
+                Vec3 at = new Vec3(x, MIDDLE.y, z);
+                float yaw = -90 + random.nextInt(14) - 7;
+                Army.Man man = this.law.enlist(level, at, yaw, kit);
+                if (man != null) {
+                    man.post = at;
+                    man.postYaw = yaw;
+                    this.spots.set(n);
+                    this.placed++;
+                    put++;
+                }
+            }
+            this.owed = many - this.placed;
+            return;
+        }
         double each = many > 3500 ? 2.3 : 2.75;
         for (int n = 0; n < 240 * 100 && this.placed < many && put < 260; n++) {
             int row = n / 91;
@@ -320,7 +348,9 @@ final class Council extends Chapter {
                 double up = this.law.ground.column(level, x, z) - MIDDLE.y;
                 Vec3 at = new Vec3(x + 0.3 + random.nextDouble() * 0.4, MIDDLE.y + up, z + 0.3 + random.nextDouble() * 0.4);
                 if (round && out > 157 && up > 11.9 && up < 16.1 && Bounds.in(at.x, at.z)) {
-                    this.wall.add(at);
+                    // Two to a block: there's no seeing the wall for them.
+                    this.wall.add(new Vec3(x + 0.18 + random.nextDouble() * 0.16, at.y, z + 0.18 + random.nextDouble() * 0.16));
+                    this.wall.add(new Vec3(x + 0.66 + random.nextDouble() * 0.16, at.y, z + 0.66 + random.nextDouble() * 0.16));
                 } else if ((!round || out < 158) && up < -3.4 && up > -5 && Bounds.in(at.x, at.z)) {
                     this.ditch.add(at);
                 }
@@ -368,6 +398,8 @@ final class Council extends Chapter {
         return (int) (Math.abs(Math.atan2(dz, dx) * Mth.RAD_TO_DEG - 20) * 1.15) + man.slot % 14 + (up ? 0 : 20);
     }
 
+    /** Whether they're lined up for the start of it, and not all over the yard. */
+    private boolean packed = true;
     private final java.util.BitSet spots = new java.util.BitSet();
     private int placed;
 
@@ -874,7 +906,7 @@ final class Council extends Chapter {
         return switch (scene) {
             case INTRO -> shot == 3 ? PARLEY : GATEWAY;
             // The middle's near enough to everyone for all of them to be sent to the client: no moving about, nobody missing.
-            case STRIKE -> shot == 0 ? MIDDLE.add(50, 0, 10) : MIDDLE;
+            case STRIKE -> shot == 2 || shot == 3 || shot == 5 ? MIDDLE : GATEWAY;
             case TALK -> PARLEY;
             case SURRENDER -> FINALE.add(5.5, 0, 0);
             case BIRDS, SLAIN -> this.beside(scene, shot);
@@ -1037,47 +1069,63 @@ final class Council extends Chapter {
         this.law.tick(level, player, List.of(), true);
     }
 
-    /** Wemmbu over the wall, up over the middle, the rod, and what comes down. */
+    /** Wemmbu up onto the watchtower's roof, three rods, and what comes down. */
     private void strike(ServerLevel level, ServerPlayer player, int shot, int time) {
         this.everyone(level);
         Hero w = this.wemmbu;
         if (w == null) {
             return;
         }
-        if (shot == 0 && time == 1) {
-            // Straight up from beside them all, on rockets.
-            w.setPos(MIDDLE.add(88, 30, 14));
-            w.takeOff(level, PERCH);
+        if (this.struck == 0 && (this.owed > 0 && time % 2 == 1 || this.law.standing() == 0)) {
+            this.packed = true;
+            this.crowd(level, FIRST);
         }
         this.law.orders.hold = 0;
         int now = (int) (STRIKE_AT[Math.min(shot, STRIKE_AT.length - 1)] * 20) + time;
-        if (shot == 0) {
-            w.going = PERCH.add(-20, 4, 0);
-        } else {
-            if (shot == 1 && time == 1) {
-                w.setPos(PERCH);
-                w.setDeltaMovement(Vec3.ZERO);
-                w.land();
+        w.mode = Hero.Mode.STILL;
+        w.setNoGravity(true);
+        w.setDeltaMovement(Vec3.ZERO);
+        if (now < UP) {
+            // Out of the yard on rockets, over the eave and down onto the corner of it.
+            if (now <= 1) {
+                w.setPos(MIDDLE.add(96, 6, 12));
+                w.takeOff(level, PERCH);
             }
-            w.mode = Hero.Mode.STILL;
-            w.setNoGravity(true);
-            w.setDeltaMovement(0, Math.sin(now * 0.2) * 0.02, 0);
-            w.setYRot(90);
-            w.setYHeadRot(90);
+            double t = (double) now / UP;
+            Vec3 at = MIDDLE.add(96, 6, 12).lerp(PERCH, t).add(0, Math.sin(t * Math.PI) * 15, 0);
+            Vec3 way = at.subtract(w.position());
+            w.setPos(at);
+            w.setYRot((float) (Mth.atan2(way.z, way.x) * Mth.RAD_TO_DEG) - 90);
+            w.setYHeadRot(w.getYRot());
+            w.setXRot((float) -(Mth.atan2(way.y, way.horizontalDistance()) * Mth.RAD_TO_DEG));
+        } else {
+            if (now == UP || shot > 0 && time == 1) {
+                w.land();
+                w.setXRot(14);
+            }
+            w.setPos(PERCH);
+            // Left, the middle, right: one rod each.
+            int aim = 0;
+            while (aim < DROPS.length - 1 && now > DROPS[aim] * 20 + 3) {
+                aim++;
+            }
+            Vec3 there = MIDDLE.add(now > DROPS[2] * 20 + 8 ? new Vec3(-20, 0, 0) : Scars.STRIKES[aim]).subtract(PERCH);
+            float yaw = (float) (Mth.atan2(there.z, there.x) * Mth.RAD_TO_DEG) - 90;
+            yaw = Mth.approachDegrees(w.getYRot(), yaw, 7);
+            w.setYRot(yaw);
+            w.setYHeadRot(yaw);
+            w.setYBodyRot(yaw);
             for (int n = 0; n < DROPS.length; n++) {
                 int breaks = (int) (DROPS[n] * 20);
-                if (now == breaks - 40 || n == 0 && shot == 1 && time == 1) {
+                if (now == (n == 0 ? breaks - 24 : breaks - 11)) {
                     w.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.FISHING_ROD));
-                    w.setXRot(4);
                 }
-                if (now == breaks - 18) {
-                    w.setXRot(26);
+                if (now == breaks - 7) {
                     w.swing(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD).getAttackAnimation(), false);
                     level.playSound(null, w.getX(), w.getY(), w.getZ(), SoundEvents.FISHING_BOBBER_THROW, SoundSource.PLAYERS, 6.0F, 0.8F);
                 }
                 if (now == breaks) {
                     // As the cannon does it: the rod breaks with a shield's crack, and it's gone.
-                    w.swing(InteractionHand.MAIN_HAND, new ItemStack(Items.FISHING_ROD).getAttackAnimation(), false);
                     w.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
                     level.playSound(null, w.getX(), w.getY(), w.getZ(), SoundEvents.SHIELD_BREAK.value(), SoundSource.PLAYERS, 8.0F, 1.0F);
                     level.playSound(null, MIDDLE.x, MIDDLE.y + 40, MIDDLE.z, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 12.0F, 0.7F);
@@ -1087,7 +1135,7 @@ final class Council extends Chapter {
                 }
             }
         }
-        if (shot >= 4) {
+        if (this.struck > 0) {
             // Down comes the first, and that's when they run.
             for (Army.Man man : this.law.everyone()) {
                 man.post = null;
@@ -1107,10 +1155,13 @@ final class Council extends Chapter {
         this.law.decoy = null;
     }
 
+    /** Ticks he takes getting up there. */
+    private static final int UP = 44;
+
     private void lands(ServerLevel level, int n, @Nullable Hero by) {
         this.struck = n + 1;
         this.since[n] = 0;
-        int killed = this.law.blast(level, MIDDLE.add(Scars.STRIKES[n]), 44, 900, by, STRUCK);
+        int killed = this.law.blast(level, MIDDLE.add(Scars.STRIKES[n]), 44, 900, by, OPENED / 3 + (n < OPENED % 3 ? 1 : 0));
         LOGGER.info("[Unstable] Orbital strike {}: {} down", n + 1, killed);
     }
 
@@ -1493,7 +1544,8 @@ final class Council extends Chapter {
         }
         this.law.ground.forget();
         this.mission.move(player, this.on(level, MIDDLE.add(74, 0, 0)), 90, 0);
-        this.crowd(level, this.step == HOLD ? FIRST - 3 * STRUCK : SECOND / 2);
+        this.packed = false;
+        this.crowd(level, this.step == HOLD ? FIRST - OPENED : SECOND / 2);
         for (Army.Man man : this.law.everyone()) {
             man.post = null;
         }
@@ -1522,6 +1574,11 @@ final class Council extends Chapter {
                 this.cue = to == 10 ? STRIKE : to == 12 ? BIRDS : TALK;
                 this.cueAt = 40;
                 if (to == 10) {
+                    this.law.clear();
+                    this.spots.clear();
+                    this.placed = 0;
+                    this.owed = 0;
+                    this.packed = true;
                     this.whole(level);
                     this.struck = 0;
                 }

@@ -307,9 +307,13 @@ final class Extras {
             wx = 0;
             wz = 0;
         }
-        double[] push = this.army.room(one.x, one.z, one);
-        one.wx = wx + push[0];
-        one.wz = wz + push[1];
+        if (post == null || length > 0.6) { // lined up, they stand shoulder to shoulder
+            double[] push = this.army.room(one.x, one.z, one);
+            wx += push[0];
+            wz += push[1];
+        }
+        one.wx = wx;
+        one.wz = wz;
         boolean still = one.wx * one.wx + one.wz * one.wz < 0.002;
         // Eyes on where he's running, then on whoever he's after.
         boolean ahead = post == null ? sprint && length > 9 : length > 0.6;

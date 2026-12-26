@@ -904,9 +904,11 @@ final class Army implements CityPerson.Watcher {
         }
         double wx = walking ? want.x / length * run : 0, wz = walking ? want.z / length * run : 0;
         // Room between them.
-        double[] room = this.room(me.x, me.z, man);
-        wx += room[0];
-        wz += room[1];
+        if (post == null || length > 0.6) {
+            double[] room = this.room(me.x, me.z, man);
+            wx += room[0];
+            wz += room[1];
+        }
         if (thrown.x * thrown.x + thrown.z * thrown.z > 1.0E-5) {
             wx += thrown.x;
             wz += thrown.z;
