@@ -91,7 +91,7 @@ export class Easing {
   }
 }
 
-const KEPT = "unstable-picture";
+const KEPT = "unstable.picture";
 
 interface Page extends Window {
   __incariScale?: number;
@@ -124,12 +124,15 @@ export function easePicture(page: Page, playing: () => boolean): void {
     } else if (easing.frame(now)) {
       console.log(`[Unstable] The picture is drawn at ${String(Math.round(easing.scale * 100))}%`);
       apply();
-      try {
-        page.localStorage.setItem(KEPT, String(easing.scale));
-      } catch {
-        // Not kept, then.
-      }
     }
   };
   page.requestAnimationFrame(frame);
+  // Written down once, as the page goes: the browser puts off everything else that's kept when there's a lot of it.
+  page.addEventListener("pagehide", () => {
+    try {
+      if (easing.scale !== start) page.localStorage.setItem(KEPT, String(easing.scale));
+    } catch {
+      // Not kept, then.
+    }
+  });
 }
