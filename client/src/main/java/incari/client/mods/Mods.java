@@ -79,7 +79,7 @@ public final class Mods {
 
     // Player
 
-    private static final Mod ARMOR = mod("armor", "Armor HUD", Mod.Tab.PLAYER, true, "What you're wearing and how much is left of it.");
+    private static final Mod ARMOR = mod("armor", "Armor HUD", Mod.Tab.PLAYER, true, "What you're wearing, in slots beside your hotbar.");
     private static final Mod TOTEMS = mod("totems", "Totem Counter", Mod.Tab.PLAYER, true, "How many totems you have left.");
     private static final Mod ITEMS = mod("items", "Item Counter", Mod.Tab.PLAYER, false, "How many you have of what you're holding.");
     private static final Mod POTIONS = mod("potions", "Potion Status", Mod.Tab.PLAYER, false, "Your effects by name, with the time they have left.");
@@ -168,7 +168,7 @@ public final class Mods {
         line(COMBO, 1, 1, 0, 26, "5 combo", (m, p) -> combo > 0 ? combo + (combo == 1 ? " hit" : " combo") : "");
         line(HIT_DISTANCE, 1, 1, 0, 42, "2.94 blocks", (m, p) -> hitShownUntil > Util.getMillis() ? fixed(hitFar, 2) + " blocks" : "");
         new Pieces.Armor(ARMOR);
-        new Pieces.Count(TOTEMS, true, 1, 2, 199, -4);
+        new Pieces.Count(TOTEMS, true, 1, 2, 197, -3);
         new Pieces.Count(ITEMS, false, 1, 2, -140, -22);
         new Pieces.Effects(POTIONS);
         line(SPRINT, 0, 2, 4, -4, "Sprint: On", (m, p) -> SPRINT_SHOWN.on() ? sprinting ? "Sprint: On" : "Sprint: Off" : "");
@@ -532,6 +532,7 @@ public final class Mods {
 
     private static void read(JsonObject json) {
         playedTicks = Math.max(0, (long) number(json, "played", 0));
+        boolean moved = number(json, "version", 1) < 2;
         for (Mod mod : ALL) {
             if (!(json.get(mod.id) instanceof JsonObject kept)) {
                 continue;
@@ -541,6 +542,9 @@ public final class Mods {
                 option.set(number(kept, "o." + option.id, option.value));
             }
             Piece piece = mod.piece;
+            if (moved && (mod == ARMOR || mod == TOTEMS)) {
+                continue; // from before they were level with the hotbar
+            }
             if (piece != null && kept.get("at") instanceof JsonArray at && at.size() == 5) {
                 try {
                     piece.sideX = Math.clamp(at.get(0).getAsInt(), 0, 2);
@@ -558,7 +562,7 @@ public final class Mods {
     static void save() {
         unsaved = false;
         JsonObject json = new JsonObject();
-        json.addProperty("version", 1);
+        json.addProperty("version", 2);
         json.addProperty("played", playedTicks);
         for (Mod mod : ALL) {
             JsonObject kept = new JsonObject();

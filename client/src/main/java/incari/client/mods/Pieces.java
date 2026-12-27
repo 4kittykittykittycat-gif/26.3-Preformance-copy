@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -123,18 +124,20 @@ final class Pieces {
         }
     }
 
-    /** What's worn and how worn it is. */
+    /** What's worn, in slots of the game's own hotbar, level with it, each with the game's own bar for its wear. */
     static final class Armor extends Piece {
+        private static final Identifier HOTBAR = Identifier.withDefaultNamespace("hud/hotbar");
         private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        private final Mod.Option layout, shown;
         private static final Item[] SAMPLE = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
+        private final Mod.Option layout, slots, shown;
         private final List<ItemStack> worn = new ArrayList<>();
         private boolean bare;
 
         Armor(Mod mod) {
-            super(mod, 1, 2, 138, -2);
+            super(mod, 1, 2, 138, 0);
             this.layout = mod.choice("layout", "Layout", 0, "Row", "Column");
-            this.shown = mod.choice("number", "Numbers", 0, "Percent", "Uses left", "None");
+            this.slots = mod.flag("slots", "Hotbar slots", true);
+            this.shown = mod.choice("wear", "Numbers", 0, "None", "Percent", "Uses left");
         }
 
         @Override
@@ -150,47 +153,60 @@ final class Pieces {
                 }
             }
             this.bare = sample && this.worn.isEmpty();
-            boolean row = this.layout.pick() == 0, numbers = this.shown.pick() != 2;
+            boolean row = this.layout.pick() == 0, numbers = this.shown.pick() != 0;
             int n = this.bare ? SAMPLE.length : this.worn.size();
-            this.w = row ? n * 22 : numbers ? 44 : 18;
-            this.h = row ? numbers ? 26 : 17 : n * 17;
+            this.w = row ? n * 20 + 2 : 22 + (numbers ? 26 : 0);
+            this.h = row ? 22 + (numbers ? 9 : 0) : n * 20 + 2;
             return n > 0;
+        }
+
+        /** {@code n} slots of the hotbar's own picture: its first ones, or its first over and over, and its far edge. */
+        private static void slots(GuiGraphicsExtractor g, int n, boolean row, int y) {
+            if (row) {
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, 0, 0, y, n * 20 + 1, 22);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 181, 0, n * 20 + 1, y, 1, 22);
+                return;
+            }
+            for (int i = 0; i < n; i++) {
+                int from = i == 0 ? 0 : 1, to = i == n - 1 ? 22 : 21;
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 0, from, 0, i * 20 + from, 21, to - from);
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR, 182, 22, 181, from, 21, i * 20 + from, 1, to - from);
+            }
         }
 
         @Override
         void draw(GuiGraphicsExtractor g, Minecraft minecraft, Font font, boolean sample) {
             boolean row = this.layout.pick() == 0;
-            for (int i = 0; i < (this.bare ? SAMPLE.length : this.worn.size()); i++) {
-                int x = row ? i * 22 + 3 : 0, y = row ? 0 : i * 17;
-                int most, left;
+            int n = this.bare ? SAMPLE.length : this.worn.size(), top = row && this.shown.pick() != 0 ? 9 : 0;
+            if (this.slots.on()) {
+                slots(g, n, row, top);
+            }
+            for (int i = 0; i < n; i++) {
+                int x = 3 + (row ? i * 20 : 0), y = 3 + (row ? top : i * 20), most = 400, left = 400;
                 if (this.bare) {
                     icon(g, SAMPLE[i], x, y);
-                    most = left = 400;
-                    if (this.shown.pick() == 2) {
-                        continue;
-                    }
                 } else {
                     ItemStack stack = this.worn.get(i);
                     g.fakeItem(stack, x, y);
+                    g.itemDecorations(font, stack, x, y);
                     most = stack.getMaxDamage();
                     left = most - stack.getDamageValue();
-                    if (this.shown.pick() == 2 || most <= 0) {
-                        g.itemDecorations(font, stack, x, y);
-                        continue;
-                    }
+                }
+                if (this.shown.pick() == 0 || most <= 0) {
+                    continue;
                 }
                 double part = left / (double) most;
                 int color = part > 0.5 ? 0xFF7CF0A2 : part > 0.2 ? 0xFFFFE34D : 0xFFFF5B5B;
-                String text = this.shown.pick() == 0 ? (int) Math.ceil(part * 100) + "%" : Integer.toString(left);
+                String text = this.shown.pick() == 1 ? (int) Math.ceil(part * 100) + "%" : Integer.toString(left);
                 if (row) {
                     g.pose().pushMatrix();
-                    g.pose().translate(x + 8, 18);
-                    float small = Math.min(1, 19.0F / Math.max(1, font.width(text)));
+                    g.pose().translate(x + 8, 0);
+                    float small = Math.min(1, 18.0F / Math.max(1, font.width(text)));
                     g.pose().scale(small, small);
                     g.text(font, text, -font.width(text) / 2, 0, color, true);
                     g.pose().popMatrix();
                 } else {
-                    g.text(font, text, 19, y + 5, color, true);
+                    g.text(font, text, 24, y + 4, color, true);
                 }
             }
         }
