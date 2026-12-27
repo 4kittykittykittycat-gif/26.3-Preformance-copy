@@ -95,6 +95,8 @@ const KEPT = "unstable.picture";
 
 interface Page extends Window {
   __incariScale?: number;
+  /** Set by the checks, whose clicks need the picture to stay as it is. */
+  __incariFixed?: boolean;
 }
 
 /** Watches the game's frames from now on, while {@code playing} says it's being played. */
@@ -119,7 +121,7 @@ export function easePicture(page: Page, playing: () => boolean): void {
   apply();
   const frame = (now: number): void => {
     page.requestAnimationFrame(frame);
-    if (page.document.hidden || !playing()) {
+    if (page.document.hidden || !playing() || page.__incariFixed) {
       easing.rest();
     } else if (easing.frame(now)) {
       console.log(`[Unstable] The picture is drawn at ${String(Math.round(easing.scale * 100))}%`);

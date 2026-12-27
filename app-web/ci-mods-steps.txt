@@ -1,6 +1,7 @@
 # The mods (.github/workflows, only=mods): the menu from the main menu and with Right Shift, a card switched on, the
 # scroll bar pulled by the mouse, a settings page, something moved in the HUD editor, and all of it there after a reload.
 sleep:8000
+eval:window.__incariFixed = true
 until:!document.getElementById('unstable').hidden
 # The first time: a name, then a skin.
 until:!!document.querySelector('#u-who input')
@@ -92,6 +93,7 @@ until:window.incariStorage.pending() === 0 || true
 sleep:1500
 reload
 sleep:9000
+eval:window.__incariFixed = true
 until:!document.getElementById('unstable').hidden
 until:!!document.querySelector('[data-act=mods]')
 sleep:1500

@@ -451,8 +451,10 @@ public final class Window implements AutoCloseable {
      * font's half-pixel glyphs land on whole pixels.
      */
     public int calculateScale(final int maxScale, final boolean enforceUnicode) {
-        int fitsWidth = Math.max(1, this.pixelWidth / BASE_WIDTH);
-        int fitsHeight = Math.max(1, this.pixelHeight / BASE_HEIGHT);
+        // As many as fit the picture as it's shown, whatever it's drawn at (easedScale).
+        double part = incari.client.unstable.Unstable.picture();
+        int fitsWidth = Math.max(1, (int) Math.round(this.pixelWidth / part) / BASE_WIDTH);
+        int fitsHeight = Math.max(1, (int) Math.round(this.pixelHeight / part) / BASE_HEIGHT);
         int scale = Math.min(fitsWidth, fitsHeight);
         if (maxScale > 0) {
             scale = Math.min(scale, maxScale);
@@ -524,6 +526,22 @@ public final class Window implements AutoCloseable {
 
     public int getGuiScaledHeight() {
         return this.scaledHeight;
+    }
+
+    /**
+     * {@code scale} as near as it comes in a picture that's drawn smaller than it's shown, so that the GUI keeps
+     * its size on the screen instead of jumping to the next whole one down.
+     */
+    public int easedScale(final int scale) {
+        double part = incari.client.unstable.Unstable.picture();
+        if (part >= 1) {
+            return scale;
+        }
+        int eased = Math.max(1, (int) Math.round(scale * part));
+        while (eased > 1 && (this.pixelWidth / eased < 300 || this.pixelHeight / eased < 180)) {
+            eased--;
+        }
+        return eased;
     }
 
     public void setGuiScale(final int scale) {

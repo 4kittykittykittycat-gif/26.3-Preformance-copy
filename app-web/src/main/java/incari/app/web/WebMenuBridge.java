@@ -75,6 +75,14 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public double picture() {
+        return pictureScale();
+    }
+
+    @JSBody(script = "return window.__incariScale || 1;")
+    private static native double pictureScale();
+
+    @Override
     public int minutes() {
         return minutesToday();
     }

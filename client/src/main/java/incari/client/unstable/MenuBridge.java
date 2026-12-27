@@ -69,6 +69,11 @@ public interface MenuBridge {
         return "-";
     }
 
+    /** How much smaller than it's shown the picture is drawn, 1 for not at all (ease.ts). */
+    default double picture() {
+        return 1;
+    }
+
     /** Minutes since midnight where the player is. */
     default int minutes() {
         return (int) (System.currentTimeMillis() / 60000 % 1440);

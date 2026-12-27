@@ -1,0 +1,16 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sun, 27 Dec 2026 16:32:12 -0500
+Subject: [PATCH] gui: The GUI keeps its size when the picture's drawn smaller
+
+
+diff --git a/src/main/java/net/minecraft/client/Minecraft.java b/src/main/java/net/minecraft/client/Minecraft.java
+index 45ea03bd88f484878df4f6270d85868219d14486..b9bcc7a6dd226450252a2eb0a80a5554aba5a867 100644
+--- a/src/main/java/net/minecraft/client/Minecraft.java
++++ b/src/main/java/net/minecraft/client/Minecraft.java
+@@ -1447,3 +1447,4 @@
+     public void resizeGui() {
+-        int guiScale = this.window.calculateScale(this.options.guiScale().get(), this.isEnforceUnicode());
++        // Incari: the GUI keeps its size when the picture's drawn smaller
++        int guiScale = this.window.easedScale(this.window.calculateScale(this.options.guiScale().get(), this.isEnforceUnicode()));
+         this.window.setGuiScale(guiScale);

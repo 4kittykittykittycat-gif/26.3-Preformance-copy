@@ -41,6 +41,13 @@ public final class Unstable {
         return bridge;
     }
 
+    /** How much smaller than it's shown the picture is drawn: 1 for not at all. */
+    public static double picture() {
+        MenuBridge page = bridge;
+        double part = page == null ? 1 : page.picture();
+        return part > 0.1 && part < 1 ? part : 1;
+    }
+
     /** Whether the page's menu stands in for the title screen. */
     public static boolean active() {
         MenuBridge menu = bridge;
