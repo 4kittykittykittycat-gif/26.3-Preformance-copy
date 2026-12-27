@@ -282,6 +282,7 @@ final class Prison extends Chapter {
         this.warned = false;
         this.playerKills = 0;
         this.block = 40;
+        this.few = 0;
         Hero w = this.wemmbu;
         this.killsBefore = w == null ? 0 : w.kills;
         this.mission.checkpoint(player);
@@ -795,7 +796,48 @@ final class Prison extends Chapter {
         this.guards.orders.speed = 0.26;
     }
 
+    /** The cell block's floor between its cells, west to east and north to south: its doorways and side stairs aren't part of it. */
+    private static final double BLOCK_W = 303.6, BLOCK_E = 343.4, BLOCK_N = 244.6, BLOCK_S = 266.4, BLOCK_Y = 37;
+    /** So few that whoever's left is pointed out, and how long the player's kept waiting for them after that. */
+    private static final int FEW = 7, PATIENCE = 20 * 60;
+    /** How long the player's been in the room with only a few left. */
+    private int few;
+
+    private static boolean inBlock(double x, double y, double z) {
+        return x >= at(BLOCK_W, 0, 0).x && x <= at(BLOCK_E, 0, 0).x && z >= at(0, 0, BLOCK_N).z && z <= at(0, 0, BLOCK_S).z && y > BLOCK_Y - 0.6 && y < BLOCK_Y + 6.4;
+    }
+
+    /** Nobody leaves the cell block: not up its side stairs, not onto its galleries, not into its walls. */
+    private void hold(ServerLevel level) {
+        for (Army.Fighter man : this.guards.men) {
+            if (man.body.isDeadOrDying()) {
+                continue;
+            }
+            double x = man.x(), y = man.y(), z = man.z();
+            boolean walled = this.age % 10 == man.id % 10 && level.getBlockState(BlockPos.containing(x, y + 1.2, z)).isSuffocating(level, BlockPos.containing(x, y + 1.2, z));
+            if (inBlock(x, y, z) && !walled) {
+                continue;
+            }
+            double toX = Math.clamp(x, at(BLOCK_W, 0, 0).x + 0.2, at(BLOCK_E, 0, 0).x - 0.2), toZ = Math.clamp(z, at(0, 0, BLOCK_N).z + 0.2, at(0, 0, BLOCK_S).z - 0.2);
+            boolean stepped = !walled && y > BLOCK_Y - 0.6 && y < BLOCK_Y + 6.4 && Math.hypot(toX - x, toZ - z) < 1.2;
+            if (stepped) {
+                man.body.setPos(toX, y, toZ); // only just over the edge: he stops there
+                continue;
+            }
+            // Somewhere he can't be got at: back on the open floor down the middle, where he can.
+            Vec3 back = at(309 + man.id % 10 * 3.2, BLOCK_Y, 253.5 + man.id % 3 * 2);
+            man.body.teleportTo(back.x, back.y, back.z);
+            man.air = false;
+            man.leap = false;
+            man.vy = 0;
+            man.climb = 0;
+            man.lost = 0;
+            man.stuck = 0;
+        }
+    }
+
     private void block(ServerLevel level, ServerPlayer player) {
+        this.hold(level);
         this.outline(null);
         this.press(this.guards.orders);
         this.guards.orders.playerShare = 0.3;
@@ -814,6 +856,27 @@ final class Prison extends Chapter {
             this.mission.say("Law captain", "They do NOT leave this room! GET THEM!");
         }
         this.goal = Goal.to("Clear the cell block \u00B7 " + left + " left", "swords", "red", at(323.5, 40, 255.5), "Cell block");
+        if (left > 0 && left <= FEW) {
+            // The last few are pointed out one after another, nearest first.
+            Vec3 me = player.position(), nearest = null;
+            for (Army.Fighter man : this.guards.men) {
+                Vec3 there = man.body.position();
+                if (!man.body.isDeadOrDying() && (nearest == null || there.distanceToSqr(me) < nearest.distanceToSqr(me))) {
+                    nearest = there;
+                }
+            }
+            if (nearest != null) {
+                this.goal = Goal.to("Clear the cell block \u00B7 " + left + " left", "swords", "red", nearest.add(0, 2.4, 0), "Guard");
+            }
+            // In the room, or on its doorstep or its stairs; anywhere else it goes at half the pace, but it still goes.
+            boolean here = me.distanceToSqr(at(323.5, 40, 255.5)) < 32 * 32;
+            if ((here || this.age % 2 == 0) && ++this.few >= PATIENCE) {
+                this.guards.clear();
+                left = 0;
+                go = true;
+                this.mission.say("Wemmbu", "Forget the rest, they\u2019re done. We\u2019re leaving.");
+            }
+        }
         if (w != null) {
             int his = w.kills - this.killsBefore;
             // Thirty-five for him, five for the player; if the player's still at it a minute and a half in, he finishes it.
