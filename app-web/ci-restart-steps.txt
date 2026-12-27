@@ -178,7 +178,7 @@ sleep:900
 shot:build/ci-shots/94f-thanks.png
 keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
-until:/potionx10 .*potionx4 .*splash_potionx2 .*splash_potionx4/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+until:/potionx10/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /potionx4/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /splash_potionx2/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /splash_potionx4/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 move:0.5,0.5
 sleep:300
 eval:window.__unstable.dev('unstable dev shop 6')
@@ -232,7 +232,7 @@ until:JSON.parse(window.__unstable.lastHud || '{}').talk === 'AFTER'
 sleep:900
 keyuntil:Space !JSON.parse(window.__unstable.lastHud || '{}').talk
 eval:JSON.parse(window.__unstable.lastHud || '{}').inv
-until:/tntx64 .*flint_and_steelx1 .*diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
+until:/tntx64/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /flint_and_steelx1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv) && /diamond_pickaxex1/.test(JSON.parse(window.__unstable.lastHud || '{}').inv)
 until:(JSON.parse(window.__unstable.lastHud || '{}').passed || {}).name === 'The Market Run'
 sleep:1500
 shot:build/ci-shots/95-mission-02-passed.png

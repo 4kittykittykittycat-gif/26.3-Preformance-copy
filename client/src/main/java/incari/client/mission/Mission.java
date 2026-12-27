@@ -1058,7 +1058,7 @@ public final class Mission {
         }
         this.scene = -1;
         this.paid = true;
-        this.city.done = Deals.ALL;
+        this.city.done = which == 2 && to > 0 ? 0 : Deals.ALL;
         Chapter from = this.chapter();
         if (from != null) {
             from.leave(level);
@@ -1068,7 +1068,7 @@ public final class Mission {
         }
         player.setHealth(player.getMaxHealth());
         player.getFoodData().setFoodLevel(20);
-        this.stage = which == 2 ? Stage.M2_DONE : which == 3 ? to < 0 ? Stage.M3_BRIEF : Stage.M3_PLAY : to < 0 ? Stage.M4_BRIEF : Stage.M4_PLAY;
+        this.stage = which == 2 ? to > 0 ? Stage.M2_CITY : Stage.M2_DONE : which == 3 ? to < 0 ? Stage.M3_BRIEF : Stage.M3_PLAY : to < 0 ? Stage.M4_BRIEF : Stage.M4_PLAY;
         Chapter chapter = this.chapter();
         if (chapter == null) {
             this.city.enter();
