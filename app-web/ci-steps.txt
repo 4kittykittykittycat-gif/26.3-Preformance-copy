@@ -9,7 +9,7 @@ sleep:8000
 shot:build/ci-shots/00-start.png
 until:!document.getElementById('unstable').hidden
 # The first time: a name, then a skin.
-until:document.querySelector('#u-who input')
+until:!!document.querySelector('#u-who input')
 sleep:600
 shot:build/ci-shots/00a-name.png
 eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
@@ -46,7 +46,7 @@ sleep:600
 
 # Upload Skin, with the file chooser answered (the button sits right of centre, below the player).
 eval:document.querySelector('[data-act=upload]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
-until:document.querySelector('[data-who=next]')
+until:!!document.querySelector('[data-who=next]')
 eval:document.querySelector('[data-who=next]').click()
 sleep:1200
 choose:0.488,0.742,build/ci-skin.png

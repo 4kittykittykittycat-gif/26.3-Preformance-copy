@@ -2,7 +2,7 @@
 sleep:8000
 until:!document.getElementById('unstable').hidden
 # The first time: a name, then a skin.
-until:document.querySelector('#u-who input')
+until:!!document.querySelector('#u-who input')
 eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
 sleep:1500
 eval:document.querySelector('[data-who=spoke]').click()
