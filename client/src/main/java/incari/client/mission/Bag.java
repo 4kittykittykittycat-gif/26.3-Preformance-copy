@@ -100,6 +100,16 @@ final class Bag {
             }
             if (go) {
                 bag.setItem(i, ItemStack.EMPTY);
+                if (sword(stack) && i < Inventory.SELECTION_SIZE) {
+                    // The better one takes its place in the hand.
+                    for (int j = Inventory.SELECTION_SIZE; j < Inventory.INVENTORY_SIZE; j++) {
+                        if (bag.getItem(j).is(Items.NETHERITE_SWORD)) {
+                            bag.setItem(i, bag.getItem(j));
+                            bag.setItem(j, ItemStack.EMPTY);
+                            break;
+                        }
+                    }
+                }
             }
         }
         player.inventoryMenu.broadcastChanges();

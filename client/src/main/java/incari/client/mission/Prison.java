@@ -230,19 +230,19 @@ final class Prison extends Chapter {
                 has |= isBox(inventory.getItem(i));
             }
             if (!has) {
-                this.mission.hand(player, box(level));
+                this.mission.handSurely(player, box(level));
             }
         }
         int tnt = count(inventory, Items.TNT) + (player.containerMenu.getCarried().is(Items.TNT) ? 64 : 0);
         if (tnt < 10) {
-            this.mission.hand(player, new ItemStack(Items.TNT, 16));
+            this.mission.handSurely(player, new ItemStack(Items.TNT, 16));
         }
         if (count(inventory, Items.FLINT_AND_STEEL) == 0 && !player.containerMenu.getCarried().is(Items.FLINT_AND_STEEL)) {
-            this.mission.hand(player, new ItemStack(Items.FLINT_AND_STEEL));
+            this.mission.handSurely(player, new ItemStack(Items.FLINT_AND_STEEL));
         }
         if (this.step <= DIG && count(inventory, Items.DIAMOND_PICKAXE) + count(inventory, Items.NETHERITE_PICKAXE) == 0
                 && !player.containerMenu.getCarried().is(Items.DIAMOND_PICKAXE)) {
-            this.mission.hand(player, Deals.pickaxe(level.registryAccess()));
+            this.mission.handSurely(player, Deals.pickaxe(level.registryAccess()));
         }
     }
 
@@ -264,10 +264,12 @@ final class Prison extends Chapter {
             level.setBlock(BlockPos.containing(at(VENT_X, y, VENT_Z)), Blocks.CRACKED_DEEPSLATE_BRICKS.defaultBlockState(), 2 | 16);
         }
         this.guards.ground.forget();
-        for (int i = 0; i < 2; i++) {
+        Bag.tidy(player, java.util.Map.of());
+        this.provide(level, player); // first, so that it gets its place
+        // Four lives to go in with, however many are left from last time.
+        for (int i = count(player.getInventory(), Items.TOTEM_OF_UNDYING); i < 4; i++) {
             this.mission.hand(player, new ItemStack(Items.TOTEM_OF_UNDYING));
         }
-        this.provide(level, player);
         this.to(level, player, SNEAK);
     }
 

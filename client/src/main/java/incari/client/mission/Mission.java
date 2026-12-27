@@ -289,6 +289,7 @@ public final class Mission {
         server.getWorldData().setAllowCommands(false);
         instance = mission;
         Parry.reset();
+        Bag.forget();
         return mission;
     }
 
@@ -592,6 +593,9 @@ public final class Mission {
         if (player != null && this.server.getTickCount() % 40 == 0) {
             Deals.toughen(player);
         }
+        if (player != null && this.server.getTickCount() % 10 == 0) {
+            Bag.tick(this, level, player, this.scene >= 0);
+        }
         if (this.server.getTickCount() % 20 == 0 && this.stage.ordinal() <= Stage.PASSED.ordinal()) {
             this.dressBanners(level);
         }
@@ -849,7 +853,10 @@ public final class Mission {
         }
     }
 
-    /** Whether the player may throw this away (ServerPlayer.drop): nothing in the campaign is; the prisoner's box goes to him. */
+    /**
+     * What the player throws away (ServerPlayer.drop): it lies there to be picked up again, and what the story
+     * can't do without comes straight back; the prisoner's box goes to him. True when it's been seen to.
+     */
     public static boolean keeps(ServerPlayer player, ItemStack stack) {
         Mission mission = of(player.level().getServer());
         if (mission == null || stack.isEmpty()) {
@@ -858,6 +865,11 @@ public final class Mission {
         Chapter chapter = mission.chapter();
         if (chapter != null && mission.scene < 0 && chapter.thrown(player, stack)) {
             return false;
+        }
+        if (!Bag.needed(stack, chapter == mission.prison)) {
+            // Theirs to throw away: it lies there, and can be picked up again.
+            Bag.toss(player, stack);
+            return true;
         }
         // Back where it came from: the hand, if it's free, and the bag otherwise.
         Inventory inventory = player.getInventory();
@@ -1116,12 +1128,25 @@ public final class Mission {
             return;
         }
         int left = addTo(player.getInventory(), stack);
+        if (left > 0 && Bag.room(player, false)) {
+            left = addTo(player.getInventory(), stack.copyWithCount(left));
+        }
         if (left > 0) {
             ItemEntity rest = new ItemEntity(this.level(), player.getX(), player.getY() + 0.3, player.getZ(), stack.copyWithCount(left));
             rest.setUnlimitedLifetime();
             this.level().addFreshEntity(rest);
         }
         player.inventoryMenu.broadcastChanges();
+    }
+
+    /** Something the story can't go on without: it gets a place of its own, whatever has to make way. */
+    void handSurely(ServerPlayer player, ItemStack stack) {
+        if (addTo(player.getInventory(), stack.copy()) > 0) {
+            Bag.room(player, true);
+            this.hand(player, stack);
+        } else {
+            player.inventoryMenu.broadcastChanges();
+        }
     }
 
     private void deal(int shop) {

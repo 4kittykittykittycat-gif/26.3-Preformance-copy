@@ -493,6 +493,7 @@ final class Council extends Chapter {
 
     @Override
     void begin(ServerLevel level, ServerPlayer player) {
+        Bag.tidy(player, java.util.Map.of());
         this.to(player, HOLD);
         if (this.law.standing() == 0) {
             this.crowd(level, FIRST);

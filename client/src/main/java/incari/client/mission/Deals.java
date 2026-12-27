@@ -52,8 +52,8 @@ final class Deals {
                     "Welcome to the Golden Orchard! Fresh, shiny, and technically still fruit.",
                     "-I need golden apples. A lot of them.",
                     "Ooh, are those Law pickaxes? My orchard is nothing but rocks. Rocks!",
-                    "Two of those, and FOUR STACKS of golden apples are yours."},
-                new String[] {"Four stacks of my best! Don't eat them all at once. I did. Never again."},
+                    "Two of those, and TWO STACKS of golden apples are yours."},
+                new String[] {"Two stacks of my best! Don't eat them all at once. I did. Never again."},
                 new String[] {"Back already? Next harvest isn't ready yet, hon."},
                 List.of(law(Items.DIAMOND_PICKAXE))),
         new Shop("Kairo", "Rib & Plate", "kairo", at(657.5, 42, 1059.5), 180, at(657.5, 44, 1050), "Get the netherite chestplate at Rib & Plate",
@@ -70,7 +70,7 @@ final class Deals {
                     "You blinked. I like that. Most people run when they see the purple.",
                     "-I'm after ender pearls.",
                     "Everyone is after them. The Law bought me out for months and never paid.",
-                    "Two of their shields. I want to hang them upside down. Sixteen pearls, and five stacks of wind charges."},
+                    "Two of their shields. I want to hang them upside down. Sixteen pearls, and three stacks of wind charges."},
                 new String[] {"There. Throw them far, and never look down."},
                 new String[] {"The shields look perfect. Upside down, just like I said."},
                 List.of(law(Items.SHIELD))),
@@ -107,7 +107,7 @@ final class Deals {
                 new String[] {
                     "Everybody dies once, friend. My customers get a few more goes at it.",
                     "-Totems. How many can you spare?",
-                    "Four. Hold one in your off hand and death just sort of... bounces.",
+                    "Two. Hold one in your off hand and death just sort of... bounces.",
                     "Four golden apples, and may you never need a single one."},
                 new String[] {"Keep them close. If one pops, run first and thank me later."},
                 new String[] {"Still on your first life? Lovely. Keep it that way."},
@@ -148,7 +148,7 @@ final class Deals {
     static List<ItemStack> goods(int shop, HolderLookup.Provider registries) {
         HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
         return switch (shop) {
-            case GROCER -> stacks(Items.GOLDEN_APPLE, 4);
+            case GROCER -> stacks(Items.GOLDEN_APPLE, 2);
             case ARMORY -> {
                 ItemStack plate = armour(Items.NETHERITE_CHESTPLATE, enchantments);
                 plate.set(DataComponents.TRIM, new ArmorTrim(
@@ -157,7 +157,7 @@ final class Deals {
                 yield List.of(plate);
             }
             case PEARLS -> {
-                List<ItemStack> all = new java.util.ArrayList<>(stacks(Items.WIND_CHARGE, 5));
+                List<ItemStack> all = new java.util.ArrayList<>(stacks(Items.WIND_CHARGE, 3));
                 all.add(new ItemStack(Items.ENDER_PEARL, 16));
                 yield all;
             }
@@ -172,7 +172,7 @@ final class Deals {
                 enchant(sword, enchantments, Enchantments.SHARPNESS, 5);
                 yield List.of(sword);
             }
-            case TOTEMS -> List.of(new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING));
+            case TOTEMS -> List.of(new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.TOTEM_OF_UNDYING));
             case WEBS -> List.of(new ItemStack(Items.COBWEB, 32));
             case BOOM -> List.of(new ItemStack(Items.TNT, 64), new ItemStack(Items.FLINT_AND_STEEL), pickaxe(registries));
             default -> {

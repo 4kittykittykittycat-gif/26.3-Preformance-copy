@@ -461,18 +461,8 @@ final class City implements CityPerson.Watcher {
         this.mission.save();
     }
 
-    /** What the missions still ahead are played with. */
-    private static final java.util.Set<net.minecraft.world.item.Item> USED = java.util.Set.of(net.minecraft.world.item.Items.GOLDEN_APPLE, net.minecraft.world.item.Items.ENDER_PEARL,
-            net.minecraft.world.item.Items.WIND_CHARGE, net.minecraft.world.item.Items.COOKED_BEEF, net.minecraft.world.item.Items.TOTEM_OF_UNDYING, net.minecraft.world.item.Items.POTION,
-            net.minecraft.world.item.Items.SPLASH_POTION, net.minecraft.world.item.Items.COBWEB, net.minecraft.world.item.Items.TNT, net.minecraft.world.item.Items.FLINT_AND_STEEL,
-            net.minecraft.world.item.Items.FIREWORK_ROCKET, net.minecraft.world.item.Items.ELYTRA, net.minecraft.world.item.Items.SHIELD, net.minecraft.world.item.Items.WRITTEN_BOOK);
-
-    /**
-     * A full bag: something nobody has a use for any more goes, so nothing bought lands on the street. First the
-     * Law's gear that no trader still wants, then armour with better already on, then the last few of a great many wind charges or apples; anything odd is put down.
-     */
-    private void room(ServerPlayer player, int selling) {
-        net.minecraft.world.entity.player.Inventory bag = player.getInventory();
+    /** The Law's gear the traders still to come want, by piece. */
+    private java.util.Map<net.minecraft.world.item.Item, Integer> wanted(int selling) {
         java.util.Map<net.minecraft.world.item.Item, Integer> wanted = new java.util.HashMap<>();
         for (int i = 0; i < Deals.SHOPS.length; i++) {
             if (i != selling && (this.done & 1 << i) == 0) {
@@ -483,52 +473,13 @@ final class City implements CityPerson.Watcher {
                 }
             }
         }
-        int spare = -1, worse = -1, wind = -1, winds = 0, odd = -1, apple = -1, apples = 0, empty = 0;
-        for (int i = 0; i < net.minecraft.world.entity.player.Inventory.INVENTORY_SIZE; i++) {
-            ItemStack stack = bag.getItem(i);
-            if (stack.isEmpty()) {
-                empty++;
-                continue;
-            }
-            if (stack.is(net.minecraft.world.item.Items.WIND_CHARGE)) {
-                winds++;
-                wind = wind < 0 || stack.getCount() < bag.getItem(wind).getCount() ? i : wind;
-            }
-            if (stack.is(net.minecraft.world.item.Items.GOLDEN_APPLE)) {
-                apples++;
-                apple = apple < 0 || stack.getCount() < bag.getItem(apple).getCount() ? i : apple;
-            }
-            if (!stack.isEnchanted() && !USED.contains(stack.getItem())) {
-                odd = i;
-            }
-            if (MissionKit.isLawGear(stack)) {
-                int left = wanted.getOrDefault(stack.getItem(), 0);
-                wanted.put(stack.getItem(), left - stack.getCount());
-                spare = left <= 0 ? i : spare;
-                continue;
-            }
-            net.minecraft.world.item.equipment.Equippable worn = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
-            if (worn != null && worn.slot().isArmor() && !stack.is(net.minecraft.world.item.Items.ELYTRA) && !player.getItemBySlot(worn.slot()).isEmpty()) {
-                worse = i;
-            }
-        }
-        int out = empty > 1 ? -1 : spare >= 0 ? spare : worse >= 0 ? worse : winds > 3 ? wind : odd >= 0 ? odd : apples > 3 ? apple : -1;
-        if (out >= 0) {
-            LOGGER.info("[Unstable] Made room: {}", bag.getItem(out));
-            if (out == odd && out != spare && out != worse) {
-                // Theirs, whatever it is: put down, not thrown away.
-                ItemEntity down = new ItemEntity(player.level(), player.getX(), player.getY() + 0.3, player.getZ(), bag.getItem(out).copy());
-                down.setPickUpDelay(200);
-                player.level().addFreshEntity(down);
-            }
-            bag.setItem(out, ItemStack.EMPTY);
-        }
+        return wanted;
     }
 
     /** What a shop sells, onto the player. */
     void give(ServerPlayer player, int shop) {
+        Bag.tidy(player, this.wanted(shop));
         for (ItemStack stack : Deals.goods(shop, player.level().registryAccess())) {
-            this.room(player, shop);
             net.minecraft.world.item.equipment.Equippable worn = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
             if (worn != null && worn.slot().isArmor() && !stack.is(net.minecraft.world.item.Items.ELYTRA)) {
                 // Better armour goes straight on; what was worn goes in the bag.
@@ -539,6 +490,7 @@ final class City implements CityPerson.Watcher {
                 this.mission.hand(player, stack);
             }
         }
+        Bag.tidy(player, this.wanted(shop));
     }
 
     /** The gear the traders still want can't be lost: dropped, it comes back; gone, it's made again. */
