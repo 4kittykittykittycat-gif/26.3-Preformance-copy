@@ -32,6 +32,7 @@ const PAGE_FILES = new Set([
   "game-worker.js",
   "cache-policy.js",
   "unstable.js",
+  "battlemusic.js",
   "unstable/world.webp",
   "unstable/logo.webp",
   "unstable/capital-city-sm.webp",
