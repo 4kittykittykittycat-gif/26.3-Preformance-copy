@@ -506,6 +506,7 @@ final class Council extends Chapter {
 
     private void to(ServerPlayer player, int next) {
         this.step = next;
+        this.remain = 0;
         this.age = 0;
         this.said = 0;
         this.mission.checkpoint(player);
@@ -542,6 +543,7 @@ final class Council extends Chapter {
             case HOLD -> {
                 int men = this.law.standing();
                 this.clock = -1;
+                this.mark(men);
                 this.count = this.law.fallen + " down";
                 this.goal = Goal.of("Break the Law\u2019s army \u00B7 " + men + " left", "swords", "red");
                 if (this.cue >= 0 && this.age >= this.cueAt) {
@@ -565,6 +567,7 @@ final class Council extends Chapter {
             case BATTLE -> {
                 this.clock = -1;
                 int men = this.law.standing();
+                this.mark(men);
                 this.count = this.law.fallen + " down";
                 this.goal = Goal.of("Break the second army \u00B7 " + men + " left", "swords", "red");
                 this.shout();
@@ -1538,6 +1541,17 @@ final class Council extends Chapter {
         this.count = "";
     }
 
+    /** How many were left when it was last written down, for a page that closes in the middle of it; 0 before that. */
+    int remain;
+
+    /** Every few hundred, how far the battle's got is written down: nobody fights eight thousand of them twice. */
+    private void mark(int men) {
+        if (this.age > 100 && this.owed == 0 && (this.remain == 0 || men < this.remain - 300)) {
+            this.remain = Math.max(1, men);
+            this.mission.save();
+        }
+    }
+
     /** Only after a reload: the step again, with everyone it needs. */
     @Override
     void retry(ServerLevel level, ServerPlayer player) {
@@ -1572,7 +1586,8 @@ final class Council extends Chapter {
         this.law.ground.forget();
         this.mission.move(player, this.on(level, MIDDLE.add(74, 0, 0)), 90, 0);
         this.packed = false;
-        this.crowd(level, this.step == HOLD ? FIRST - OPENED : SECOND / 2);
+        int most = this.step == HOLD ? FIRST - OPENED : SECOND;
+        this.crowd(level, this.remain > 0 ? Math.clamp(this.remain, 40, most) : this.step == HOLD ? most : SECOND / 2);
         for (Army.Man man : this.law.everyone()) {
             man.post = null;
         }
@@ -1593,6 +1608,7 @@ final class Council extends Chapter {
     @Override
     void dev(ServerLevel level, ServerPlayer player, int to) {
         this.clear(level);
+        this.remain = 0;
         this.step = to < 10 ? Math.min(to, CAPTURE) : to <= 13 && to != 11 ? HOLD : BATTLE;
         this.retry(level, player);
         switch (to) {

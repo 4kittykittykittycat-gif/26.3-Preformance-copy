@@ -2224,6 +2224,7 @@ public final class Mission {
         this.scene = -1;
         this.prison.step = 0;
         this.council.step = 0;
+        this.council.remain = 0;
         this.finished = false;
         if (this.city.here || away != null) {
             this.city.leave();
@@ -2693,6 +2694,7 @@ public final class Mission {
         json.addProperty("prisonStep", this.prison.step);
         json.addProperty("prisonGate", this.prison.gate());
         json.addProperty("councilStep", this.council.step);
+        json.addProperty("councilLeft", this.council.remain);
         Snapshot held = this.chapterKit;
         if (held != null) {
             json.add("chapterKit", held.toJson(this.server));
@@ -2824,6 +2826,7 @@ public final class Mission {
                 this.prison.step = json.get("prisonStep").getAsInt();
                 this.prison.gate(json.get("prisonGate").getAsInt());
                 this.council.step = json.get("councilStep").getAsInt();
+                this.council.remain = json.has("councilLeft") ? json.get("councilLeft").getAsInt() : 0;
             } else if (this.stage == Stage.M2_DONE) {
                 // The market has grown since: three more to see before the prison.
                 this.stage = Stage.M2_CITY;
