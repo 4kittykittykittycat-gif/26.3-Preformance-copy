@@ -1,0 +1,97 @@
+# Throwing things away in the middle of the last battle (check.yml, only=drop): they come back, and the battle goes on.
+sleep:8000
+until:!document.getElementById('unstable').hidden
+# The first time: a name, then a skin.
+until:!!document.querySelector('#u-who input')
+eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
+sleep:1500
+eval:document.querySelector('[data-who=spoke]').click()
+until:document.querySelector('[data-who=spoke]').getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-who=done]').disabled
+sleep:300
+eval:document.querySelector('[data-who=done]').click()
+until:document.getElementById('u-who').hidden && window.__unstable.playerName === 'CheckRunner' && window.__unstable.skinVersion > 0
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+sleep:25000
+eval:window.__unstable.dev('unstable briefing')
+sleep:4000
+# With the sound on, and out of the round before it, as it's played.
+move:0.5,0.5
+click:0.5,0.5
+eval:window.__unstable.dev('unstable dev chapter 4 1')
+sleep:25000
+click:0.5,0.5
+sleep:5000
+# How it goes on its own first.
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+# one at a time
+key:Digit1
+sleep:400
+key:KeyQ
+sleep:700
+key:KeyQ
+sleep:700
+key:Digit4
+sleep:400
+key:KeyQ
+sleep:700
+key:KeyQ
+shot:build/ci-shots/D-time.png
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+# the whole stack
+key:Digit3
+sleep:400
+key:Control+KeyQ
+sleep:1000
+shot:build/ci-shots/D-stack.png
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+# out of the bag
+key:KeyE
+sleep:1200
+click:0.5,0.62
+sleep:500
+key:KeyQ
+sleep:500
+click:0.05,0.5
+sleep:800
+key:Escape
+sleep:800
+shot:build/ci-shots/D-bag.png
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+# the shield, the spear, the rockets
+key:KeyF
+sleep:500
+key:KeyF
+sleep:300
+key:Digit7
+sleep:300
+key:KeyQ
+sleep:300
+key:Digit8
+sleep:300
+key:KeyQ
+sleep:300
+key:Digit9
+sleep:300
+key:KeyQ
+shot:build/ci-shots/D-rockets.png
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
+sleep:8000
+eval:JSON.parse(window.__unstable.lastHud || '{}').count + ' | ' + (JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text
