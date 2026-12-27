@@ -69,6 +69,11 @@ public interface MenuBridge {
         return "-";
     }
 
+    /** Minutes since midnight where the player is. */
+    default int minutes() {
+        return (int) (System.currentTimeMillis() / 60000 % 1440);
+    }
+
     /** How far the campaign is ({@link StoryWorld#progress}), for the menu's own words. */
     default void campaign(String json) {}
 }

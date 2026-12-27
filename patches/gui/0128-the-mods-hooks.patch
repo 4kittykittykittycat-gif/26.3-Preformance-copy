@@ -1,0 +1,218 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sun, 27 Dec 2026 15:13:11 -0500
+Subject: [PATCH] gui: The mods' hooks
+
+
+diff --git a/src/main/java/net/minecraft/client/KeyboardHandler.java b/src/main/java/net/minecraft/client/KeyboardHandler.java
+index 57844a307564c1b77848169641f93205ff201725..7098d14f667db2736395a796200649aa71e40779 100644
+--- a/src/main/java/net/minecraft/client/KeyboardHandler.java
++++ b/src/main/java/net/minecraft/client/KeyboardHandler.java
+@@ -523,2 +523,4 @@
+ 
++                // Incari: Right Shift opens the mods' menu
++                if (action == 1 && event.key() == InputConstants.KEY_RSHIFT && screen == null && incari.client.mods.Mods.open(this.minecraft)) return;
+                 InputConstants.Key key = InputConstants.getKey(event);
+diff --git a/src/main/java/net/minecraft/client/MouseHandler.java b/src/main/java/net/minecraft/client/MouseHandler.java
+index 2fd7b4bb27d63fd16221421c8844086e022eb51f..d72601a04272ea8e83c823b340ae691415e98f5b 100644
+--- a/src/main/java/net/minecraft/client/MouseHandler.java
++++ b/src/main/java/net/minecraft/client/MouseHandler.java
+@@ -140,2 +140,4 @@
+                 if (pressed) {
++                    // Incari: the CPS mod
++                    incari.client.mods.Mods.clicked(rawButtonInfo.button());
+                     KeyMapping.click(mouseKey);
+diff --git a/src/main/java/net/minecraft/client/gui/Hud.java b/src/main/java/net/minecraft/client/gui/Hud.java
+index d1b45a5bdb3e544ed993e26239e44328a0b06ff7..a906881397d46615444777bbd5b0f68f7c32c184 100644
+--- a/src/main/java/net/minecraft/client/gui/Hud.java
++++ b/src/main/java/net/minecraft/client/gui/Hud.java
+@@ -231,2 +231,4 @@
+                 this.extractBossOverlay(graphics, deltaTracker);
++                // Incari: what the mods put on the screen
++                incari.client.mods.Mods.draw(graphics, this.minecraft);
+             }
+@@ -273,3 +275,3 @@
+     private void extractCameraOverlays(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
+-        if (this.minecraft.options.vignette().get()) {
++        if (this.minecraft.options.vignette().get() && !incari.client.mods.Mods.bright()) { // Incari: no dark corners with the Fullbright mod
+             this.extractVignette(graphics, this.minecraft.getCameraEntity());
+@@ -450,3 +452,4 @@
+                     int size = 15;
+-                    graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_SPRITE, (graphics.guiWidth() - 15) / 2, (graphics.guiHeight() - 15) / 2, 15, 15);
++                    // Incari: the Dynamic Crosshair mod draws its own
++                    if (!incari.client.mods.Mods.crosshair(graphics, this.minecraft)) graphics.blitSprite(RenderPipelines.CROSSHAIR, CROSSHAIR_SPRITE, (graphics.guiWidth() - 15) / 2, (graphics.guiHeight() - 15) / 2, 15, 15);
+                     if (this.minecraft.options.attackIndicator().get() == AttackIndicatorStatus.CROSSHAIR) {
+@@ -496,2 +499,4 @@
+     private void extractEffects(final GuiGraphicsExtractor graphics, final DeltaTracker deltaTracker) {
++        // Incari: the Potion Status mod shows them by name instead
++        if (incari.client.mods.Mods.effects()) return;
+         Collection<MobEffectInstance> activeEffects = this.minecraft.player.getActiveEffects();
+@@ -582,2 +587,5 @@
+             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR_SPRITE, screenCenter - 91, graphics.guiHeight() - 22, 182, 22);
++            // Incari start: the Smooth Hotbar mod slides the box
++            graphics.pose().pushMatrix();
++            graphics.pose().translate(incari.client.mods.Mods.slot(player.getInventory().getSelectedSlot()), 0.0F);
+             graphics.blitSprite(
+@@ -585,3 +593,3 @@
+                 HOTBAR_SELECTION_SPRITE,
+-                screenCenter - 91 - 1 + player.getInventory().getSelectedSlot() * 20,
++                screenCenter - 91 - 1,
+                 graphics.guiHeight() - 22 - 1,
+@@ -590,2 +598,4 @@
+             );
++            graphics.pose().popMatrix();
++            // Incari end
+             if (!offhand.isEmpty()) {
+@@ -972,2 +982,4 @@
+         int food = foodData.getFoodLevel();
++        // Incari: the Saturation mod's line
++        incari.client.mods.Mods.saturation(graphics, foodData.getSaturationLevel(), yLineBase, xRight);
+ 
+diff --git a/src/main/java/net/minecraft/client/gui/components/BossHealthOverlay.java b/src/main/java/net/minecraft/client/gui/components/BossHealthOverlay.java
+index 0ed63bf9e85196c2af1d8bf217bf181283bb611b..ac27c12de26c5cb345940057317a1d614d6d6494 100644
+--- a/src/main/java/net/minecraft/client/gui/components/BossHealthOverlay.java
++++ b/src/main/java/net/minecraft/client/gui/components/BossHealthOverlay.java
+@@ -57,3 +57,4 @@
+     public void extractRenderState(final GuiGraphicsExtractor graphics) {
+-        if (!this.events.isEmpty()) {
++        // Incari: the Hide Boss Bar mod
++        if (!this.events.isEmpty() && !incari.client.mods.Mods.noBossBar()) {
+             graphics.nextStratum();
+diff --git a/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java b/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
+index 5842f746576c00d477fc1774e2c8667f63817f6a..1f1a2f7f4e202bdca048158325aedb1dbc9429ee 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
++++ b/src/main/java/net/minecraft/client/multiplayer/ClientPacketListener.java
+@@ -1235,2 +1235,4 @@
+             entity.handleDamageEvent(packet.getSource(this.level));
++            // Incari: the Combo Counter and Hit Distance mods
++            incari.client.mods.Mods.hurt(entity, packet.getSource(this.level), this.minecraft);
+         }
+diff --git a/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java b/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
+index 597fef6b4273a979a984351d7dd60053ad3a9db5..944c675d70003e4cd7d7bec6aaf6819e79dcbddd 100644
+--- a/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
++++ b/src/main/java/net/minecraft/client/multiplayer/MultiPlayerGameMode.java
+@@ -436,2 +436,4 @@
+         this.connection.send(new ServerboundAttackPacket(entity.getId()));
++        // Incari: the Hit Distance mod
++        if (player instanceof net.minecraft.client.player.LocalPlayer local) incari.client.mods.Mods.attacked(entity, local);
+         player.attack(entity);
+diff --git a/src/main/java/net/minecraft/client/particle/ParticleEngine.java b/src/main/java/net/minecraft/client/particle/ParticleEngine.java
+index bb79399954c7cdc67085f7b8b131f07ebe60ee1f..44700c78e952d11ca834bfcb0806bac9a4bbf5cc 100644
+--- a/src/main/java/net/minecraft/client/particle/ParticleEngine.java
++++ b/src/main/java/net/minecraft/client/particle/ParticleEngine.java
+@@ -51,2 +51,4 @@
+     ) {
++        // Incari: the Particles mod
++        if (incari.client.mods.Mods.noParticle(this.random)) return null;
+         Particle particle = this.makeParticle(options, x, y, z, xa, ya, za);
+diff --git a/src/main/java/net/minecraft/client/player/KeyboardInput.java b/src/main/java/net/minecraft/client/player/KeyboardInput.java
+index 60888bb4220be95109f2d8cab391307778e635f9..e294cdc827e125cd03d328c49ca58d7f472668c5 100644
+--- a/src/main/java/net/minecraft/client/player/KeyboardInput.java
++++ b/src/main/java/net/minecraft/client/player/KeyboardInput.java
+@@ -30,3 +30,3 @@
+             this.options.keyShift.isDown(),
+-            this.options.keySprint.isDown()
++            incari.client.mods.Mods.sprint(this.options.keySprint, this.options.toggleSprint().get()) // Incari: the Toggle Sprint mod
+         );
+diff --git a/src/main/java/net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java b/src/main/java/net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java
+index 9ba3908d582f8e95c5c765bbe62b1e6e8f34dead..ff479146cac1c50080f831e86dde37481d6b4419 100644
+--- a/src/main/java/net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer.java
+@@ -560,2 +560,6 @@
+ 
++                    // Incari start: the Item Size mod
++                    float itemSize = incari.client.mods.Mods.itemSize(isMainHand);
++                    poseStack.scale(itemSize, itemSize, itemSize);
++                    // Incari end
+                     (isMainHand ? state.mainHandRenderState : state.offHandRenderState)
+diff --git a/src/main/java/net/minecraft/client/renderer/GameRenderer.java b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+index 95bf035c14edfacba16a5a27161be12493c8074f..4413b48263177f21003da5c9bdf88ca0a2207260 100644
+--- a/src/main/java/net/minecraft/client/renderer/GameRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/GameRenderer.java
+@@ -442,2 +442,4 @@
+     public void extract(final DeltaTracker deltaTracker, final boolean advanceGameTime) {
++        // Incari: the Hit Color mod
++        if (incari.client.mods.Mods.newTint()) this.overlayTexture.draw();
+         boolean resourcesLoaded = this.minecraft.isGameLoadFinished();
+@@ -617,3 +619,4 @@
+         boolean renderOutline = cameraEntity instanceof Player && !this.minecraft.gui.hud.isHidden();
+-        if (renderOutline && !((Player)cameraEntity).getAbilities().mayBuild) {
++        // Incari: the Block Outline mod shows it where nothing can be broken too
++        if (renderOutline && !((Player)cameraEntity).getAbilities().mayBuild && !incari.client.mods.Mods.outlined()) {
+             ItemStack itemStack = ((LivingEntity)cameraEntity).getMainHandItem();
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index b0adac60e931bfac4a01a2539e0042dfe09e4e33..01600aecfb37adaea1a96e41daf3caccf5080cb8 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -1100,3 +1100,3 @@
+ 
+-            int outlineColor = state.highContrast() ? -11010079 : ARGB.black(102);
++            int outlineColor = state.highContrast() ? -11010079 : incari.client.mods.Mods.outline(ARGB.black(102)); // Incari: the Block Outline mod
+             RenderType blockOutlineRenderType;
+@@ -1116,3 +1116,3 @@
+                 outlineColor,
+-                this.gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth,
++                incari.client.mods.Mods.outlineWidth(this.gameRenderer.gameRenderState().windowRenderState.appropriateLineWidth), // Incari
+                 state.isTranslucent()
+diff --git a/src/main/java/net/minecraft/client/renderer/LightmapRenderStateExtractor.java b/src/main/java/net/minecraft/client/renderer/LightmapRenderStateExtractor.java
+index a70fb1efe140f92eb9d46bc219d132e5e2b460e7..c31e59c710db37b01cc0411e74df312185efbc9d 100644
+--- a/src/main/java/net/minecraft/client/renderer/LightmapRenderStateExtractor.java
++++ b/src/main/java/net/minecraft/client/renderer/LightmapRenderStateExtractor.java
+@@ -83,2 +83,13 @@
+                 renderState.bossOverlayWorldDarkening = this.renderer.bossOverlayWorldDarkening(partialTicks);
++                // Incari start: the Fullbright mod
++                if (incari.client.mods.Mods.bright()) {
++                    renderState.ambientColor = new org.joml.Vector3f(1.0F, 1.0F, 1.0F);
++                    renderState.blockFactor = 0.0F;
++                    renderState.skyFactor = 0.0F;
++                    renderState.brightness = 0.0F;
++                    renderState.nightVisionEffectIntensity = 0.0F;
++                    renderState.darknessEffectScale = 0.0F;
++                    renderState.bossOverlayWorldDarkening = 0.0F;
++                }
++                // Incari end
+                 profiler.pop();
+diff --git a/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java b/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
+index e41b7492c74ec67afb1e83797f9ee01c01b36482..8b82fd9d67132b8d48dfabf1cb13d251e10a2769 100644
+--- a/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/ScreenEffectRenderer.java
+@@ -88,3 +88,5 @@
+             float size = 0.8F;
+-            poseStack.scale(0.8F, 0.8F, 0.8F);
++            // Incari: the Totem Pop Size mod
++            size *= incari.client.mods.Mods.popSize();
++            poseStack.scale(size, size, size);
+             poseStack.rotateDegrees(Axis.YP, 900.0F * Mth.abs(Mth.sin(piScale)));
+@@ -141,5 +143,7 @@
+         submitNodeCollector.submitCustomGeometry(poseStack, RenderTypes.fireScreenEffect(sprite.atlasLocation()), (basePose, builder) -> {
++            // Incari: the Low Fire mod
++            float low = -0.3F - incari.client.mods.Mods.fireDrop();
+             Matrix4f pose = new Matrix4f();
+             pose.set(basePose.pose());
+-            pose.translate(0.24F, -0.3F, 0.0F);
++            pose.translate(0.24F, low, 0.0F);
+             pose.rotateY((float) (-Math.PI / 18));
+@@ -147,3 +151,3 @@
+             pose.set(basePose.pose());
+-            pose.translate(-0.24F, -0.3F, 0.0F);
++            pose.translate(-0.24F, low, 0.0F);
+             pose.rotateY((float) (Math.PI / 18));
+diff --git a/src/main/java/net/minecraft/client/renderer/texture/OverlayTexture.java b/src/main/java/net/minecraft/client/renderer/texture/OverlayTexture.java
+index cb6ca2583996afb935c2e423c136da67da349ed6..e83830d2dc5faa70f23a34c0b3470125f7948191 100644
+--- a/src/main/java/net/minecraft/client/renderer/texture/OverlayTexture.java
++++ b/src/main/java/net/minecraft/client/renderer/texture/OverlayTexture.java
+@@ -15,2 +15,9 @@
+     public OverlayTexture() {
++        // Incari start: the Hit Color mod draws it again
++        this.draw();
++    }
++
++    public void draw() {
++        int hit = incari.client.mods.Mods.hitTint();
++        // Incari end
+         NativeImage pixels = this.texture.getPixels();
+@@ -20,3 +27,3 @@
+                 if (y < 8) {
+-                    pixels.setPixel(x, y, -1291911168);
++                    pixels.setPixel(x, y, hit);
+                 } else {

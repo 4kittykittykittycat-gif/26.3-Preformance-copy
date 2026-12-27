@@ -1,5 +1,6 @@
 package incari.client;
 
+import incari.client.mods.Mods;
 import incari.client.render.mesher.ChestBaking;
 import incari.client.singleplayer.QuickWorlds;
 import incari.client.unstable.Unstable;
@@ -19,5 +20,6 @@ public final class IncariTicks {
         ChestBaking.tick(minecraft.level);
         QuickWorlds.tick(minecraft);
         Unstable.tick(minecraft);
+        Mods.tick(minecraft);
     }
 }

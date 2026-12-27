@@ -285,6 +285,8 @@ const ICONS: Record<string, string> = {
   shrink: "M0 4h4V0h2v6H0ZM10 0h2v4h4v2h-6ZM0 10h6v6H4v-4H0ZM10 10h6v2h-4v4h-2Z",
   back: "M0 7h2V5h2V3h2V1h2v6h8v2H8v6H6v-2H4v-2H2V9H0Z",
   check: "M0 8h2v2h2v2h2v-2h2V8h2V6h2V4h2V2h2v4h-2v2h-2v2h-2v2H8v2H6v2H4v-2H2v-2H0Z",
+  wrench:
+    "M10 0h4v2h-4ZM8 2h4v2h-4ZM8 4h2v2h-2ZM14 4h2v2h-2ZM8 6h8v2h-8ZM6 8h8v2h-8ZM4 10h6v2h-6ZM0 12h6v2h-6ZM0 14h4v2h-4Z",
   chest: "M1 3h14v11H1ZM3 5v3h10V5ZM3 10v2h10v-2ZM7 7h2v4H7Z",
   motion:
     "M1 1h2v2h2v2H3v6h2v2H3v2H1v-2h1v-2H0V5h2V3H1ZM6 3h4v10H6ZM13 1h2v2h-1v2h2v6h-2v2h1v2h-2v-2h-2v-2h2V5h-2V3h2Z",
@@ -792,7 +794,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     const tiny = !symbol || !name;
     const c = Math.round(Math.min(9, h * 0.092));
     const rim = primary ? "#fbb2ff" : hue(1);
-    const fw = primary ? Math.min(h * 0.296, w * 0.054) : Math.min(h * 0.292, w * 0.061);
+    const fw = primary ? Math.min(h * 0.296, w * 0.054) : Math.min(h * 0.292, w * (compact ? 0.074 : 0.061));
     const mid = h * 0.468;
     let face = path(cut(w, h, c, 0, 5), "#09051b") + path(cut(w, h, c), "#0e0920");
     face += path(cut(w - 6, h - 6, c, 3, 3), primary ? "#621684" : hue(3));
@@ -1637,7 +1639,35 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
           row,
         );
       // The campaign's inventory and documents, right under the journey (the game's own screen).
-      menu += button("inventory", "Inventory", start + (mobile ? 70 : 103) * size, "chest", () => ask("inventory"));
+      // Beside them the mods, the game's own screen too.
+      const under = start + (mobile ? 70 : 103) * size,
+        gap = 10 * size,
+        half = (row - gap) / 2,
+        high = (mobile ? 59 : 80) * size;
+      menu += control(
+        "inventory",
+        "Inventory",
+        fx - (half + gap) / 2,
+        under,
+        half,
+        high,
+        "chest",
+        () => ask("inventory"),
+        false,
+        true,
+      );
+      menu += control(
+        "mods",
+        "Mods",
+        fx + (half + gap) / 2,
+        under,
+        half,
+        high,
+        "wrench",
+        () => ask("mods"),
+        false,
+        true,
+      );
       menu += levelButton(fx, start + (mobile ? 135 : 199) * size, row, (mobile ? 56 : 77) * size);
       menu += button("settings", "Settings", start + (mobile ? 200 : 295) * size, "settings", () => go("settings"));
     } else {
@@ -2501,6 +2531,8 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
 /** The mission HUD's state, as the game sends it (client `MissionClient.frame`). */
 interface Hud {
   ready?: boolean;
+  /** The mods' menu is up: the HUD makes way for it. */
+  mods?: boolean;
   load?: string;
   cine?: boolean;
   /** Black over the picture at a cut, 0..1, while the next place's terrain loads. */
@@ -3690,6 +3722,7 @@ function installMission(
     const list: [string, string, string, "main" | "plain" | "danger"][] = [["resume", "Resume", "play", "main"]];
     if (p.missions) list.push(["missions", "Missions", "book", "plain"]);
     list.push(["inventory", "Inventory", "chest", "plain"]);
+    list.push(["mods", "Mods", "wrench", "plain"]);
     list.push(["settings", "Settings", "settings", "plain"]);
     list.push(["leave", "Save & Quit", "back", "danger"]);
     const col = 470,
@@ -3850,7 +3883,7 @@ function installMission(
           // No storage: only the loading screen's name.
         }
       }
-      hud.hidden = !h.ready;
+      hud.hidden = !h.ready || !!h.mods;
       music(h.music);
       if (h.ready) drawHud(h);
       else {

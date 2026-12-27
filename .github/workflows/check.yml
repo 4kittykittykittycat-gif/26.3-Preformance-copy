@@ -12,7 +12,7 @@ on:
         description: More flags for the browser
         default: ""
       only:
-        description: Just the loading steps ("loading"), every cutscene filmed ("film"), the end of the last battle ("last"), throwing things away in it ("drop"), its memory over half an hour ("long"), or everything
+        description: Just the loading steps ("loading"), every cutscene filmed ("film"), the end of the last battle ("last"), throwing things away in it ("drop"), its memory over half an hour ("long"), the mods ("mods"), or everything
         default: ""
 
 permissions:
@@ -107,7 +107,7 @@ jobs:
               -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
           if [ "$ONLY" = loading ]; then loading; exit; fi
-          if [[ "$ONLY" =~ ^(film|last|drop|long|rough)$ ]]; then
+          if [[ "$ONLY" =~ ^(film|last|drop|long|rough|mods)$ ]]; then
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
               -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
             exit

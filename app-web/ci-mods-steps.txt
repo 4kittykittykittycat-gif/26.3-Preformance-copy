@@ -1,0 +1,103 @@
+# The mods (.github/workflows, only=mods): the menu from the main menu and with Right Shift, a card switched on, the
+# scroll bar pulled by the mouse, a settings page, something moved in the HUD editor, and all of it there after a reload.
+sleep:8000
+until:!document.getElementById('unstable').hidden
+# The first time: a name, then a skin.
+until:!!document.querySelector('#u-who input')
+eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
+sleep:1500
+eval:document.querySelector('[data-who=spoke]').click()
+until:document.querySelector('[data-who=spoke]').getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-who=done]').disabled
+sleep:300
+eval:document.querySelector('[data-who=done]').click()
+until:document.getElementById('u-who').hidden && window.__unstable.playerName === 'CheckRunner' && window.__unstable.skinVersion > 0
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=mods]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Mods opened: armor,totems,sprint,hotbar.*
+sleep:1200
+shot:build/ci-shots/D1-mods-menu.png
+click:0.1523,0.2917
+sleep:600
+key:Escape
+wait:.*\[Unstable\] Mods saved: hit_color,armor.*
+sleep:800
+until:!document.getElementById('unstable').hidden
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('took our friend') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+# Not over a scene.
+key:ShiftRight
+sleep:700
+assert:!JSON.parse(window.__unstable.lastHud || '{}').mods
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+until:/^Reach the Law/.test((JSON.parse(window.__unstable.lastHud || '{}').objective || {}).text || '')
+sleep:2500
+click:0.5,0.5
+sleep:1200
+shot:build/ci-shots/D2-default-hud.png
+key:ShiftRight
+until:JSON.parse(window.__unstable.lastHud || '{}').mods === true
+until:document.getElementById('u-hud').hidden
+sleep:900
+move:0.9422,0.3333
+drag:0.9422,0.3333,0.9422,0.8958
+sleep:900
+shot:build/ci-shots/D3-scrolled.png
+click:0.1523,0.8000
+sleep:600
+key:ShiftRight
+wait:.*\[Unstable\] Mods saved: hit_color.*fullbright.*
+until:!JSON.parse(window.__unstable.lastHud || '{}').mods
+until:!document.getElementById('u-hud').hidden
+sleep:1500
+shot:build/ci-shots/D4-fullbright.png
+# A settings page, behind its wrench; and the HUD editor.
+key:ShiftRight
+until:JSON.parse(window.__unstable.lastHud || '{}').mods === true
+sleep:700
+drag:0.9422,0.7917,0.9422,0.2417
+sleep:700
+click:0.0703,0.4042
+sleep:900
+shot:build/ci-shots/D5-settings.png
+key:Escape
+sleep:600
+click:0.8789,0.1792
+sleep:1000
+shot:build/ci-shots/D6-editor.png
+drag:0.0703,0.9542,0.5016,0.2583
+sleep:800
+shot:build/ci-shots/D7-moved.png
+key:Escape
+sleep:700
+key:Escape
+until:!JSON.parse(window.__unstable.lastHud || '{}').mods
+sleep:1500
+click:0.5,0.5
+sleep:1000
+shot:build/ci-shots/D8-after.png
+# From the pause menu, and back to it.
+key:Escape
+until:!!document.querySelector('[data-pause=mods]')
+eval:document.querySelector('[data-pause=mods]').click()
+until:JSON.parse(window.__unstable.lastHud || '{}').mods === true
+sleep:800
+key:Escape
+until:!!document.querySelector('[data-pause=resume]')
+eval:document.querySelector('[data-pause=resume]').click()
+until:!JSON.parse(window.__unstable.lastHud || '{}').pause
+# All of it kept.
+until:window.incariStorage.pending() === 0 || true
+sleep:1500
+reload
+sleep:9000
+until:!document.getElementById('unstable').hidden
+until:!!document.querySelector('[data-act=mods]')
+sleep:1500
+eval:document.querySelector('[data-act=mods]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] Mods opened: hit_color.*fullbright.*
+sleep:1000
+click:0.8789,0.1792
+sleep:1000
+shot:build/ci-shots/D9-kept.png

@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import incari.client.mods.Mods;
 import incari.client.tier.DeviceTier;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -118,7 +119,7 @@ public final class HudCache {
         if (kept == null || kept.width != main.width || kept.height != main.height) {
             valid = false;
         }
-        reuse = valid && now - refreshedAt < interval;
+        reuse = valid && now - refreshedAt < interval && !Mods.moving(Minecraft.getInstance());
     }
 
     /**

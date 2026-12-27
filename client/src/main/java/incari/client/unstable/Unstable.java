@@ -166,6 +166,11 @@ public final class Unstable {
                         incari.client.mission.MissionClient.openCard();
                     }
                 }
+                case "mods" -> {
+                    if (paused) {
+                        incari.client.mods.Mods.open(minecraft, screen);
+                    }
+                }
                 case "inventory" -> {
                     // In a world, the game's own inventory: every move is live and saved by the world.
                     net.minecraft.client.player.LocalPlayer player = minecraft.player;
@@ -189,6 +194,7 @@ public final class Unstable {
                 incari.client.mission.MissionClient.goOn();
                 StoryWorld.start(minecraft);
             }
+            case "mods" -> incari.client.mods.Mods.open(minecraft, screen == null ? new UnstableMenuScreen() : screen);
             case "inventory" -> {
                 incari.client.mission.CampaignInventoryScreen inventory =
                         new incari.client.mission.CampaignInventoryScreen(

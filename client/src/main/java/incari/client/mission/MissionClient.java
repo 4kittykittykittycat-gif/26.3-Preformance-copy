@@ -498,6 +498,9 @@ public final class MissionClient {
             pause.addProperty("missions", hasCard());
             hud.add("pause", pause);
         }
+        if (incari.client.mods.Mods.covering(minecraft)) {
+            hud.addProperty("mods", true); // the page's own HUD makes way for the menu
+        }
         bridge.hud(hud.toString());
     }
 

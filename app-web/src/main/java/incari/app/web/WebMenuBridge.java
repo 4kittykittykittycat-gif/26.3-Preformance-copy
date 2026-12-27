@@ -74,6 +74,14 @@ final class WebMenuBridge implements MenuBridge {
         return chosenName();
     }
 
+    @Override
+    public int minutes() {
+        return minutesToday();
+    }
+
+    @JSBody(script = "var d = new Date(); return d.getHours() * 60 + d.getMinutes();")
+    private static native int minutesToday();
+
     @JSBody(script = "return window.__unstable.playerName || '';")
     private static native String chosenName();
 

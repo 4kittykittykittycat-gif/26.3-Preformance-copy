@@ -34,6 +34,7 @@ const CSS = `
 #u-who .row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:clamp(12px,2.6vh,22px)}
 #u-who .main{background:#a736c9;border-color:#fbb2ff}
 #u-who button:disabled{opacity:.45;cursor:default}
+@media(max-width:560px){#u-who .skins{grid-template-columns:repeat(2,minmax(0,1fr))}#u-who canvas{height:clamp(80px,17vh,170px)}}
 `;
 
 /** What the menu gives this: how a skin's put on, whether one's on, a file picker, and what to do once it's settled. */
