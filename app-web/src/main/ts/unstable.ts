@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- ported from the Unstable SMP design script, kept close to it so the two compare line by line */
 
-import { addSongs, clearSongs, loadSongs, playSongs, songCount } from "./battlemusic.ts";
+import { battleMusic, playSongs } from "./battlemusic.ts";
 /**
  * The Unstable SMP menus: the design's own SVG interface (Unstable-Adaptive), drawn over the game's
  * canvas while the game shows its menu screen (client `incari.client.unstable`), and gone while a
@@ -519,7 +519,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     DEFS +
     '</defs><g id="u-scene"></g></svg><input type="file" id="u-file" accept=".png,image/png" hidden>' +
     '<input hidden type="search" id="u-find" autocomplete="off" aria-label="Search">' +
-    '<input type="file" hidden id="u-zip" accept=".zip" multiple><input type="file" hidden id="u-songs" accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.opus" multiple><output id="u-notice" role="status"></output></main>';
+    '<input type="file" hidden id="u-zip" accept=".zip" multiple><output id="u-notice" role="status"></output></main>';
   document.body.append(root);
   const saveGuard = installSaveGuard(page);
   /** A setting of the page's own couldn't be stored: the warning stays until it can. */
@@ -536,7 +536,6 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
   const stage = need<HTMLElement>("#u-stage");
   const picker = need<HTMLInputElement>("#u-file");
   const zip = need<HTMLInputElement>("#u-zip");
-  const songs = need<HTMLInputElement>("#u-songs");
   const searchBox = need<HTMLInputElement>("#u-find");
   const rack = need<HTMLDivElement>("#u-rack");
   const notice = need<HTMLOutputElement>("#u-notice");
@@ -1486,37 +1485,20 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       } else body += item(o, "row" + i, x, y, w, h);
     }
     if (id === "options" && !inWorld) {
-      const h = 52,
-        half = (span - 14) / 2,
-        many = songCount(),
-        clear = many ? 92 : 0;
-      // The last fight's music: the player's own copies of it, kept in this browser.
-      small(
-        "songs",
-        many ? `Battle Music: ${String(many)}` : "Add Battle Music",
-        0,
-        612,
-        half - (clear && clear + 10),
-        h,
-        () => songs.click(),
-      );
-      if (clear)
-        small("nosongs", "Clear", half - clear, 612, clear, h, () => {
-          void clearSongs().then(() => refresh());
-        });
+      const h = 52;
       body += hot(
         "resetsave",
         "Reset Save",
-        half + 14,
+        0,
         612,
-        half,
+        span,
         h,
-        path(cut(half, h, 6, 0, 4), "#09051b") +
-          path(cut(half, h, 6), "#5c1212") +
-          path(cut(half - 8, h - 12, 5, 4, 4), "#9b2723") +
-          rect(10, h * 0.55, half - 20, h * 0.45 - 9, "#741a1a", 0.8) +
-          outline(cut(half - 6, h - 6, 5, 3, 3), "#ff9a8c", 2) +
-          text("Reset Save", half / 2, h * 0.47, 19, "#fff"),
+        path(cut(span, h, 6, 0, 4), "#09051b") +
+          path(cut(span, h, 6), "#5c1212") +
+          path(cut(span - 8, h - 12, 5, 4, 4), "#9b2723") +
+          rect(10, h * 0.55, span - 20, h * 0.45 - 9, "#741a1a", 0.8) +
+          outline(cut(span - 6, h - 6, 5, 3, 3), "#ff9a8c", 2) +
+          text("Reset Save", span / 2, h * 0.47, 19, "#fff"),
         () => askReset(1),
       );
     }
@@ -2096,14 +2078,6 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     packs(zip.files);
     zip.value = "";
   });
-  songs.addEventListener("change", () => {
-    void addSongs(songs.files).then((said) => {
-      songs.value = "";
-      refresh();
-      notify(said);
-    });
-  });
-  void loadSongs().then(() => refresh());
   stage.addEventListener("dragover", (e) => e.preventDefault());
   stage.addEventListener("drop", (e) => {
     e.preventDefault();
@@ -3454,6 +3428,7 @@ function installMission(
     const now = ctx.currentTime;
     loops.forEach(({ g }, i) => g.gain.setTargetAtTime(levels[i] ?? 0, now, Math.max(0.005, d / 4)));
   }
+  battleMusic((path) => page.fetch(path));
   function music(m: Hud["music"]): void {
     if (!m) {
       stopScore();

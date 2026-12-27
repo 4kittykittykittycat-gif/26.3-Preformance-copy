@@ -2165,6 +2165,9 @@ public final class Mission {
         now.addProperty("scenes", this.scenes);
         now.addProperty("hole", this.council.holed());
         now.addProperty("nuke", this.council.nuke());
+        if (this.council.rod()) {
+            now.addProperty("rod", true);
+        }
         if (this.council.last()) {
             now.addProperty("last", true);
         }

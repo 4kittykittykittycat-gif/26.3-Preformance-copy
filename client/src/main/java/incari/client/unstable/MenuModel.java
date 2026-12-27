@@ -610,11 +610,11 @@ final class MenuModel {
             credits.addProperty("ico", "book");
             credits.addProperty("ev", "credits");
             p.tab("Unstable SMP")
-                    .add(wide(link("Battle music: AZALI", "https://azali.bandcamp.com")))
+                    .add(wide(link("Final battle music by AZALI, used with permission", "https://azali.bandcamp.com")))
+                    .add(wide(item("i", "", Component.literal("Altered Obsidian, Chaos Construct, Playful Massacre, Battle Under a Broken Sky"))))
                     .add(wide(link("Based on: Wemmbu\u2019s \u201CUnstable SMP: The LAW\u201D", "https://www.youtube.com/watch?v=f_aRA-KcTQs")))
                     .add(wide(link("Skins: the community at skin_db, Creative Commons", "https://github.com/shivajiva101/skin_db")))
-                    .add(wide(item("i", "", Component.literal("Capital City: built by cosmic_gamerYT"))))
-                    .add(wide(item("i", "", Component.literal("Prison and northern council: built by abfielder"))))
+                    .add(wide(item("i", "", Component.literal("Maps: Capital City by cosmic_gamerYT, prison and council by abfielder"))))
                     .add(wide(item("i", "", Component.literal("Orbital strike: after Shanahan_7\u2019s Orbital Strike Cannon"))));
             p.tab("Minecraft")
                     .add(wide(credits))

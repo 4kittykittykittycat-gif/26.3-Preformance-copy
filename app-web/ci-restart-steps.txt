@@ -442,12 +442,9 @@ sleep:600
 eval:document.querySelector('[data-act=options]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:1500
 shot:build/ci-shots/99o-options-reset.png
-# The last fight's music, from the player's own files: picked, counted and cleared.
-eval:(() => { const wav = new Uint8Array(44 + 8000); wav.set([82,73,70,70,100,31,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,64,31,0,0,64,31,0,0,1,0,8,0,100,97,116,97,64,31,0,0]); const d = new DataTransfer(); for (const n of ['Chaos Construct.wav', 'Playful Massacre.wav']) d.items.add(new File([wav], n, {type: 'audio/wav'})); const i = document.querySelector('#u-songs'); i.files = d.files; i.dispatchEvent(new Event('change')); return 'picked'; })()
-until:document.querySelector('[data-act=songs]').getAttribute('aria-label') === 'Battle Music: 2'
-shot:build/ci-shots/99o-songs.png
-eval:document.querySelector('[data-act=nosongs]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
-until:document.querySelector('[data-act=songs]').getAttribute('aria-label') === 'Add Battle Music'
+# The last fight's music is in the build.
+eval:Promise.all(['obsidian-1','obsidian-2','chaos-1','chaos-2','playful-1','playful-2','sky-1','sky-2','sky-3'].map(n => fetch('unstable/mission/battle/' + n + '.ogg').then(r => r.arrayBuffer()).then(b => new AudioContext().decodeAudioData(b)))).then(a => { window.__songs = a.length; })
+until:window.__songs === 9
 eval:document.querySelector('[data-act=resetsave]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:400
 shot:build/ci-shots/99p-reset-asked.png

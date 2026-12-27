@@ -55,6 +55,7 @@ Cannon datapack by Shanahan_7. Nothing of the datapack is included.
 
 ## Music
 
-The Last Crossing score is the project's own. The final battle can also play songs by AZALI
-(https://azali.bandcamp.com) from the player's own files: they stay in the player's browser, all rights in them are
-AZALI's, and none of them is in this repository or in a build.
+The Last Crossing score is the project's own. The final battle's songs are by AZALI (https://azali.bandcamp.com):
+Altered Obsidian, Chaos Construct, Playful Massacre and Battle Under a Broken Sky, cut into parts in
+`app-web/src/main/web/unstable/mission/battle` and used with AZALI's permission, with credit in the game. All rights
+in them are AZALI's: this repository's licence doesn't cover them.

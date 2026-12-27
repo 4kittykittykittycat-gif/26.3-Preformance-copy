@@ -395,6 +395,12 @@ public final class MissionClient {
                 music.addProperty("at", Math.round(moment() * 100) / 100.0);
             } else if (nuke() >= 0) {
                 music.addProperty("nuke", Math.round(nukeTime() * 100) / 100.0);
+            } else if (wire.has("rod")) {
+                rodSince = rodSince == 0 ? now : rodSince;
+                music.addProperty("nuke", Math.min(-10, now - rodSince - 1300) / 1000.0);
+            }
+            if (!wire.has("rod")) {
+                rodSince = 0;
             }
         }
         music.addProperty("epoch", musicEpoch);
@@ -854,6 +860,7 @@ public final class MissionClient {
     private static long lostSubject;
     private static int nuke = -1;
     private static long nukeSince;
+    private static long rodSince;
 
     /** Which strike of the battle's is on its way down or going off, or -1. */
     static int nuke() {

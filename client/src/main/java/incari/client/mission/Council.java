@@ -249,6 +249,11 @@ final class Council extends Chapter {
         return this.here && this.lastAt > 0;
     }
 
+    /** Whether a strike's rod is out, and nothing let go yet. */
+    boolean rod() {
+        return this.here && this.nuke >= 0 && this.age - this.nukeAt < CAST;
+    }
+
     /** Slow motion, by the game's own tick rate: everyone and everything slows together. */
     static void pace(ServerLevel level, float ticks) {
         net.minecraft.server.ServerTickRateManager rate = level.getServer().tickRateManager();
@@ -906,7 +911,7 @@ final class Council extends Chapter {
         return switch (scene) {
             case INTRO -> shot == 3 ? PARLEY : GATEWAY;
             // The middle's near enough to everyone for all of them to be sent to the client: no moving about, nobody missing.
-            case STRIKE -> shot == 2 || shot == 3 || shot == 5 ? MIDDLE : GATEWAY;
+            case STRIKE -> shot == 2 || shot == 5 ? MIDDLE : GATEWAY;
             case TALK -> PARLEY;
             case SURRENDER -> FINALE.add(5.5, 0, 0);
             case BIRDS, SLAIN -> this.beside(scene, shot);
