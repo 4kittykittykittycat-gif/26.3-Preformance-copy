@@ -256,10 +256,11 @@ public final class Cinema {
 
     private static final Script SLIMED = new Script(new Shot[] {
         new Shot(0.0, 3.8, near(Arrivals.LAST, 3.4, 0.7, 2.4), near(Arrivals.LAST, 2.6, 1.1, 1.8), near(Arrivals.LAST, 0, 1.3, 0), near(Arrivals.LAST, 0, 1.45, 0)),
-        new Shot(3.8, 6.2, by(-3.8, 2.4, 3.0), by(-2.6, 3.4, 2.4), by(3, -2, 1), by(6, -9, 2), "minutetech"),
-        new Shot(6.2, 11.0, near(Arrivals.LAST, 6.4, 1.0, 3.6), near(Arrivals.LAST, 5.4, 2.2, 5.0), near(Arrivals.LAST, 0, 3.4, 0), near(Arrivals.LAST, 0, 1.2, 0)),
-        new Shot(11.0, 14.0, near(Arrivals.LAST, 2.6, 0.5, 0.9), near(Arrivals.LAST, 2.9, 1.2, 1.2), near(Arrivals.LAST, 0.4, 1.4, -1.2), near(Arrivals.LAST, 0.4, 1.5, -1.2)),
-    }, 14.0, 15.2, new double[][] {{0.3, 3.6}, {4.0, 6.0}, {8.6, 10.8}, {11.3, 13.8}}, new String[] {
+        new Shot(3.8, 6.4, by(4.6, 1.6, 3.4), by(3.0, 1.1, 2.6), by(0, 0.8, 0), by(0, 1.0, 0), "minutetech"),
+        new Shot(6.4, 8.4, near(Arrivals.LAST, 1.5, 0.5, -1.5), near(Arrivals.LAST, 1.2, 0.6, -1.3), near(Arrivals.LAST, -0.7, 24, 0.9), near(Arrivals.LAST, -0.7, 13, 0.9)),
+        new Shot(8.4, 12.6, near(Arrivals.LAST, 4.9, 1.7, 3.6), near(Arrivals.LAST, 4.0, 1.3, 4.0), near(Arrivals.LAST, -0.4, 3.4, 0.5), near(Arrivals.LAST, -0.4, 1.1, 0.5)),
+        new Shot(12.6, 15.6, near(Arrivals.LAST, 1.7, 0.9, 2.6), near(Arrivals.LAST, 1.3, 1.35, 2.4), near(Arrivals.LAST, -0.8, 1.35, 1.1), near(Arrivals.LAST, -0.8, 1.5, 1.1)),
+    }, 15.6, 16.8, new double[][] {{0.3, 3.6}, {4.6, 6.2}, {10.6, 12.4}, {12.9, 15.4}}, new String[] {
         "TheG0DofWar|Is that it? Is that REALLY all you\u2019ve got?!",
         "minutetech|No.",
         "ParrotX2|OHHHH!",
@@ -405,6 +406,9 @@ public final class Cinema {
         eyePitch = pitch;
     }
 
+    /** When the mace lands on the commander, near enough. */
+    private static final double SMASH = 9.55;
+
     /** The ground going, by degrees of view: hard at first, gone in a second; as much as the player's own setting allows. */
     private static double quake(double since) {
         double left = 1 - since / 1.2;
@@ -461,8 +465,8 @@ public final class Cinema {
         Vec3 look = shot.lookFrom.lerp(shot.lookTo, k).add(base);
         float yaw = yaw(at, look);
         float pitch = pitch(at, look);
-        if (script == ORBITAL) {
-            for (double drop : Council.DROPS) {
+        if (script == ORBITAL || script == SLIMED) {
+            for (double drop : script == SLIMED ? new double[] {SMASH - 4} : Council.DROPS) {
                 double since = t - drop - 4;
                 if (since >= 0 && since < 1.2) {
                     yaw += (float) (quake(since) * 1.1 * Math.sin(since * 67));

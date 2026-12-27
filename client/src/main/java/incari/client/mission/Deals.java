@@ -80,7 +80,8 @@ final class Deals {
                     "-I'm not Law. Why are you under a house?",
                     "It's rent free, man. Listen. Helmet, legs, boots. Prot four, all of it. Don't ask where from.",
                     "-Where did you get...",
-                    "I SAID don't ask. Two Law helmets, two pairs of boots. I'm gonna wear all of them at once."},
+                    "I SAID don't ask. There's a mace too. And a spear. And wings, man. WINGS. Rockets and everything.",
+                    "Two Law helmets, two pairs of boots, and it's all yours. I'm gonna wear all of them at once."},
                 new String[] {"Pleasure doing business. You never saw me. I never saw me either."},
                 new String[] {"Double helmet, man. Nobody can read my mind now."},
                 List.of(law(Items.DIAMOND_HELMET), law(Items.DIAMOND_BOOTS))),
@@ -160,8 +161,12 @@ final class Deals {
                 all.add(new ItemStack(Items.ENDER_PEARL, 16));
                 yield all;
             }
-            case ALLEY -> List.of(armour(Items.DIAMOND_HELMET, enchantments), armour(Items.DIAMOND_LEGGINGS, enchantments),
-                    armour(Items.DIAMOND_BOOTS, enchantments));
+            case ALLEY -> {
+                List<ItemStack> all = new java.util.ArrayList<>(List.of(armour(Items.DIAMOND_HELMET, enchantments), armour(Items.DIAMOND_LEGGINGS, enchantments),
+                        armour(Items.DIAMOND_BOOTS, enchantments)));
+                all.addAll(arms(registries));
+                yield all;
+            }
             case SMITH -> {
                 ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
                 enchant(sword, enchantments, Enchantments.SHARPNESS, 5);
@@ -177,6 +182,45 @@ final class Deals {
                 yield bottles;
             }
         };
+    }
+
+    /** The heavy things: a mace, a spear, wings and the rockets for them. */
+    static List<ItemStack> arms(HolderLookup.Provider registries) {
+        HolderLookup.RegistryLookup<Enchantment> enchantments = registries.lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack mace = new ItemStack(Items.MACE), spear = new ItemStack(Items.NETHERITE_SPEAR), wings = new ItemStack(Items.ELYTRA);
+        enchant(mace, enchantments, Enchantments.DENSITY, 5);
+        enchant(mace, enchantments, Enchantments.WIND_BURST, 2);
+        enchant(spear, enchantments, Enchantments.LUNGE, 3);
+        enchant(spear, enchantments, Enchantments.SHARPNESS, 5);
+        for (ItemStack one : List.of(mace, spear, wings)) {
+            lasting(one, enchantments);
+        }
+        return List.of(mace, spear, wings, rockets(64));
+    }
+
+    static ItemStack rockets(int count) {
+        ItemStack rockets = new ItemStack(Items.FIREWORK_ROCKET, count);
+        rockets.set(DataComponents.FIREWORKS, new net.minecraft.world.item.component.Fireworks(3, List.of()));
+        return rockets;
+    }
+
+    /** Unbreaking III and Mending. */
+    private static void lasting(ItemStack stack, HolderLookup.RegistryLookup<Enchantment> enchantments) {
+        enchant(stack, enchantments, Enchantments.UNBREAKING, 3);
+        enchant(stack, enchantments, Enchantments.MENDING, 1);
+    }
+
+    /** The player's own shield, made to last; the ones the traders want are left as they were. */
+    static void toughen(net.minecraft.server.level.ServerPlayer player) {
+        Inventory inventory = player.getInventory();
+        ItemStack held = player.getOffhandItem();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(Items.SHIELD) && !stack.isEnchanted() && (stack == held || !MissionKit.isLawGear(stack))) {
+                lasting(stack, player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT));
+                stack.setDamageValue(0);
+            }
+        }
     }
 
     /** For the vent: quick enough that the digging's no chore. */

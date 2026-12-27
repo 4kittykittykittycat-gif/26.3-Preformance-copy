@@ -465,7 +465,7 @@ final class City implements CityPerson.Watcher {
     void give(ServerPlayer player, int shop) {
         for (ItemStack stack : Deals.goods(shop, player.level().registryAccess())) {
             net.minecraft.world.item.equipment.Equippable worn = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
-            if (worn != null && worn.slot().isArmor()) {
+            if (worn != null && worn.slot().isArmor() && !stack.is(net.minecraft.world.item.Items.ELYTRA)) {
                 // Better armour goes straight on; what was worn goes in the bag.
                 ItemStack before = player.getItemBySlot(worn.slot());
                 player.setItemSlot(worn.slot(), stack);

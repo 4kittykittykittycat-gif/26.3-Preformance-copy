@@ -306,7 +306,13 @@ public final class WebMain {
             // No profile, user property or chat key requests to Mojang (OnlineServices).
             "--offlineDeveloperMode",
             "--username",
-            name.isEmpty() ? "Player" : name
+            name.isEmpty() ? "Player" : name,
+            // The same player whatever they call themself on the menu (PlayerName): their save goes by this.
+            "--uuid",
+            java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + (name.isEmpty() ? "Player" : name))
+                            .getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString()
+                    .replace("-", "")
         }));
         String world = option("world");
         String seed = option("seed");

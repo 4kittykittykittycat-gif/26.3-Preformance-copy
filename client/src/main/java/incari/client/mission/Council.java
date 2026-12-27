@@ -201,6 +201,13 @@ final class Council extends Chapter {
     /** Everything they carry, whole again; and it's a long fight, so what they wear lasts eight times as long. */
     private void mend(ServerPlayer player) {
         Inventory inventory = player.getInventory();
+        Deals.toughen(player);
+        // Whoever came here before Pete had them to sell gets them now.
+        for (ItemStack one : Deals.arms(player.registryAccess())) {
+            if (inventory.countItem(one.getItem()) == 0) {
+                Mission.addTo(inventory, one);
+            }
+        }
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);
             if (stack.isDamaged()) {
@@ -801,6 +808,20 @@ final class Council extends Chapter {
             return;
         }
         Inventory inventory = player.getInventory();
+        if (this.age % 100 == 0) {
+            // Mending, and a battle's worth of what it feeds on.
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                ItemStack stack = inventory.getItem(i);
+                if (stack.isDamaged() && stack.isEnchanted() && !stack.is(Items.SHIELD)) {
+                    stack.setDamageValue(Math.max(0, stack.getDamageValue() - 8));
+                } else if (stack.isDamaged() && stack.is(Items.SHIELD)) {
+                    stack.setDamageValue(Math.max(0, stack.getDamageValue() - 20));
+                }
+            }
+        }
+        if (inventory.countItem(Items.FIREWORK_ROCKET) < 16) {
+            Mission.addTo(inventory, Deals.rockets(48));
+        }
         int pearls = 0, apples = 0;
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack stack = inventory.getItem(i);

@@ -296,9 +296,11 @@ public final class Throng {
                         NativeImage cloth = load("entity/shield/base"); NativeImage flower = load("entity/shield/flower")) {
                     int tx = 120 % 16 * 64, ty = 120 / 16 * 64 + kind * 512;
                     over(all, tx + 32, ty, sword, 0, 0, 16, 16, 0xFFFFFF);
-                    over(all, tx, ty, guard, 0, 0, 32, 32, 0xFFFFFF);
-                    over(all, tx, ty, cloth, 0, 0, 32, 32, kind == 0 ? 0xF9FFFE : 0x1D1D21);
-                    over(all, tx, ty, flower, 0, 0, 32, 32, 0xFED83D);
+                    if (kind == 0) { // nobody sees the second army's shields, or who's behind them
+                        over(all, tx, ty, guard, 0, 0, 32, 32, 0xFFFFFF);
+                        over(all, tx, ty, cloth, 0, 0, 32, 32, 0xF9FFFE);
+                        over(all, tx, ty, flower, 0, 0, 32, 32, 0xFED83D);
+                    }
                 }
             }
             return;

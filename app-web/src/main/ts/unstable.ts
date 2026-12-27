@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- ported from the Unstable SMP design script, kept close to it so the two compare line by line */
 
 import { battleMusic, playSongs } from "./battlemusic.ts";
+import { installIdentity, playerName } from "./identity.ts";
 /**
  * The Unstable SMP menus: the design's own SVG interface (Unstable-Adaptive), drawn over the game's
  * canvas while the game shows its menu screen (client `incari.client.unstable`), and gone while a
@@ -25,6 +26,8 @@ export interface UnstableBridge {
   putModel(json: string): void;
   wantsModel: boolean;
   muted: boolean;
+  /** What the player calls themself, or "" before they've said. */
+  playerName: string;
   skinVersion: number;
   skinData: string;
   skinSlim: boolean;
@@ -607,6 +610,7 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     wantsModel: false,
     difficulty: Math.max(0, LEVELS.indexOf((load(STORE.difficulty) ?? "Medium") as (typeof LEVELS)[number])),
     muted,
+    playerName: playerName(),
     skinVersion: 0,
     skinData: "",
     skinSlim: false,
@@ -1651,7 +1655,6 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
         ],
         ["options", "Game Options", "settings", () => openPage("options")],
       ];
-      if (skin) rows.push(["clear", "Remove Skin", "skin", removeSkin]);
       rows.push(["done", "Done", "check", () => go("home")]);
       const top = cy - (rows.length - 1) * 49 * size + 50 * size;
       menu += text("Settings", fx, top - 111 * size, 34 * size);
@@ -1661,16 +1664,27 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       player = group(sc(ax, feet, playerScale), displayPlayer());
       player += control(
         "upload",
-        skin ? "Change Skin" : "Upload Skin",
+        "Name & Skin",
         ax,
         cy + (mobile ? 95 : 222) * v,
         (mobile ? 225 : 278) * size,
         (mobile ? 51 : 65) * size,
         "skin",
-        () => picker.click(),
+        () => identity.open(),
         false,
         true,
       );
+      if (bridge.playerName)
+        player += text(
+          bridge.playerName,
+          ax,
+          Math.max(18 * size, feet - 474 * playerScale),
+          (mobile ? 17 : 24) * size,
+          "#fff",
+          "middle",
+          1,
+          300 * size,
+        );
     } else surfaces = [];
     const pad = mobile ? 8 * size : 32 * k;
     const tools: [string, string, Action][] = [["volume", muted ? "mute" : "sound", toggleAudio]];
@@ -2304,16 +2318,18 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
     bridge.skinSlim = slim;
     bridge.skinVersion++;
   }
-  function removeSkin(): void {
-    loadID++;
-    skin = null;
-    slim = false;
-    store(STORE.skin, null);
-    bridge.skinData = "";
-    bridge.skinSlim = false;
-    bridge.skinVersion++;
-    refresh();
-  }
+  /** The skin that's on, as it was given. */
+  let wearing: string | null = null;
+  const identity = installIdentity({
+    fetch: (path) => page.fetch(path),
+    wear: (url) => void importSkin(url, true),
+    worn: () => wearing,
+    upload: () => picker.click(),
+    changed: (name) => {
+      if (name) bridge.playerName = name;
+      refresh();
+    },
+  });
   async function importSkin(url: string, remember: boolean): Promise<void> {
     const id = ++loadID;
     try {
@@ -2337,7 +2353,9 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
       atlas.setAttributeNS(XLINK, "xlink:href", url);
       skin = { height: image.height };
       giveGame(url);
+      wearing = url;
       if (remember && !store(STORE.skin, url)) notify("Skin changes apply to this session only.");
+      identity.worn();
       refresh();
     } catch {
       if (remember) notify("Choose a 64×64 or 64×32 PNG skin.");
@@ -2454,6 +2472,10 @@ export function installUnstable(page: Window & { __unstable?: UnstableBridge }):
         shownOnce = true;
         intro();
         void preload();
+        // A moment for the skin that's kept to be put back on; then, the first time, who they are.
+        page.setTimeout(() => {
+          if (visible && !inWorld && !identity.settled()) identity.open();
+        }, 400);
       }
       if (raf === 0) raf = page.requestAnimationFrame(frame);
     } else {

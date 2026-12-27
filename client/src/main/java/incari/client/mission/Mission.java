@@ -589,6 +589,9 @@ public final class Mission {
             this.setUpWorld(level);
         }
         this.doors.tick(level);
+        if (player != null && this.server.getTickCount() % 40 == 0) {
+            Deals.toughen(player);
+        }
         if (this.server.getTickCount() % 20 == 0 && this.stage.ordinal() <= Stage.PASSED.ordinal()) {
             this.dressBanners(level);
         }

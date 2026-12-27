@@ -233,56 +233,118 @@ final class Arrivals {
         }
     }
 
-    /** The commander, his last words, and minutetech. */
+    /** Which way a hero stands to look at a place. */
+    private static float toward(Vec3 from, Vec3 to) {
+        return (float) (Mth.atan2(to.z - from.z, to.x - from.x) * Mth.RAD_TO_DEG) - 90;
+    }
+
+    private void look(Hero hero, Vec3 at) {
+        this.look(hero, toward(hero.position(), at));
+        Vec3 eye = hero.getEyePosition();
+        hero.setXRot((float) -(Mth.atan2(at.y - eye.y, Math.max(0.05, Math.hypot(at.x - eye.x, at.z - eye.z))) * Mth.RAD_TO_DEG));
+    }
+
+    /** Beside the commander: side on to the camera, so there's no missing who hits whom. */
+    private static final Vec3 BY = new Vec3(-0.85, 0, 1.15);
+    /** The blow's own shot: ticks till the mace starts round, and till it lands. */
+    private static final int SWING = 7, LANDS = 10;
+
+    /** The commander, his last words, and minutetech: up over the yard, wings in, and down on him mace first. */
     private void slain(ServerLevel level, int shot, int time) {
         Hero g = this.god, m = this.come(level, Hero.Who.MINUTE, mid(0, 0), 0);
         if (g == null) {
             return;
         }
         Vec3 spot = this.council.on(level, LAST);
-        if (shot == 0) {
-            if (time == 1) {
-                this.law.stage(level, LAST.add(2, 0, 1), 10);
-                g.setPos(spot);
-                g.setDeltaMovement(Vec3.ZERO);
-                g.setItemSlot(EquipmentSlot.MAINHAND, g.own().copy());
+        switch (shot) {
+            case 0 -> {
+                if (time == 1) {
+                    this.law.stage(level, LAST.add(1, 0, 1), 11);
+                    g.setPos(spot);
+                    g.setDeltaMovement(Vec3.ZERO);
+                    g.setItemSlot(EquipmentSlot.MAINHAND, g.own().copy());
+                }
+                g.mode = Hero.Mode.STILL;
+                this.look(g, -55);
             }
-            g.mode = Hero.Mode.STILL;
-            this.look(g, -60);
-        } else if (shot == 1) {
-            if (time == 1) {
-                m.tidy(level);
-                m.mode = Hero.Mode.FIGHT;
-                m.home = spot;
-                m.setPos(spot.add(-26, 38, -9));
-                m.soar(level, spot.add(0, 24, 0));
+            case 1 -> {
+                // Over the wall on rockets, the mace already out.
+                if (time == 1) {
+                    m.tidy(level);
+                    m.soar(level, spot.add(0, 40, 0));
+                    m.mode = Hero.Mode.STILL;
+                    m.setNoGravity(true);
+                    m.hold(m.own());
+                }
+                double t = Math.min(1, time / 46.0);
+                Vec3 at = spot.add(-30 + 30 * t, 30 + 10 * Math.sin(t * Math.PI / 2), -12 + 12 * t);
+                Vec3 way = at.subtract(m.position());
+                m.setDeltaMovement(Vec3.ZERO);
+                m.setPos(at);
+                if (t < 1 && way.lengthSqr() > 1.0E-4 && time > 1) {
+                    this.look(m, toward(Vec3.ZERO, way));
+                    m.setXRot((float) -(Mth.atan2(way.y, way.horizontalDistance()) * Mth.RAD_TO_DEG));
+                }
+                if (time % 14 == 2 && t < 0.8) {
+                    m.rocket(level);
+                    level.sendParticles(ParticleTypes.FIREWORK, m.getX(), m.getY(), m.getZ(), 12, 0.1, 0.1, 0.1, 0.05);
+                }
             }
-            m.going = spot.add(0, 22, 0);
-            m.soared = 40;
-        } else if (shot == 2) {
-            if (time == 1) {
-                m.setPos(spot.add(-0.7, 15, 0));
-                m.setDeltaMovement(0, -0.7, 0);
-                m.fold();
-                m.mode = Hero.Mode.STILL;
-                Council.pace(level, 20);
+            case 2 -> {
+                // From where the commander stands: he looks up, and there's somebody coming.
+                if (time == 1) {
+                    m.fold();
+                    m.mode = Hero.Mode.STILL;
+                    m.setNoGravity(true);
+                }
+                double t = time / 20.0;
+                m.setDeltaMovement(Vec3.ZERO);
+                m.setPos(spot.add(BY).add(0, Math.max(9, 40 - 7 * t - 6 * t * t), 0));
+                this.look(m, spot);
+                this.look(g, m.position().add(0, 1, 0));
             }
-            if (time == 4) {
-                this.slowly(level, 24);
+            case 3 -> {
+                if (time == 1) {
+                    Council.pace(level, 20);
+                    m.mode = Hero.Mode.STILL;
+                    m.setNoGravity(true);
+                    m.hold(m.own());
+                }
+                if (time == 3) {
+                    this.slowly(level, 11);
+                }
+                m.setDeltaMovement(Vec3.ZERO);
+                double high = time < LANDS ? 0.95 + 7.5 * Math.pow(1 - time / (double) LANDS, 1.15) : Math.max(0, 0.95 + 0.34 * (time - LANDS) - 0.085 * (time - LANDS) * (time - LANDS));
+                m.setPos(spot.add(BY).add(0, high, 0));
+                this.look(m, g.doomed ? spot.add(0, 0.4, 0) : g.position().add(0, 1.2, 0));
+                if (!g.doomed) {
+                    this.look(g, m.position().add(0, 1, 0));
+                }
+                if (time == SWING) {
+                    m.swing(net.minecraft.world.InteractionHand.MAIN_HAND, m.getMainHandItem().getAttackAnimation(), false);
+                    level.playSound(null, m.getX(), m.getY(), m.getZ(), net.minecraft.sounds.SoundEvents.MACE_SMASH_AIR, net.minecraft.sounds.SoundSource.PLAYERS, 3.0F, 0.7F);
+                }
+                if (time == LANDS) {
+                    m.resetFallDistance();
+                    g.fall(level, m);
+                    g.spill(level, spot, 46);
+                    this.law.gust(spot, 17);
+                    level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, spot.x, spot.y + 0.6, spot.z, 1, 0, 0, 0, 0);
+                    level.sendParticles(ParticleTypes.EXPLOSION, spot.x, spot.y + 0.8, spot.z, 3, 0.4, 0.2, 0.4, 0);
+                    level.playSound(null, spot.x, spot.y, spot.z, net.minecraft.sounds.SoundEvents.WIND_CHARGE_BURST.value(), net.minecraft.sounds.SoundSource.PLAYERS, 4.0F, 0.6F);
+                }
             }
-            if (!g.doomed && (m.getY() - spot.y < 2.4 || time > 22)) {
-                m.swing(net.minecraft.world.InteractionHand.MAIN_HAND, m.getMainHandItem().getAttackAnimation(), false);
-                m.setDeltaMovement(0, 0.35, -0.12);
-                m.resetFallDistance();
-                g.fall(level, m);
-                g.spill(level, spot, 46);
+            default -> {
+                if (time == 1) {
+                    Council.pace(level, 20);
+                    m.mode = Hero.Mode.STILL;
+                    level.sendParticles(ParticleTypes.POOF, spot.x, spot.y + 0.4, spot.z, 14, 0.4, 0.3, 0.4, 0.03);
+                }
+                m.setDeltaMovement(Vec3.ZERO);
+                m.setPos(this.council.on(level, LAST.add(BY)));
+                this.look(m, -58);
+                m.setXRot(4);
             }
-        } else if (time == 1) {
-            m.mode = Hero.Mode.STILL;
-            m.setPos(this.council.on(level, LAST.add(0.4, 0, -1.2)));
-            m.setDeltaMovement(Vec3.ZERO);
-            this.look(m, -60);
-            level.sendParticles(ParticleTypes.POOF, spot.x, spot.y + 0.4, spot.z, 14, 0.4, 0.3, 0.4, 0.03);
         }
     }
 

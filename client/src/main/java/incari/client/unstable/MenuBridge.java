@@ -28,6 +28,11 @@ public interface MenuBridge {
     /** The menu's sound toggle: off silences the game too. */
     boolean muted();
 
+    /** The name the player's chosen, or "" before they have. */
+    default String playerName() {
+        return "";
+    }
+
     /** Changes each time the player uploads or removes a skin. */
     int skinVersion();
 

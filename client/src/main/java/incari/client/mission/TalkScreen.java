@@ -26,7 +26,7 @@ final class TalkScreen extends Screen {
 
     private enum Phase { TALK, OFFER, WAIT, AFTER }
 
-    private static final int W = 268, H = 112;
+    private static final int W = 268, H = 112, FOUR = 4;
 
     private final int shop;
     private final Deals.Shop who;
@@ -144,7 +144,7 @@ final class TalkScreen extends Screen {
         hud.addProperty("talk", this.phase.name());
         if (this.phase == Phase.TALK || this.phase == Phase.AFTER) {
             boolean mine = this.lines[this.line].startsWith("-");
-            hud.addProperty("speaker", mine ? "You" : this.who.name());
+            hud.addProperty("speaker", mine ? Minecraft.getInstance().getUser().getName() : this.who.name());
             hud.addProperty("caption", this.text().substring(0, this.typed()));
             hud.addProperty("whole", this.text());
             hud.addProperty("hint", "Click \u2022 Next");
@@ -159,16 +159,21 @@ final class TalkScreen extends Screen {
 
     // The trade.
 
+    /** A second row of goods makes it taller. */
+    private int tall() {
+        return this.goods.size() > FOUR ? H + 22 : H;
+    }
+
     private int left() {
         return (this.width - W) / 2;
     }
 
     private int top() {
-        return (this.height - H) / 2 + 6;
+        return (this.height - this.tall()) / 2 + 6;
     }
 
     private boolean over(double x, double y, int button) {
-        int bx = this.left() + (button == 0 ? 20 : W / 2 + 6), by = this.top() + H - 26;
+        int bx = this.left() + (button == 0 ? 20 : W / 2 + 6), by = this.top() + this.tall() - 26;
         return x >= bx && x < bx + W / 2 - 26 && y >= by && y < by + 18;
     }
 
@@ -190,9 +195,9 @@ final class TalkScreen extends Screen {
             return;
         }
         int x = this.left(), y = this.top();
-        graphics.fill(x - 2, y - 2, x + W + 2, y + H + 2, 0xFF05060B);
-        graphics.fill(x, y, x + W, y + H, 0xF0141A26);
-        graphics.outline(x + 2, y + 2, W - 4, H - 4, 0xFFFFD479);
+        graphics.fill(x - 2, y - 2, x + W + 2, y + this.tall() + 2, 0xFF05060B);
+        graphics.fill(x, y, x + W, y + this.tall(), 0xF0141A26);
+        graphics.outline(x + 2, y + 2, W - 4, this.tall() - 4, 0xFFFFD479);
         graphics.centeredText(this.font, this.who.shop(), x + W / 2, y + 9, 0xFFFFD479);
         graphics.centeredText(this.font, "You give", x + 64, y + 24, 0xFFD3DBE4);
         graphics.centeredText(this.font, "You get", x + W - 64, y + 24, 0xFFD3DBE4);
@@ -204,11 +209,11 @@ final class TalkScreen extends Screen {
         for (int i = 0; i < 6; i++) {
             graphics.fill(ax + 3 + i, ay - 6 + i, ax + 4 + i, ay + 6 - i, 0xFF7CF0A2);
         }
-        graphics.centeredText(this.font, this.problem.isEmpty() ? "Hover an item to see what it does" : this.problem, x + W / 2, y + 68,
+        graphics.centeredText(this.font, this.problem.isEmpty() ? "Hover an item to see what it does" : this.problem, x + W / 2, y + this.tall() - 44,
                 this.problem.isEmpty() ? 0xFF8B96C0 : 0xFFFF857B);
         String[] labels = {this.phase == Phase.WAIT ? "..." : "Trade", "Not now"};
         for (int button = 0; button < 2; button++) {
-            int bx = x + (button == 0 ? 20 : W / 2 + 6), by = y + H - 26, bw = W / 2 - 26;
+            int bx = x + (button == 0 ? 20 : W / 2 + 6), by = y + this.tall() - 26, bw = W / 2 - 26;
             boolean lit = this.over(mouseX, mouseY, button);
             graphics.fill(bx, by, bx + bw, by + 18, lit ? 0xFFFFD479 : button == 0 ? 0xFF7CF0A2 : 0xFF6C7BB8);
             graphics.fill(bx + 1, by + 1, bx + bw - 1, by + 17, lit ? 0xFF34406E : button == 0 ? 0xFF1B4A33 : 0xFF1C2440);
@@ -222,8 +227,12 @@ final class TalkScreen extends Screen {
 
     private ItemStack row(GuiGraphicsExtractor graphics, List<ItemStack> stacks, int middle, int y, int mouseX, int mouseY) {
         ItemStack hovered = ItemStack.EMPTY;
-        int x = middle - stacks.size() * 11;
+        int put = 0, x = middle - Math.min(FOUR, stacks.size()) * 11;
         for (ItemStack stack : stacks) {
+            if (put++ == FOUR) {
+                x = middle - (stacks.size() - FOUR) * 11;
+                y += 22;
+            }
             graphics.fill(x, y, x + 20, y + 20, 0xFF4A5684);
             graphics.fill(x + 1, y + 1, x + 19, y + 19, 0xFF222B4A);
             graphics.item(stack, x + 2, y + 2);

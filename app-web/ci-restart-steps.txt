@@ -406,6 +406,17 @@ shot:build/ci-shots/99i-second-round.png
 eval:window.__f = 0; window.__t = performance.now(); 'counting'
 sleep:8000
 eval:'eight thousand men: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second'
+# The last few hundred, for as long as they take: it mustn't slow down as it goes, or stop.
+eval:window.__unstable.dev('unstable dev chapter 4 15')
+sleep:20000
+eval:window.__f = 0; window.__t = performance.now(); 'counting'
+sleep:8000
+eval:'last hundreds, at first: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second, ' + Math.round((performance.memory || {}).usedJSHeapSize / 1048576) + ' MB'
+sleep:60000
+eval:window.__f = 0; window.__t = performance.now(); 'counting'
+sleep:8000
+eval:'last hundreds, a minute on: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second, ' + Math.round((performance.memory || {}).usedJSHeapSize / 1048576) + ' MB'
+shot:build/ci-shots/99i-last.png
 eval:window.__unstable.dev('unstable dev chapter 4 14')
 until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('all you') && !JSON.parse(window.__unstable.lastHud || '{}').fade
 shot:build/ci-shots/99i-commander.png
@@ -443,8 +454,8 @@ eval:document.querySelector('[data-act=options]').dispatchEvent(new MouseEvent('
 sleep:1500
 shot:build/ci-shots/99o-options-reset.png
 # The last fight's music is in the build.
-eval:Promise.all(['obsidian-1','obsidian-2','chaos-1','chaos-2','playful-1','playful-2','sky-1','sky-2','sky-3'].map(n => fetch('unstable/mission/battle/' + n + '.ogg').then(r => r.arrayBuffer()).then(b => new AudioContext().decodeAudioData(b)))).then(a => { window.__songs = a.length; })
-until:window.__songs === 9
+eval:Promise.all(['obsidian-0','obsidian-1','obsidian-2','obsidian-3','obsidian-4','obsidian-5','chaos-0','chaos-1','chaos-2','chaos-3','chaos-4','playful-0','playful-1','playful-2','playful-3','playful-4','playful-5','sky-0','sky-1','sky-2','sky-3'].map(n => fetch('unstable/mission/battle/' + n + '.ogg').then(r => r.arrayBuffer()).then(b => new AudioContext().decodeAudioData(b)))).then(a => { window.__songs = a.length; })
+until:window.__songs === 21
 eval:document.querySelector('[data-act=resetsave]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 sleep:400
 shot:build/ci-shots/99p-reset-asked.png

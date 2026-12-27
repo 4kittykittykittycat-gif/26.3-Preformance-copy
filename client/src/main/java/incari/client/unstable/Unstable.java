@@ -122,6 +122,9 @@ public final class Unstable {
             muted = mute;
             minecraft.getSoundManager().refreshCategoryVolume(SoundSource.MASTER);
         }
+        if (atMenu) {
+            PlayerName.set(menu.playerName());
+        }
         int version = menu.skinVersion();
         if (version != skinVersion) {
             skinVersion = version;

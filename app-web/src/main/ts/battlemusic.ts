@@ -1,45 +1,53 @@
 /*
  * The last fight's music: four of AZALI's songs, used with permission and credited in the game's
- * credits, cut into the parts the fight needs (unstable/mission/battle).
+ * credits (unstable/mission/battle, in pieces of twenty-four seconds).
  *
  * Nothing starts anywhere by chance, or all at once. In a scene the song runs on the scene's own
- * clock, so its drop is the explosion. In the battle, the next song is brought up under the last one
- * from the moment a strike's rod comes out: the last one's bass gives way and it thins out while the
- * next opens up, and the next one's drop is that strike going off. All of it is laid down ahead on
- * the audio clock, so it's as smooth at ten frames a second as at sixty.
+ * clock, so its drop is the explosion. In the battle a song plays through, and only as it's ending is
+ * the next brought up under it, from the moment a strike's rod comes out: the last one's bass gives way
+ * and it thins out while the next opens up, and the next one's drop is that strike going off. All of it
+ * is laid down ahead on the audio clock, so it's as smooth at ten frames a second as at sixty.
  */
 
-/** A part of a song: where its file starts in the song, its drop, and by when the next must have taken over. */
+type Name = "obsidian" | "chaos" | "playful" | "sky";
+
+/** Where each song's first piece starts, in the song's own seconds, and how many there are. */
+const SONGS: Record<Name, { starts: number; pieces: number }> = {
+  obsidian: { starts: -3.85, pieces: 6 },
+  chaos: { starts: 0, pieces: 5 },
+  playful: { starts: 0, pieces: 6 },
+  sky: { starts: 0, pieces: 4 },
+};
+/** How long a piece is, and how much of the next one it has at its end, to be crossed over in. */
+const PIECE = 24,
+  OVER = 0.12;
+
+/** A stretch of a song: its drop, and by when the next must have taken over. */
 interface Part {
-  file: string;
-  starts: number;
+  song: Name;
   drop: number;
   to: number;
 }
 
-const OBSIDIAN: Part = { file: "obsidian-1", starts: -3.85, drop: 28.95, to: 69.2 },
-  OBSIDIAN_TWO: Part = { file: "obsidian-2", starts: 78.4, drop: 85.9, to: 125.8 },
-  CHAOS: Part = { file: "chaos-1", starts: 1.36, drop: 24.02, to: 54.5 },
-  CHAOS_TWO: Part = { file: "chaos-2", starts: 50.4, drop: 57.6, to: 105.2 },
-  PLAYFUL: Part = { file: "playful-1", starts: 12.4, drop: 19.5, to: 76.8 },
-  PLAYFUL_TWO: Part = { file: "playful-2", starts: 93.5, drop: 101.2, to: 120 },
-  SKY: Part = { file: "sky-1", starts: 2.4, drop: 10.03, to: 26 },
-  SKY_TWO: Part = { file: "sky-2", starts: 35.2, drop: 42.63, to: 58.4 },
-  SKY_END: Part = { file: "sky-3", starts: 57.4, drop: 58.4, to: 76.2 };
+const OBSIDIAN: Part = { song: "obsidian", drop: 28.95, to: 125.6 },
+  CHAOS: Part = { song: "chaos", drop: 24.02, to: 105 },
+  PLAYFUL: Part = { song: "playful", drop: 19.5, to: 119.8 },
+  SKY: Part = { song: "sky", drop: 10.03, to: 58.2 };
 
-/** What the battle goes through, in each part of it, round and round until that part's over. */
+/** What the battle goes through in each round, one whole song after another. */
 const BATTLE: Record<string, Part[]> = {
-  fight: [OBSIDIAN, PLAYFUL, PLAYFUL_TWO, CHAOS_TWO, SKY_TWO, OBSIDIAN_TWO],
-  horde: [CHAOS, CHAOS_TWO, SKY, SKY_TWO, PLAYFUL, PLAYFUL_TWO, OBSIDIAN_TWO, OBSIDIAN],
-  last: [PLAYFUL_TWO, CHAOS_TWO, SKY_TWO, OBSIDIAN_TWO, PLAYFUL],
+  fight: [{ ...OBSIDIAN, to: 69.2 }, PLAYFUL, SKY, CHAOS],
+  horde: [CHAOS, OBSIDIAN, SKY, PLAYFUL],
 };
 /** Seconds between strikes in each, near enough. */
-const EVERY: Record<string, number> = { fight: 12.3, horde: 11.3, last: 0 };
+const EVERY: Record<string, number> = { fight: 12.3, horde: 11.3 };
 
 /** A scene's: where the song is at the scene's moment, how it comes in, and how the last one goes. */
 interface Scene {
-  part: Part;
+  song: Name;
   zero: number;
+  /** The first of it that's played. */
+  from: number;
   rise: number;
   fall: number;
   /** Until when what was playing plays on. */
@@ -50,12 +58,12 @@ interface Scene {
 
 const SCENES: Record<string, Scene> = {
   // It swells up out of nothing, the drums start as he lands on the roof, and it drops on the first explosion.
-  arrive: { part: OBSIDIAN, zero: OBSIDIAN.drop, rise: 4, fall: 3, mend: -1.9 },
+  arrive: { song: "obsidian", zero: OBSIDIAN.drop, from: -3.85, rise: 4, fall: 3, mend: -1.9 },
   // The last of the round sinks away; it creeps in once they're told to turn round, and drops as the first jumps.
-  talk: { part: CHAOS, zero: CHAOS.drop, rise: 9, fall: 5, mend: -0.8 },
+  talk: { song: "chaos", zero: CHAOS.drop, from: 1.36, rise: 9, fall: 5, mend: -0.8 },
   // It runs with him and sinks when he's caught, and what's left of it is quiet.
-  yield: { part: SKY_END, zero: 47.4, rise: 3.5, fall: 1.6, keep: 3.6, mend: 99 },
-  taken: { part: OBSIDIAN, zero: -3.9, rise: 5, fall: 3, mend: 99 },
+  yield: { song: "sky", zero: 47.4, from: 57.4, rise: 3.5, fall: 1.6, keep: 3.6, mend: 99 },
+  taken: { song: "obsidian", zero: -3.9, from: -3.85, rise: 5, fall: 3, mend: 99 },
 };
 
 /** From a strike's rod coming out to its going off, and from its TNT being let go. */
@@ -72,8 +80,10 @@ interface Cue {
 }
 
 interface Voice {
-  part: Part;
-  source: AudioBufferSourceNode;
+  song: Name;
+  sources: AudioBufferSourceNode[];
+  /** The next piece to lay down. */
+  piece: number;
   high: BiquadFilterNode;
   low: BiquadFilterNode;
   rise: GainNode;
@@ -81,14 +91,13 @@ interface Voice {
   /** The audio clock's time at the song's beginning. */
   zero: number;
   begun: number;
-  going: boolean;
 }
 
 let audio: AudioContext | null = null;
 let master: GainNode | null = null;
 let fetchFile: typeof fetch | null = null;
-const buffers = new Map<string, Promise<AudioBuffer | null>>();
-const decoded = new Map<string, AudioBuffer>();
+/** The pieces fetched and decoded, or on their way, and when each was last wanted: they're big, and let go once they're not. */
+const pieces = new Map<string, { buffer: AudioBuffer | null; wanted: number }>();
 let voice: Voice | null = null;
 let cueNow = "";
 let turn = 0;
@@ -107,41 +116,53 @@ export function battleMusic(get: typeof fetch): void {
   fetchFile = get;
 }
 
-/** A part's sound, decoded ahead of its time. Only the ones about to be needed are kept: they're big. */
-function ready(part: Part): AudioBuffer | null {
-  const known = decoded.get(part.file);
-  if (known) return known;
+function pieceAt(song: Name, at: number): number {
+  return Math.max(0, Math.floor((at - SONGS[song].starts) / PIECE));
+}
+
+/** A piece's sound, decoded ahead of its time. Asked for once, however often it's wanted before it comes. */
+function ready(song: Name, piece: number): AudioBuffer | null {
+  if (piece >= SONGS[song].pieces) return null;
+  const file = `${song}-${String(piece)}`,
+    now = performance.now(),
+    known = pieces.get(file);
+  if (known) {
+    known.wanted = now;
+    return known.buffer;
+  }
   const context = audio,
     get = fetchFile;
-  if (context && get && !buffers.has(part.file))
-    buffers.set(
-      part.file,
-      get(`unstable/mission/battle/${part.file}.ogg`)
-        .then(async (answer) => (answer.ok ? context.decodeAudioData(await answer.arrayBuffer()) : null))
-        .then(
-          (buffer) => {
-            if (buffer && buffers.has(part.file)) decoded.set(part.file, buffer);
-            return buffer;
-          },
-          () => null,
-        ),
+  if (!context || !get) return null;
+  const made: { buffer: AudioBuffer | null; wanted: number } = { buffer: null, wanted: now };
+  pieces.set(file, made);
+  get(`unstable/mission/battle/${file}.ogg`)
+    .then(async (answer) => (answer.ok ? context.decodeAudioData(await answer.arrayBuffer()) : null))
+    .then(
+      (buffer) => {
+        made.buffer = buffer;
+      },
+      () => undefined,
     );
   return null;
 }
 
-function keep(...parts: Part[]): void {
-  for (const file of [...buffers.keys()])
-    if (!parts.some((p) => p.file === file)) {
-      buffers.delete(file);
-      decoded.delete(file);
-    }
-  for (const part of parts) ready(part);
+/** Gets what a song needs from a place in it, before it's started there. */
+function prepare(song: Name, at: number): boolean {
+  const first = pieceAt(song, at),
+    one = ready(song, first),
+    two = first + 1 >= SONGS[song].pieces || ready(song, first + 1);
+  return !!one && !!two;
+}
+
+/** Lets go of whatever nobody's wanted for a while. */
+function tidy(): void {
+  const now = performance.now();
+  for (const [file, piece] of pieces) if (now - piece.wanted > 8000) pieces.delete(file);
 }
 
 /** Takes a voice down: under another it thins out from the bottom; to silence, it sinks as if under water. */
 function away(v: Voice, seconds: number, under: boolean): void {
-  if (v.going || !audio) return;
-  v.going = true;
+  if (!audio) return;
   const now = audio.currentTime + 0.01,
     end = now + seconds;
   v.fall.gain.setValueCurveAtTime(SINK, now, seconds);
@@ -153,24 +174,49 @@ function away(v: Voice, seconds: number, under: boolean): void {
     v.low.frequency.setValueAtTime(12000, now);
     v.low.frequency.exponentialRampToValueAtTime(220, end);
   }
-  v.source.stop(end + 0.05);
+  for (const source of v.sources) source.stop(end + 0.05);
 }
 
-/** Lays a part down so that it's {@code at} into the song now, coming up over {@code rise} seconds. */
-function lay(part: Part, at: number, rise: number, fall: number): Voice | null {
-  const buffer = ready(part);
-  if (!audio || !master || !buffer) return null;
+/** Lays the song's next pieces down as they're needed, each crossed over into the one after. */
+function feed(v: Voice): void {
+  if (!audio) return;
+  const of = SONGS[v.song];
+  while (v.piece < of.pieces) {
+    const buffer = ready(v.song, v.piece),
+      from = v.zero + of.starts + v.piece * PIECE;
+    if (!buffer || from > audio.currentTime + PIECE / 2) return;
+    const start = Math.max(from, v.begun, audio.currentTime + 0.005),
+      gain = audio.createGain(),
+      source = audio.createBufferSource();
+    if (v.piece > 0 && start < from + 0.01) {
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(1, from + OVER);
+    }
+    if (v.piece + 1 < of.pieces) {
+      gain.gain.setValueAtTime(1, from + PIECE);
+      gain.gain.linearRampToValueAtTime(0, from + PIECE + OVER);
+    }
+    source.buffer = buffer;
+    source.connect(gain).connect(v.high);
+    source.start(start, start - from);
+    source.onended = () => {
+      gain.disconnect();
+      v.sources = v.sources.filter((s) => s !== source);
+    };
+    v.sources.push(source);
+    v.piece++;
+  }
+}
+
+/** Lays a song down so that it's {@code at} into it now, coming up over {@code rise} seconds. */
+function lay(song: Name, at: number, rise: number, fall: number): Voice | null {
+  if (!audio || !master || !prepare(song, at)) return null;
   if (voice) away(voice, fall, rise > 0.5);
-  const lead = 0.03,
-    now = audio.currentTime + lead,
-    offset = at + lead - part.starts,
-    begun = now + Math.max(0, -offset);
-  const source = audio.createBufferSource(),
+  const begun = audio.currentTime + 0.03,
     high = audio.createBiquadFilter(),
     low = audio.createBiquadFilter(),
     up = audio.createGain(),
     down = audio.createGain();
-  source.buffer = buffer;
   high.type = "highpass";
   high.frequency.value = 20;
   high.Q.value = 0.5;
@@ -183,12 +229,19 @@ function lay(part: Part, at: number, rise: number, fall: number): Voice | null {
     low.frequency.setValueAtTime(350, begun);
     low.frequency.exponentialRampToValueAtTime(20000, begun + rise);
   } else low.frequency.value = 20000;
-  source.connect(high).connect(low).connect(up).connect(down).connect(master);
-  source.start(begun, Math.max(0, offset));
-  source.onended = () => {
-    down.disconnect();
+  high.connect(low).connect(up).connect(down).connect(master);
+  voice = {
+    song,
+    sources: [],
+    piece: pieceAt(song, at + 0.03),
+    high,
+    low,
+    rise: up,
+    fall: down,
+    zero: audio.currentTime - at,
+    begun,
   };
-  voice = { part, source, high, low, rise: up, fall: down, zero: audio.currentTime - at, begun, going: false };
+  feed(voice);
   return voice;
 }
 
@@ -204,18 +257,13 @@ function quiet(seconds: number): void {
 function scene(cue: string, at: number, fresh: boolean): void {
   const of = SCENES[cue];
   if (!of) return;
-  if (cue === "arrive") keep(OBSIDIAN, PLAYFUL);
-  else if (cue === "talk") keep(CHAOS, CHAOS_TWO);
-  else if (cue === "yield") {
-    ready(SKY_END);
-    ready(OBSIDIAN);
-  } else keep(OBSIDIAN);
-  if (of.keep !== undefined && at < of.keep) return; // what's playing plays on
-  if (fresh || (of.keep !== undefined && voice && voice.part !== of.part)) quiet(of.fall);
   const want = of.zero + at;
-  if (want < of.part.starts) return;
+  prepare(of.song, Math.max(want, of.from));
+  if (of.keep !== undefined && at < of.keep) return; // what's playing plays on
+  if (fresh || (of.keep !== undefined && voice && voice.song !== of.song)) quiet(of.fall);
+  if (want < of.from) return;
   if (!voice) {
-    lay(of.part, want, of.rise, of.fall);
+    lay(of.song, want, of.rise, of.fall);
     return;
   }
   // The scene waits for its ground on a slow computer, and the song doesn't: put right under a long
@@ -223,7 +271,7 @@ function scene(cue: string, at: number, fresh: boolean): void {
   const out = Math.abs(position(voice) - want),
     settled = (audio?.currentTime ?? 0) - voice.begun > of.rise + 0.5;
   if (Math.abs(at - of.mend) < 0.2 ? out > 0.02 : out > 0.3 && settled)
-    lay(of.part, want, out > 0.3 ? 0.45 : 0.04, 0.45);
+    lay(of.song, want, out > 0.3 ? 0.45 : 0.04, 0.45);
 }
 
 function battle(cue: string, nuke: number | undefined, fresh: boolean): void {
@@ -232,38 +280,35 @@ function battle(cue: string, nuke: number | undefined, fresh: boolean): void {
   const pick = (n: number): Part => all[n % all.length] ?? OBSIDIAN;
   if (fresh) {
     turn = 0;
-    // Straight on out of the scene, when it's the same song.
-    if (voice?.part !== pick(0)) {
-      const first = pick(0);
-      if (!lay(first, first.drop - FALL - ROD, voice ? FALL + ROD : 3, FALL + ROD)) cueNow = "";
-      falling = false;
-    }
+    falling = false;
+    // Straight on out of the scene, when it's the same song; if not, one more turn and it comes in as any does.
+    if (voice && voice.song !== pick(0).song) turn = all.length - 1;
   }
-  const v = voice;
-  if (!v) {
-    const next = pick(turn);
-    lay(next, next.drop - FALL, 2.5, 2.5);
+  const part = pick(turn),
+    next = pick(turn + 1);
+  if (!voice) {
+    lay(part.song, part.drop - FALL, 3, 3);
     return;
   }
-  const next = pick(turn + 1),
-    now = position(v);
-  keep(v.part, next);
-  const out = nuke !== undefined && nuke < 0 && struck >= 0,
-    left = FALL - (nuke ?? 0);
-  if (nuke === undefined) struck = 99;
-  else if (nuke >= 0 && struck < 0 && falling) {
+  const now = position(voice),
+    ending = fresh || voice.song !== part.song || now > part.to - 30;
+  // Only as this one's coming to its end is the next one wanted.
+  if (ending) prepare(next.song, next.drop - FALL - ROD);
+  const left = FALL - (nuke ?? 0),
+    out = nuke !== undefined && nuke < 0 && struck >= 0;
+  if (nuke !== undefined && nuke >= 0 && struck < 0 && falling) {
     // Let go: from here on it's known to the hundredth when it lands.
-    if (Math.abs(v.part.drop - left - now) > 0.05) lay(v.part, v.part.drop - left, 0.45, 0.45);
+    if (Math.abs(part.drop - left - now) > 0.05) lay(part.song, part.drop - left, 0.45, 0.45);
     falling = false;
   }
-  if (nuke !== undefined) struck = nuke < 0 ? nuke : 1;
-  if (out && now > v.part.drop + 4 && now + left + (EVERY[cue] ?? 0) > v.part.to) {
+  struck = nuke === undefined ? 99 : nuke < 0 ? nuke : 1;
+  if (voice.song !== part.song || (out && now + left + (EVERY[cue] ?? 0) > part.to)) {
     // It wouldn't last until the strike after this one: this one's the next song's drop.
-    if (lay(next, next.drop - left, left * 0.95, left * 0.97)) {
+    if (out && lay(next.song, next.drop - left, left * 0.95, left * 0.97)) {
       turn++;
       falling = true;
     }
-  } else if (now > v.part.to - 4.5 && lay(next, next.drop - 5, 4.6, 4.5)) turn++;
+  } else if (now > part.to - 4.5 && lay(next.song, next.drop - 5, 4.6, 4.5)) turn++;
 }
 
 export function stopSongs(): void {
@@ -272,13 +317,12 @@ export function stopSongs(): void {
   turn = 0;
   struck = 99;
   falling = false;
-  buffers.clear();
-  decoded.clear();
 }
 
 /** Each frame: whether the fight's songs are playing here, and the game's score isn't to. */
 export function playSongs(m: Cue | undefined, volume: number): boolean {
-  const cue = m?.cue;
+  const cue = m?.cue === "last" ? "horde" : m?.cue; // the last of them, to the same song they came in to
+  tidy();
   if (!m || !cue) {
     if (voice || cueNow) {
       quiet(m ? 3 : 0.5); // the fight's over: it goes out as the score comes back
@@ -315,5 +359,6 @@ export function playSongs(m: Cue | undefined, volume: number): boolean {
     if (cue in SCENES) scene(cue, m.at ?? 0, fresh);
     else battle(cue, m.nuke, fresh);
   }
+  if (voice) feed(voice);
   return true;
 }

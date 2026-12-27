@@ -70,6 +70,14 @@ final class WebMenuBridge implements MenuBridge {
     }
 
     @Override
+    public String playerName() {
+        return chosenName();
+    }
+
+    @JSBody(script = "return window.__unstable.playerName || '';")
+    private static native String chosenName();
+
+    @Override
     public int skinVersion() {
         return version();
     }

@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sat, 26 Dec 2026 23:36:19 -0500
+Subject: [PATCH] unstable: The player's chosen name, and a chat box that goes
+ nowhere
+
+
+diff --git a/src/main/java/net/minecraft/client/User.java b/src/main/java/net/minecraft/client/User.java
+index 5625ef78ddf6ec03d12f702cf7679af248688341..5dd980dbf2b3ec506b6a588105e72f27b495ad1e 100644
+--- a/src/main/java/net/minecraft/client/User.java
++++ b/src/main/java/net/minecraft/client/User.java
+@@ -30,3 +30,4 @@
+     public String getName() {
+-        return this.name;
++        // Incari: the name chosen on the Unstable SMP menu
++        return incari.client.unstable.PlayerName.or(this.name);
+     }
+diff --git a/src/main/java/net/minecraft/client/gui/screens/ChatScreen.java b/src/main/java/net/minecraft/client/gui/screens/ChatScreen.java
+index 3922e11ac74da5c5ac357c8cccb9173b53254b5d..8c022dd2281f0f64c3bd133d1cc0d12524f5691a 100644
+--- a/src/main/java/net/minecraft/client/gui/screens/ChatScreen.java
++++ b/src/main/java/net/minecraft/client/gui/screens/ChatScreen.java
+@@ -314,2 +314,6 @@
+     public void handleChatInput(String msg, final boolean addToRecent) {
++        // Incari: nobody's there to read it; what's typed goes nowhere, and the box closes as ever
++        if (incari.client.unstable.Unstable.bridge() != null) {
++            return;
++        }
+         msg = this.normalizeChatMessage(msg);

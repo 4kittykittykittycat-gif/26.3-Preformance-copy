@@ -592,7 +592,7 @@ final class Hero extends Mannequin {
         this.setXRot(Mth.approachDegrees(this.getXRot(), pitch, most));
     }
 
-    private void hold(ItemStack item) {
+    void hold(ItemStack item) {
         if (!ItemStack.isSameItemSameComponents(this.getMainHandItem(), item)) {
             this.setItemSlot(EquipmentSlot.MAINHAND, item.copy());
         }

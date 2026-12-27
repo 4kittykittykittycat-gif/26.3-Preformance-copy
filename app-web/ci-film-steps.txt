@@ -1,6 +1,15 @@
 # Every cutscene, filmed a frame a second or so in the real browser build, to be looked at (check.yml, only=film).
 sleep:8000
 until:!document.getElementById('unstable').hidden
+# The first time: a name, then a skin.
+until:document.querySelector('#u-who input')
+eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
+sleep:1500
+eval:document.querySelector('[data-who=spoke]').click()
+until:document.querySelector('[data-who=spoke]').getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-who=done]').disabled
+sleep:300
+eval:document.querySelector('[data-who=done]').click()
+until:document.getElementById('u-who').hidden && window.__unstable.playerName === 'CheckRunner' && window.__unstable.skinVersion > 0
 until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
 eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] In a world.*
