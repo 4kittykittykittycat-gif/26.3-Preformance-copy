@@ -9,6 +9,11 @@ name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      names:
+        description: Keep the names of things in it, to see what its time goes to; its checks are left out
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -112,7 +117,7 @@ jobs:
           ram=$(awk '/MemTotal/ {print int($2 / 1048576)}' /proc/meminfo)
           heap=$(( ram - 4 )); [ "$heap" -gt 20 ] && heap=20
           echo "Memory ${ram} GB: compiling with a ${heap} GB heap"
-          ./gradlew --console=plain :app-web:teavm -Pteavm.release -Pteavm.fast -Pteavm.heap=${heap}g
+          ./gradlew --console=plain :app-web:teavm -Pteavm.release -Pteavm.fast -Pteavm.heap=${heap}g ${{ inputs.names && '-Pteavm.names' || '' }}
 
       # One HTML file, with the game's common sounds as they are (no re-encoding, no music).
       - name: Pack one HTML file
@@ -142,6 +147,7 @@ jobs:
       # sizes, a skin upload, then Start Your Journey into the story world (app-web/ci-steps.txt).
       # A failure here doesn't stop the build from being attached.
       - name: Check the build in a browser
+        if: ${{ !inputs.names }}
         id: check
         continue-on-error: true
         # Google Chrome, not the runner's snap Chromium, which can't open the check's profile in /tmp.

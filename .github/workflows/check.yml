@@ -107,9 +107,10 @@ jobs:
               -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
           if [ "$ONLY" = loading ]; then loading; exit; fi
-          if [[ "$ONLY" =~ ^(film|last|drop|long|rough|mods)$ ]]; then
+          if [[ "$ONLY" =~ ^(film|last|drop|long|rough|mods|perf)$ ]]; then
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
               -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+            if [ "$ONLY" = perf ]; then python3 tools/perf/top.py app-web/build/ci-prof/*.cpuprofile; fi
             exit
           fi
           if ! first; then

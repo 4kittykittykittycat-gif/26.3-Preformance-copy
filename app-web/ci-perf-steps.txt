@@ -1,0 +1,134 @@
+# How long a frame takes, and what in, at the places that are heaviest (only=perf).
+sleep:8000
+eval:window.__incariFixed = true
+until:!document.getElementById('unstable').hidden
+# The first time: a name, then a skin.
+until:!!document.querySelector('#u-who input')
+eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
+sleep:1500
+eval:document.querySelector('[data-who=spoke]').click()
+until:document.querySelector('[data-who=spoke]').getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-who=done]').disabled
+sleep:300
+eval:document.querySelector('[data-who=done]').click()
+until:document.getElementById('u-who').hidden && window.__unstable.playerName === 'CheckRunner' && window.__unstable.skinVersion > 0
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+until:(JSON.parse(window.__unstable.lastHud || '{}').caption || '').includes('took our friend') && !JSON.parse(window.__unstable.lastHud || '{}').fade
+eval:window.__unstable.dev('unstable briefing')
+until:!JSON.parse(window.__unstable.lastHud || '{}').cine
+sleep:3000
+move:0.5,0.5
+click:0.5,0.5
+eval:window.__n = 0; (function f() { window.__n++; requestAnimationFrame(f); })(); window.__gl = {}; window.__glOn = false; { const p = WebGL2RenderingContext.prototype; for (const k of Object.getOwnPropertyNames(p)) { const d = Object.getOwnPropertyDescriptor(p, k); if (d && typeof d.value === 'function') { const g = d.value; window.__glw = window.__glw || []; window.__glw.push([k, g]); } } } window.__glStart = () => { window.__gl = {}; for (const [k, g] of window.__glw) WebGL2RenderingContext.prototype[k] = function() { window.__gl[k] = (window.__gl[k] || 0) + 1; return g.apply(this, arguments); }; window.__g0 = window.__n; }; window.__glStop = () => { for (const [k, g] of window.__glw) WebGL2RenderingContext.prototype[k] = g; const f = window.__n - window.__g0; return JSON.stringify(Object.fromEntries(Object.entries(window.__gl).map(([k, v]) => [k, +(v / f).toFixed(1)]).filter(e => e[1] >= 1).sort((a, b) => b[1] - a[1]))); }; 'counting'
+# road
+sleep:10000
+shot:build/ci-shots/P-road.png
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF road full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+resize:320,180
+sleep:3000
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF road tiny: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+eval:window.__glStart(); 0
+sleep:3000
+eval:'PERF road gl: ' + window.__glStop()
+profile:start
+eval:window.__a = window.__n; 0
+sleep:8000
+eval:'PERF road frames ' + (window.__n - window.__a)
+profile:build/ci-prof/road.cpuprofile
+resize:1280,720
+sleep:2000
+# city
+eval:window.__unstable.dev('unstable dev chapter 2 1')
+sleep:12000
+eval:window.__unstable.dev('unstable dev at 640 43 1031')
+sleep:15000
+shot:build/ci-shots/P-city.png
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF city full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+resize:320,180
+sleep:3000
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF city tiny: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+eval:window.__glStart(); 0
+sleep:3000
+eval:'PERF city gl: ' + window.__glStop()
+profile:start
+eval:window.__a = window.__n; 0
+sleep:8000
+eval:'PERF city frames ' + (window.__n - window.__a)
+profile:build/ci-prof/city.cpuprofile
+resize:1280,720
+sleep:2000
+# prison
+eval:window.__unstable.dev('unstable dev chapter 3 2')
+sleep:25000
+shot:build/ci-shots/P-prison.png
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF prison full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+resize:320,180
+sleep:3000
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF prison tiny: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+eval:window.__glStart(); 0
+sleep:3000
+eval:'PERF prison gl: ' + window.__glStop()
+profile:start
+eval:window.__a = window.__n; 0
+sleep:8000
+eval:'PERF prison frames ' + (window.__n - window.__a)
+profile:build/ci-prof/prison.cpuprofile
+resize:1280,720
+sleep:2000
+# army
+eval:window.__unstable.dev('unstable dev chapter 4 1')
+sleep:25000
+shot:build/ci-shots/P-army.png
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF army full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+resize:320,180
+sleep:3000
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF army tiny: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+eval:window.__glStart(); 0
+sleep:3000
+eval:'PERF army gl: ' + window.__glStop()
+profile:start
+eval:window.__a = window.__n; 0
+sleep:8000
+eval:'PERF army frames ' + (window.__n - window.__a)
+profile:build/ci-prof/army.cpuprofile
+resize:1280,720
+sleep:2000
+# last
+eval:window.__unstable.dev('unstable dev chapter 4 15')
+sleep:25000
+shot:build/ci-shots/P-last.png
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF last full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+resize:320,180
+sleep:3000
+eval:window.__a = window.__n; window.__t = performance.now(); 0
+sleep:10000
+eval:'PERF last tiny: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
+eval:window.__glStart(); 0
+sleep:3000
+eval:'PERF last gl: ' + window.__glStop()
+profile:start
+eval:window.__a = window.__n; 0
+sleep:8000
+eval:'PERF last frames ' + (window.__n - window.__a)
+profile:build/ci-prof/last.cpuprofile
+resize:1280,720
+sleep:2000
