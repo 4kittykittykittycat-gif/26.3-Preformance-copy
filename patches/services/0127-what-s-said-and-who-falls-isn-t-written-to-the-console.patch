@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sun, 27 Dec 2026 05:26:43 -0500
+Subject: [PATCH] services: What's said and who falls isn't written to the
+ console
+
+
+diff --git a/src/main/java/net/minecraft/client/gui/components/ChatComponent.java b/src/main/java/net/minecraft/client/gui/components/ChatComponent.java
+index 1e1e3229fb3968d0c074f2c27c18e0fabf67abf7..46126ef3d5eea378204dcac0cddfa7029c247361 100644
+--- a/src/main/java/net/minecraft/client/gui/components/ChatComponent.java
++++ b/src/main/java/net/minecraft/client/gui/components/ChatComponent.java
+@@ -273,2 +273,7 @@
+     private void logChatMessage(final GuiMessage message) {
++        // Incari: thousands fall in one battle, and every line of it would go to the browser's console
++        if (!LOGGER.isDebugEnabled()) {
++            return;
++        }
++
+         String messageString = message.content().getString().replaceAll("\r", "\\\\r").replaceAll("\n", "\\\\n");
+diff --git a/src/main/java/net/minecraft/server/MinecraftServer.java b/src/main/java/net/minecraft/server/MinecraftServer.java
+index 3d4ef222603b6487573042007257574dc77a4574..6bbdfdd90a858316efe775c29feb8de532e4284a 100644
+--- a/src/main/java/net/minecraft/server/MinecraftServer.java
++++ b/src/main/java/net/minecraft/server/MinecraftServer.java
+@@ -1244,3 +1244,6 @@
+     public void sendSystemMessage(final Component message) {
+-        LOGGER.info("System chat: {}", message.getString());
++        // Incari: only when somebody's looking for it (ChatComponent.logChatMessage)
++        if (LOGGER.isDebugEnabled()) {
++            LOGGER.debug("System chat: {}", message.getString());
++        }
+     }
+diff --git a/src/main/java/net/minecraft/world/entity/LivingEntity.java b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+index 4797a9524e53a9e90e0b13233eb04c29f1cfc0ff..87d32125184c6bcda8bda3754ba8892a9584e2e5 100644
+--- a/src/main/java/net/minecraft/world/entity/LivingEntity.java
++++ b/src/main/java/net/minecraft/world/entity/LivingEntity.java
+@@ -1470,4 +1470,4 @@
+             this.stopUsingItem();
+-            if (!this.level().isClientSide() && this.hasCustomName()) {
+-                LOGGER.info("Named entity {} died: {}", this, this.getCombatTracker().getDeathMessage().getString());
++            if (LOGGER.isDebugEnabled() && !this.level().isClientSide() && this.hasCustomName()) { // Incari: as ChatComponent.logChatMessage
++                LOGGER.debug("Named entity {} died: {}", this, this.getCombatTracker().getDeathMessage().getString());
+             }
