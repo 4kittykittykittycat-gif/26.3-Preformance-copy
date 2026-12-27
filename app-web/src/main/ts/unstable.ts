@@ -2575,6 +2575,8 @@ interface Hud {
   music?: {
     mode: string;
     cue?: string;
+    at?: number;
+    nuke?: number;
     epoch: number;
     parry: number;
     volume: number;
@@ -3455,12 +3457,12 @@ function installMission(
   function music(m: Hud["music"]): void {
     if (!m) {
       stopScore();
-      playSongs("", 0, true);
+      playSongs(undefined, 0);
       return;
     }
     const off = muted();
     // The player's own songs in the last fight, and the score everywhere else (and there, without any).
-    const own = playSongs(m.cue, off ? 0 : Math.max(0, Math.min(1, m.volume)) * (m.duck ? 0.6 : 1), m.paused);
+    const own = playSongs(m, off ? 0 : Math.max(0, Math.min(1, m.volume)));
     prepare();
     if (!ctx || !busMusic || !busSfx) return;
     busMusic.gain.value = off ? 0 : Math.max(0, Math.min(1, m.volume)) * (m.duck ? 0.4 : 1);

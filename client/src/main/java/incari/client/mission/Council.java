@@ -97,7 +97,7 @@ final class Council extends Chapter {
     /** How few are left when LettuceK's had enough. */
     private static final int FEW = 10;
     /** Ticks between Wemmbu's strikes, and how many he leaves for everybody's own two hands, in each round. */
-    private static final int[] NUKE_EVERY = {300, 221}, LEAVES = {70, 400};
+    private static final int[] NUKE_EVERY = {240, 221}, LEAVES = {70, 400};
     /** How long the last few hundred of the second round take, one at a time. */
     private static final int LAST_TICKS = 20 * 160;
     /** Ticks from the rod coming out to its breaking, and from that to the TNT going off. */

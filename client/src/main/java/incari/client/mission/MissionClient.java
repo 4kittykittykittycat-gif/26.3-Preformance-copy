@@ -389,7 +389,13 @@ public final class MissionClient {
         music.addProperty("mode", hud.has("cine") && !hud.has("talk") && (scene < 0 || Cinema.script().travels()) ? "" : mode);
         String cue = cue(stage);
         if (!cue.isEmpty()) {
-            music.addProperty("cue", cue); // for the player's own tracks, if they've loaded any
+            // For the player's own tracks, if they've loaded any: where it's got to, and how far off its moment.
+            music.addProperty("cue", cue);
+            if (Cinema.active() && !cue.equals("fight") && !cue.equals("horde") && !cue.equals("last")) {
+                music.addProperty("at", Math.round(moment() * 100) / 100.0);
+            } else if (nuke() >= 0) {
+                music.addProperty("nuke", Math.round(nukeTime() * 100) / 100.0);
+            }
         }
         music.addProperty("epoch", musicEpoch);
         music.addProperty("parry", parryEvents);
@@ -864,6 +870,13 @@ public final class MissionClient {
         return (Util.getMillis() - nukeSince) / 1000.0;
     }
 
+    /** Seconds from the scene's great moment, less than nothing before it: the first explosion, the first off the wall. */
+    private static double moment() {
+        Cinema.Script script = Cinema.script();
+        double time = Cinema.time(), boom = Council.DROPS[0] + 4;
+        return script == Cinema.SUMMIT ? time - 24.6 - boom : script == Cinema.ORBITAL ? time - boom : script == Cinema.PARLEY ? time - 38.4 : time;
+    }
+
     /** Where the last fight's got to, for its music: what each part of it's called on the page. */
     private static String cue(int stage) {
         if (stage < Mission.Stage.M4_BRIEF.ordinal() || stage > Mission.Stage.M4_DONE.ordinal()) {
@@ -871,18 +884,17 @@ public final class MissionClient {
         }
         if (Cinema.active()) {
             Cinema.Script script = Cinema.script();
-            double time = Cinema.time();
-            if (script == Cinema.SUMMIT) {
+            if (script == Cinema.SUMMIT || script == Cinema.ORBITAL) {
                 return "arrive";
             }
-            if (script == Cinema.ORBITAL) {
-                return time < Council.DROPS[0] + 4 ? "arrive" : "fight"; // it comes in on the first explosion
-            }
             if (script == Cinema.PARLEY) {
-                return time < 21.6 ? "hush" : time < 38.2 ? "wall" : "horde"; // nothing till they turn round, and all of it as they jump
+                return "talk";
             }
-            if (script == Cinema.SCENES[Council.SURRENDER] || script == Cinema.SCENES[Council.TAKEN]) {
-                return "hush";
+            if (script == Cinema.SCENES[Council.SURRENDER]) {
+                return "yield";
+            }
+            if (script == Cinema.SCENES[Council.TAKEN]) {
+                return "taken";
             }
         }
         if (stage != Mission.Stage.M4_PLAY.ordinal()) {

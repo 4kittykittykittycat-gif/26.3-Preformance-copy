@@ -405,6 +405,12 @@ public final class Cinema {
         eyePitch = pitch;
     }
 
+    /** The ground going, by degrees of view: hard at first, gone in a second; as much as the player's own setting allows. */
+    private static double quake(double since) {
+        double left = 1 - since / 1.2;
+        return left * left * 1.2 * net.minecraft.client.Minecraft.getInstance().options.screenEffectScale().get();
+    }
+
     /** Camera.alignWithEntity's hook: during the briefing, the shot's pose instead of the player's. */
     public static void camera(Camera camera, float partialTicks) {
         Script soon = early;
@@ -421,6 +427,15 @@ public final class Cinema {
                 double push = Math.min(0.35, (Util.getMillis() - talkSince) / 1000.0 * 0.03);
                 Vec3 eased = from.lerp(at, push * 0.5);
                 camera.incariPose(eased.x, eased.y, eased.z, yaw(eased, at), pitch(eased, at), true);
+                return;
+            }
+            int nuke = MissionClient.nuke();
+            double since = nuke < 0 ? -1 : MissionClient.nukeTime() - 4;
+            if (since >= 0 && since < 1.2) {
+                Vec3 me = camera.position();
+                double far = me.distanceTo(Council.MIDDLE.add(Scars.STRIKES[nuke]));
+                float by = (float) (quake(since) * Mth.clamp(1.3 - far / 110, 0.25, 1.1));
+                camera.incariPose(me.x, me.y, me.z, camera.yRot() + by * (float) Math.sin(since * 71), camera.xRot() + by * (float) Math.sin(since * 93 + 1), camera.isDetached());
             }
             return;
         }
@@ -446,6 +461,15 @@ public final class Cinema {
         Vec3 look = shot.lookFrom.lerp(shot.lookTo, k).add(base);
         float yaw = yaw(at, look);
         float pitch = pitch(at, look);
+        if (script == ORBITAL) {
+            for (double drop : Council.DROPS) {
+                double since = t - drop - 4;
+                if (since >= 0 && since < 1.2) {
+                    yaw += (float) (quake(since) * 1.1 * Math.sin(since * 67));
+                    pitch += (float) (quake(since) * 1.1 * Math.sin(since * 89 + 1));
+                }
+            }
+        }
         Vec3 target = eye;
         if (t >= script.settle && target != null) {
             double s = Mth.clamp((t - script.settle) / (script.length - script.settle), 0.0, 1.0);
