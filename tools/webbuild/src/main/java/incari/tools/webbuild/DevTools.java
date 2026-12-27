@@ -193,6 +193,36 @@ final class DevTools implements AutoCloseable {
                 .getAsDouble();
     }
 
+    /** What the page and each of its workers hold now, in megabytes: their heaps, and what's kept beside them. */
+    String memory() throws IOException, InterruptedException {
+        this.attachWorkers();
+        StringBuilder all = new StringBuilder("page ").append(heapOf(null));
+        for (String worker : List.copyOf(workerOrder)) {
+            if (workers.containsKey(worker)) {
+                String about = String.valueOf(workers.get(worker)).replaceAll("blob:[^ ]*", "").strip();
+                all.append("; ").append(about.isEmpty() ? "worker" : about).append(' ').append(heapOf(worker));
+            }
+        }
+        return all.toString();
+    }
+
+    private String heapOf(@Nullable String target) throws InterruptedException {
+        try {
+            JsonObject usage = target == null
+                    ? call("Runtime.getHeapUsage", new JsonObject())
+                    : call("Runtime.getHeapUsage", new JsonObject(), target);
+            StringBuilder of = new StringBuilder();
+            for (String key : List.of("usedSize", "totalSize", "embedderHeapUsedSize", "backingStorageSize")) {
+                if (usage.has(key)) {
+                    of.append(of.isEmpty() ? "" : "/").append(Math.round(usage.get(key).getAsDouble() / 1048576));
+                }
+            }
+            return of.toString();
+        } catch (IOException e) {
+            return "?";
+        }
+    }
+
     /** A PNG of what the page shows. */
     byte[] screenshot() throws IOException, InterruptedException {
         JsonObject params = new JsonObject();

@@ -1,0 +1,120 @@
+# What it all holds in memory, from the first mission's world to the end of the last battle (check.yml, only=long).
+sleep:8000
+until:!document.getElementById('unstable').hidden
+# The first time: a name, then a skin.
+until:!!document.querySelector('#u-who input')
+eval:(() => { const i = document.querySelector('#u-who input'); i.value = 'CheckRunner'; i.dispatchEvent(new Event('input')); document.querySelector('[data-who=next]').click(); return 'named'; })()
+sleep:1500
+eval:document.querySelector('[data-who=spoke]').click()
+until:document.querySelector('[data-who=spoke]').getAttribute('aria-pressed') === 'true' && !document.querySelector('[data-who=done]').disabled
+sleep:300
+eval:document.querySelector('[data-who=done]').click()
+until:document.getElementById('u-who').hidden && window.__unstable.playerName === 'CheckRunner' && window.__unstable.skinVersion > 0
+until:document.querySelector('[data-act=start]') && document.querySelector('[data-act=start]').getAttribute('aria-label') === 'Start your journey'
+eval:document.querySelector('[data-act=start]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
+wait:.*\[Unstable\] In a world.*
+memory:in the world
+sleep:25000
+eval:window.__unstable.dev('unstable briefing')
+sleep:4000
+# With the sound on, and out of the round before it, as it's played.
+move:0.5,0.5
+click:0.5,0.5
+eval:window.__unstable.dev('unstable dev chapter 4 1')
+sleep:25000
+click:0.5,0.5
+sleep:5000
+memory:the second round
+sleep:20000
+memory:second round, 20 s
+sleep:20000
+memory:second round, 40 s
+sleep:20000
+memory:second round, 60 s
+sleep:20000
+memory:second round, 80 s
+sleep:20000
+memory:second round, 100 s
+sleep:20000
+memory:second round, 120 s
+sleep:20000
+memory:second round, 140 s
+sleep:20000
+memory:second round, 160 s
+sleep:20000
+memory:second round, 180 s
+sleep:20000
+memory:second round, 200 s
+sleep:20000
+memory:second round, 220 s
+sleep:20000
+memory:second round, 240 s
+sleep:20000
+memory:second round, 260 s
+sleep:20000
+memory:second round, 280 s
+sleep:20000
+memory:second round, 300 s
+sleep:20000
+memory:second round, 320 s
+eval:window.__unstable.dev('unstable dev chapter 2 0')
+sleep:25000
+memory:the city
+eval:window.__unstable.dev('unstable dev chapter 3 1')
+sleep:25000
+memory:the prison
+eval:window.__unstable.dev('unstable dev chapter 4 0')
+sleep:25000
+memory:the first round
+sleep:20000
+memory:first round, 20 s
+sleep:20000
+memory:first round, 40 s
+sleep:20000
+memory:first round, 60 s
+sleep:20000
+memory:first round, 80 s
+sleep:20000
+memory:first round, 100 s
+sleep:20000
+memory:first round, 120 s
+sleep:20000
+memory:first round, 140 s
+sleep:20000
+memory:first round, 160 s
+sleep:20000
+memory:first round, 180 s
+eval:window.__unstable.dev('unstable dev chapter 4 15')
+sleep:20000
+memory:the last hundreds
+sleep:20000
+memory:last hundreds, 20 s
+sleep:20000
+memory:last hundreds, 40 s
+sleep:20000
+memory:last hundreds, 60 s
+sleep:20000
+memory:last hundreds, 80 s
+sleep:20000
+memory:last hundreds, 100 s
+sleep:20000
+memory:last hundreds, 120 s
+sleep:20000
+memory:last hundreds, 140 s
+sleep:20000
+memory:last hundreds, 160 s
+sleep:20000
+memory:last hundreds, 180 s
+sleep:20000
+memory:last hundreds, 200 s
+sleep:20000
+memory:last hundreds, 220 s
+sleep:20000
+memory:last hundreds, 240 s
+sleep:20000
+memory:last hundreds, 260 s
+sleep:20000
+memory:last hundreds, 280 s
+sleep:20000
+memory:last hundreds, 300 s
+eval:JSON.stringify(JSON.parse(window.__unstable.lastHud || '{}').objective)

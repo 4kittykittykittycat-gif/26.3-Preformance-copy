@@ -266,6 +266,11 @@ public final class BrowserCheck {
                 devTools.reload();
                 yield true;
             }
+            case "memory" -> {
+                // memory:label : the heaps (used/total/embedder/backing), then each browser process's resident memory.
+                System.out.println("==> Memory " + value + ": " + devTools.memory() + " | " + Chromium.resident());
+                yield true;
+            }
             case "eval" -> {
                 System.out.println("==> " + value + " = " + devTools.evaluate(value));
                 yield true;

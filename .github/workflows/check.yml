@@ -8,8 +8,11 @@ on:
       run:
         description: The build run's ID
         required: true
+      flags:
+        description: More flags for the browser
+        default: ""
       only:
-        description: Just the loading steps ("loading"), every cutscene filmed ("film"), the end of the last battle ("last"), throwing things away in it ("drop"), or everything
+        description: Just the loading steps ("loading"), every cutscene filmed ("film"), the end of the last battle ("last"), throwing things away in it ("drop"), its memory over half an hour ("long"), or everything
         default: ""
 
 permissions:
@@ -71,6 +74,7 @@ jobs:
         env:
           INCARI_CHROME: /usr/bin/google-chrome
           ONLY: ${{ inputs.only }}
+          INCARI_CHROME_FLAGS: ${{ inputs.flags }}
         run: |
           "$INCARI_CHROME" --version
           python3 - <<'PY'
@@ -103,9 +107,9 @@ jobs:
               -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
           if [ "$ONLY" = loading ]; then loading; exit; fi
-          if [[ "$ONLY" =~ ^(film|last|drop)$ ]]; then
+          if [[ "$ONLY" =~ ^(film|last|drop|long)$ ]]; then
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
-              -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=2700 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+              -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
             exit
           fi
           if ! first; then

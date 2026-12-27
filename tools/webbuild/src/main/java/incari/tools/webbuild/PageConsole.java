@@ -53,6 +53,9 @@ final class PageConsole {
                     if (listening.find()) {
                         devToolsUrl.complete(listening.group(1));
                     }
+                    if (line.contains("Fatal") || line.contains("out of memory") || line.contains("heap limit") || line.contains("Mark-Compact")) {
+                        System.out.println("[browser] " + line);
+                    }
                     Matcher console = CONSOLE.matcher(line);
                     if (!console.matches() || console.group(3).startsWith("chrome-extension:")) {
                         continue;

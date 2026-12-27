@@ -130,11 +130,40 @@ final class Chromium implements AutoCloseable {
             command.add("--window-size=" + windowSize);
         }
         command.addAll(extraFlags);
+        // INCARI_CHROME_FLAGS: more of them, for a check that wants the browser pushed harder.
+        String more = System.getenv("INCARI_CHROME_FLAGS");
+        if (more != null && !more.isBlank()) {
+            command.addAll(List.of(more.strip().split("\\s+")));
+        }
         command.add(url);
         Process process = new ProcessBuilder(command)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .start();
         return new Chromium(process, profile);
+    }
+
+    /** What each of the browser's processes has in memory (Linux), in megabytes, by kind. */
+    static String resident() {
+        StringBuilder all = new StringBuilder();
+        ProcessHandle.current().descendants().forEach(process -> {
+            try {
+                String line = Files.readString(Path.of("/proc/" + process.pid() + "/cmdline")).replace('\0', ' ');
+                int at = line.indexOf("--type=");
+                String kind = at < 0 ? "browser" : line.substring(at + 7).split(" ")[0];
+                if (!kind.equals("renderer") && !kind.equals("gpu-process")) {
+                    return;
+                }
+                for (String row : Files.readAllLines(Path.of("/proc/" + process.pid() + "/status"))) {
+                    if (row.startsWith("VmRSS:")) {
+                        all.append(all.isEmpty() ? "" : ", ").append(kind).append(' ')
+                                .append(Long.parseLong(row.replaceAll("\\D", "")) / 1024);
+                    }
+                }
+            } catch (IOException e) {
+                // Gone in the meantime.
+            }
+        });
+        return all.toString();
     }
 
     PageConsole console() {
