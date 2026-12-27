@@ -28,10 +28,9 @@ shot:build/ci-shots/P-road.png
 eval:window.__a = window.__n; window.__t = performance.now(); 0
 sleep:10000
 eval:'PERF road full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
-eval:'PERF road '+ 0
 eval:window.__got = ''; window.__passes(6).then((r) => { window.__got = r; }); 0
 until:!!window.__got
-eval:console.log('road\n' + window.__got)
+eval:'road ' + window.__got
 resize:320,180
 sleep:3000
 eval:window.__a = window.__n; window.__t = performance.now(); 0
@@ -56,10 +55,9 @@ shot:build/ci-shots/P-city.png
 eval:window.__a = window.__n; window.__t = performance.now(); 0
 sleep:10000
 eval:'PERF city full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
-eval:'PERF city '+ 0
 eval:window.__got = ''; window.__passes(6).then((r) => { window.__got = r; }); 0
 until:!!window.__got
-eval:console.log('city\n' + window.__got)
+eval:'city ' + window.__got
 resize:320,180
 sleep:3000
 eval:window.__a = window.__n; window.__t = performance.now(); 0
@@ -82,10 +80,9 @@ shot:build/ci-shots/P-prison.png
 eval:window.__a = window.__n; window.__t = performance.now(); 0
 sleep:10000
 eval:'PERF prison full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
-eval:'PERF prison '+ 0
 eval:window.__got = ''; window.__passes(6).then((r) => { window.__got = r; }); 0
 until:!!window.__got
-eval:console.log('prison\n' + window.__got)
+eval:'prison ' + window.__got
 resize:320,180
 sleep:3000
 eval:window.__a = window.__n; window.__t = performance.now(); 0
@@ -108,10 +105,9 @@ shot:build/ci-shots/P-army.png
 eval:window.__a = window.__n; window.__t = performance.now(); 0
 sleep:10000
 eval:'PERF army full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
-eval:'PERF army '+ 0
 eval:window.__got = ''; window.__passes(6).then((r) => { window.__got = r; }); 0
 until:!!window.__got
-eval:console.log('army\n' + window.__got)
+eval:'army ' + window.__got
 resize:320,180
 sleep:3000
 eval:window.__a = window.__n; window.__t = performance.now(); 0
@@ -134,10 +130,9 @@ shot:build/ci-shots/P-last.png
 eval:window.__a = window.__n; window.__t = performance.now(); 0
 sleep:10000
 eval:'PERF last full: ' + ((window.__n - window.__a) * 1000 / (performance.now() - window.__t)).toFixed(1) + ' fps'
-eval:'PERF last '+ 0
 eval:window.__got = ''; window.__passes(6).then((r) => { window.__got = r; }); 0
 until:!!window.__got
-eval:console.log('last\n' + window.__got)
+eval:'last ' + window.__got
 resize:320,180
 sleep:3000
 eval:window.__a = window.__n; window.__t = performance.now(); 0
