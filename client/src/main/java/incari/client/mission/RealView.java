@@ -68,8 +68,10 @@ public final class RealView {
     private int[] groups = new int[0];
     private int count;
     private int quads;
-    /** Runs of quads to draw now. */
-    private int[] runs = new int[0];
+    /** How many of each group's quads look each way (east, west, up, down, south, north), and how many aren't whole faces. */
+    private int[] ways = new int[0];
+    /** The most quads one draw may have. */
+    private int widest = 1;
     private int drawn;
     /** The pieces the game hasn't drawn itself, as of the last look. */
     private boolean[] wanted = new boolean[0];
@@ -203,7 +205,8 @@ public final class RealView {
         }
         this.width = this.u16();
         this.depth = this.u16();
-        this.groups = new int[4096];
+        this.groups = new int[4000];
+        this.ways = new int[5600];
         this.room = new ByteBufferBuilder(1 << 22);
         this.out = new BufferBuilder(this.room, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
         if (this.region == Region.COUNCIL) {
@@ -224,14 +227,19 @@ public final class RealView {
             int gx = this.u8() * 16, gz = this.u8() * 16, gy = this.u8() * 16, n = this.u16(), small = this.u16();
             if (this.count * 5 + 5 > this.groups.length) {
                 this.groups = java.util.Arrays.copyOf(this.groups, this.groups.length * 2);
+                this.ways = java.util.Arrays.copyOf(this.ways, this.ways.length * 2);
             }
             int begins = this.quads;
             for (int i = 0; i < n; i++) {
+                int way = this.data[this.at] >> 4 & 15, had = this.quads;
                 this.quad(to, gx, gy, gz);
+                this.ways[this.count * 7 + way] += this.quads - had;
             }
             for (int i = 0; i < small; i++) {
                 this.small(to, gx, gy, gz);
             }
+            this.ways[this.count * 7 + 6] = small;
+            this.widest = Math.max(this.widest, this.quads - begins);
             int g = this.count++ * 5;
             this.groups[g] = this.region.x + this.left + gx;
             this.groups[g + 1] = this.bottom + gy;
@@ -394,6 +402,9 @@ public final class RealView {
                     this.pitRuns[g + 1] = this.pitQuads - begins;
                 }
             }
+            for (int g = 1; g < this.pitRuns.length; g += 2) {
+                this.widest = Math.max(this.widest, this.pitRuns[g]);
+            }
             GpuBuffer old = this.pit;
             this.pit = null;
             try (MeshData made = to.build()) {
@@ -444,7 +455,6 @@ public final class RealView {
         minecraft.levelRenderer.incariDrawn(DRAWN);
         if (this.wanted.length < this.count) {
             this.wanted = new boolean[this.count];
-            this.runs = new int[this.count * 2 + 2];
         }
         for (int i = 0; i < this.count; i++) {
             int g = i * 5, x = this.groups[g] + 8, y = this.groups[g + 1] + 8, z = this.groups[g + 2] + 8;
@@ -452,68 +462,184 @@ public final class RealView {
         }
     }
 
-    /** What of that is before the camera, in as few runs as can be. */
-    private void aim(Matrix4fc view, Vec3 camera) {
-        float fx = -view.m02(), fy = -view.m12(), fz = -view.m22();
+    private static final int FAR = 128, COMMAND = 20;
+    private final int[] heads = new int[FAR + 1];
+    private int[] near = new int[0], where = new int[0];
+    private static java.nio.ByteBuffer commands = java.nio.ByteBuffer.allocateDirect(1 << 14).order(java.nio.ByteOrder.nativeOrder());
+    private static @Nullable GpuBuffer orders;
+
+    /** Whether a ball that wide, there from the camera, may be in the picture. */
+    private static boolean seen(Matrix4fc view, float tx, float ty, float x, float y, float z, float r) {
+        float ahead = -(x * view.m02() + y * view.m12() + z * view.m22());
+        if (ahead < -r) {
+            return false;
+        }
+        float right = Math.abs(x * view.m00() + y * view.m10() + z * view.m20()), up = Math.abs(x * view.m01() + y * view.m11() + z * view.m21());
+        return right - ahead * tx < r * (1 + tx) && up - ahead * ty < r * (1 + ty);
+    }
+
+    /** What of that is in the picture, nearest first: what's behind it then costs next to nothing. */
+    private void aim(Matrix4fc view, float tx, float ty, Vec3 camera) {
+        int most = Math.min(this.count, this.wanted.length);
+        if (this.near.length < most) {
+            this.near = new int[this.count];
+            this.where = new int[this.count];
+        }
+        java.util.Arrays.fill(this.heads, 0);
         this.drawn = 0;
-        for (int i = 0; i < Math.min(this.count, this.wanted.length); i++) {
+        for (int i = 0; i < most; i++) {
+            this.where[i] = -1;
             if (!this.wanted[i]) {
                 continue;
             }
             int g = i * 5;
             float x = (float) (this.groups[g] + 8 - camera.x), y = (float) (this.groups[g + 1] + 8 - camera.y), z = (float) (this.groups[g + 2] + 8 - camera.z);
-            float ahead = x * fx + y * fy + z * fz, aside = x * x + y * y + z * z - ahead * ahead, wide = ahead * 2.1F + 40;
-            if (wide < 0 || aside > wide * wide) {
-                continue;
-            }
-            int from = this.groups[g + 3], n = this.groups[g + 4];
-            if (this.drawn > 0 && this.runs[this.drawn * 2 - 2] + this.runs[this.drawn * 2 - 1] == from) {
-                this.runs[this.drawn * 2 - 1] += n;
-            } else {
-                this.runs[this.drawn * 2] = from;
-                this.runs[this.drawn * 2 + 1] = n;
+            if (seen(view, tx, ty, x, y, z, 17)) {
+                this.where[i] = Math.min(FAR - 1, (int) (Mth.sqrt(x * x + y * y + z * z) / 12));
+                this.heads[this.where[i] + 1]++;
                 this.drawn++;
+            }
+        }
+        for (int i = 0; i < FAR; i++) {
+            this.heads[i + 1] += this.heads[i];
+        }
+        for (int i = 0; i < most; i++) {
+            if (this.where[i] >= 0) {
+                this.near[this.heads[this.where[i]]++] = i;
             }
         }
     }
 
-    public static void draw(RenderPass pass, Matrix4fc view, Vec3 camera, GpuSampler sampler) {
+    private static int order(int from, int quads) {
+        if (quads == 0) {
+            return 0;
+        }
+        if (commands.remaining() < COMMAND) {
+            commands = java.nio.ByteBuffer.allocateDirect(commands.capacity() * 2).order(java.nio.ByteOrder.nativeOrder()).put(commands.flip());
+        }
+        commands.putInt(quads * 6).putInt(1).putInt(0).putInt(from * 4).putInt(0);
+        return 1;
+    }
+
+    /** The whole blocks' faces that look the camera's way: the others are the backs of what's in front of them. */
+    private int faces(Vec3 camera) {
+        int made = 0;
+        for (int n = 0; n < this.drawn; n++) {
+            int i = this.near[n], g = i * 5, from = this.groups[g + 3], quads = 0;
+            for (int way = 0; way < 6; way++) {
+                int many = this.ways[i * 7 + way];
+                boolean toward = switch (way) {
+                    case 0 -> camera.x > this.groups[g];
+                    case 1 -> camera.x < this.groups[g] + 16;
+                    case 2 -> camera.y > this.groups[g + 1];
+                    case 3 -> camera.y < this.groups[g + 1] + 16;
+                    case 4 -> camera.z > this.groups[g + 2];
+                    default -> camera.z < this.groups[g + 2] + 16;
+                };
+                if (toward || !culls) {
+                    quads += many;
+                } else {
+                    made += order(from, quads);
+                    from += quads + many;
+                    quads = 0;
+                }
+            }
+            made += order(from, quads);
+        }
+        return made;
+    }
+
+    /** Everything else: seen from both sides. */
+    private int smalls() {
+        int made = 0;
+        for (int n = 0; n < this.drawn; n++) {
+            int i = this.near[n], g = i * 5, many = this.ways[i * 7 + 6];
+            made += order(this.groups[g + 3] + this.groups[g + 4] - many, many);
+        }
+        return made;
+    }
+
+    private int floors(Matrix4fc view, float tx, float ty, Vec3 camera) {
+        int made = 0, y = Mth.floor(Council.MIDDLE.y) - 1 >> 4;
+        for (int g = 0; g < this.pitRuns.length; g += 2) {
+            int x = (Mth.floor(Council.MIDDLE.x) - AREA >> 4) + g / 2 % PIECES, z = (Mth.floor(Council.MIDDLE.z) - AREA >> 4) + g / 2 / PIECES;
+            if (this.pitRuns[g + 1] > 0 && !DRAWN.contains(net.minecraft.core.SectionPos.asLong(x, y, z))
+                    && seen(view, tx, ty, (float) (x * 16 + 8 - camera.x), (float) (Council.MIDDLE.y - 16 - camera.y), (float) (z * 16 + 8 - camera.z), 48)) {
+                made += order(this.pitRuns[g], this.pitRuns[g + 1]);
+            }
+        }
+        return made;
+    }
+
+    /** For a look at what leaving the backs out changes (the workshop's own check). */
+    static boolean culls = true;
+
+    private static int faceDraws, smallDraws, floorDraws;
+
+    /** Before the level's pass: what of it is to be drawn. */
+    public static void list(Matrix4fc view, Matrix4fc projection, Vec3 camera) {
+        faceDraws = smallDraws = floorDraws = 0;
         RealView land = now;
         if (land == null || land.mesh == null) {
             return;
         }
         // By what's really about to be drawn this very frame: a camera that's just jumped leaves no gaps.
         land.choose();
-        land.aim(view, camera);
+        // A little wider than the picture: it sways as one walks, and tips when one's hit.
+        float tx = 1.12F / Math.abs(projection.m00()), ty = 1.12F / Math.abs(projection.m11());
+        land.aim(view, tx, ty, camera);
+        commands.clear();
+        int faces = land.faces(camera), smalls = land.smalls(), floors = land.pit == null ? 0 : land.floors(view, tx, ty, camera);
+        int bytes = commands.position();
+        if (bytes == 0) {
+            return;
+        }
+        GpuBuffer list = orders;
+        if (list == null || list.size() < bytes) {
+            if (list != null) {
+                list.close();
+            }
+            list = RenderSystem.getDevice().createBuffer(() -> "True land's draws", GpuBuffer.USAGE_INDIRECT_PARAMETERS | GpuBuffer.USAGE_COPY_DST, commands.capacity());
+            orders = list;
+        }
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(list.slice(0, bytes), commands.flip());
+        faceDraws = faces;
+        smallDraws = smalls;
+        floorDraws = floors;
+    }
+
+    private static void some(RenderPass pass, GpuBuffer list, int from, int many) {
+        if (many > 0) {
+            pass.drawIndexedIndirect(list.slice((long) from * COMMAND, (long) many * COMMAND), many);
+        }
+    }
+
+    /** After the blocks, and only where there's nothing yet: what they hide isn't drawn at all. */
+    public static void draw(RenderPass pass, Matrix4fc view, Vec3 camera, GpuSampler sampler) {
+        RealView land = now;
+        GpuBuffer list = orders;
+        if (land == null || land.mesh == null || list == null || faceDraws + smallDraws + floorDraws == 0) {
+            return;
+        }
         float dx = (float) (land.region.x + land.left - camera.x), dy = (float) (land.bottom - camera.y), dz = (float) (land.region.z + land.top - camera.z);
         Matrix4f placed = new Matrix4f(view).translate(dx, dy, dz);
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(placed, new Vector4f(1, 1, 1, 1), new Vector3f(dx, dy, dz), new Matrix4f());
         RenderSystem.AutoStorageIndexBuffer order = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
-        int most = 0;
-        for (int i = 0; i < land.drawn; i++) {
-            most = Math.max(most, land.runs[i * 2 + 1]);
-        }
-        GpuBuffer index = order.getBuffer(Math.max(most, land.pitQuads) * 6);
+        GpuBuffer index = order.getBuffer(land.widest * 6);
         pass.pushDebugGroup(() -> "True land");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.INCARI_LAND));
-        RenderSystem.bindDefaultUniforms(pass);
-        pass.setUniform("DynamicTransforms", transforms);
-        pass.setUniform("Sampler0", Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), sampler);
-        pass.setVertexBuffer(0, land.mesh.slice());
-        pass.setIndexBuffer(index, order.type());
-        for (int i = 0; i < land.drawn; i++) {
-            pass.drawIndexed(land.runs[i * 2 + 1] * 6, 1, 0, land.runs[i * 2] * 4, 0);
-        }
-        if (land.pit != null) {
-            pass.setVertexBuffer(0, land.pit.slice());
-            int y = Mth.floor(Council.MIDDLE.y) - 1 >> 4;
-            for (int g = 0; g < land.pitRuns.length; g += 2) {
-                int x = (Mth.floor(Council.MIDDLE.x) - AREA >> 4) + g / 2 % PIECES, z = (Mth.floor(Council.MIDDLE.z) - AREA >> 4) + g / 2 / PIECES;
-                boolean all = DRAWN.contains(net.minecraft.core.SectionPos.asLong(x, y, z));
-                if (land.pitRuns[g + 1] > 0 && !all) {
-                    pass.drawIndexed(land.pitRuns[g + 1] * 6, 1, 0, land.pitRuns[g] * 4, 0);
-                }
+        // The whole blocks first, whose picture never has holes in it: they hide things soonest.
+        for (int round = 0; round < 2; round++) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(round == 0 ? RenderPipelines.INCARI_LAND_WHOLE : RenderPipelines.INCARI_LAND));
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transforms);
+            pass.setUniform("Sampler0", Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), sampler);
+            pass.setIndexBuffer(index, order.type());
+            if (round == 0 && floorDraws > 0 && land.pit != null) {
+                pass.setVertexBuffer(0, land.pit.slice());
+                some(pass, list, faceDraws + smallDraws, floorDraws);
             }
+            pass.setVertexBuffer(0, land.mesh.slice());
+            some(pass, list, round == 0 ? 0 : faceDraws, round == 0 ? faceDraws : smallDraws);
         }
         pass.popDebugGroup();
     }

@@ -173,6 +173,9 @@ public final class ThrongShader {
             }
             """;
 
+    /** The same for whole blocks' faces, whose pictures have no holes. */
+    public static final String WHOLE = "core/incari_land_whole";
+
     public static final String LAND_FRAGMENT = """
             #version 330
             #extension GL_ARB_separate_shader_objects : require
@@ -204,4 +207,6 @@ public final class ThrongShader {
                 fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
             }
             """;
+
+    public static final String WHOLE_FRAGMENT = LAND_FRAGMENT.replace("if (vertexColor.a < 0.9 && color.a < 0.5) {\n        discard;\n    }", "");
 }

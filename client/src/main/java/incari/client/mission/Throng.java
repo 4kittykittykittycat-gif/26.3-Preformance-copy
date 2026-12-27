@@ -164,7 +164,10 @@ public final class Throng {
         float ox = (float) (Council.MIDDLE.x - camera.x), oy = (float) (Council.MIDDLE.y - camera.y), oz = (float) (Council.MIDDLE.z - camera.z);
         GpuBuffer buffer = ring.currentBuffer();
         boolean filming = Cinema.active();
-        org.joml.Vector3fc look = minecraft.gameRenderer.mainCamera().forwardVector();
+        org.joml.Vector3fc look = minecraft.gameRenderer.mainCamera().forwardVector(), above = minecraft.gameRenderer.mainCamera().upVector(), beside = minecraft.gameRenderer.mainCamera().leftVector();
+        // The last frame's lens, and room for it to have widened since; a scene may have cut to another.
+        org.joml.Matrix4f lens = minecraft.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.projectionMatrix;
+        float tx = filming ? 2.6F : Mth.clamp(1.25F / Math.abs(lens.m00()), 0.05F, 4), ty = filming ? 2.6F : Mth.clamp(1.25F / Math.abs(lens.m11()), 0.05F, 4);
         int[] many = new int[3];
         for (int i = 0; i < highest; i++) {
             closely[i] = -1;
@@ -192,8 +195,10 @@ public final class Throng {
             if (filming && away < 6) {
                 continue; // in front of the camera
             }
-            if (ax * look.x() + ay * look.y() + az * look.z() < 0.35F * Mth.sqrt(away) - 3) {
-                continue; // behind, or well off to the side
+            float ahead = ax * look.x() + ay * look.y() + az * look.z();
+            if (ahead < -3 || Math.abs(ax * beside.x() + ay * beside.y() + az * beside.z()) > ahead * tx + 3 * (1 + tx)
+                    || Math.abs(ax * above.x() + ay * above.y() + az * above.z()) > ahead * ty + 3 * (1 + ty)) {
+                continue; // out of the picture
             }
             closely[i] = (byte) (away < CLOSE * CLOSE ? 0 : away < MIDDLING * MIDDLING ? 1 : 2);
             many[closely[i]]++;

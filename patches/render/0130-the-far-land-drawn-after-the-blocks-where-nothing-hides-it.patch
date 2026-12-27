@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sun, 27 Dec 2026 18:06:13 -0500
+Subject: [PATCH] render: The far land drawn after the blocks, where nothing
+ hides it
+
+
+diff --git a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+index 01600aecfb37adaea1a96e41daf3caccf5080cb8..9d1c6e28d7060446f2a98734ba0fee79cec3e820 100644
+--- a/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
++++ b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java
+@@ -441,2 +441,3 @@
+                 RenderTarget mainTarget = this.targets.main.get();
++                incari.client.mission.RealView.list(this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.projectionMatrix, this.levelRenderState.cameraRenderState.pos); // Incari
+ 
+@@ -452,6 +453,2 @@
+                     RenderSystem.bindDefaultUniforms(renderPass);
+-                    incari.client.mission.FarView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos); // Incari
+-                    if (this.chunkLayerSampler != null) {
+-                        incari.client.mission.RealView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos, this.chunkLayerSampler); // Incari
+-                    }
+                     incari.client.mission.Throng.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix); // Incari
+@@ -531,2 +528,9 @@
+         );
++        // Incari start: the land beyond the blocks, where nothing's in front of it
++        if (this.chunkLayerSampler != null) {
++            incari.client.mission.RealView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos, this.chunkLayerSampler);
++        }
++        incari.client.mission.FarView.draw(renderPass, this.levelRenderState.cameraRenderState.viewRotationMatrix, this.levelRenderState.cameraRenderState.pos);
++        RenderSystem.bindDefaultUniforms(renderPass);
++        // Incari end
+         profiler.popPush("renderSolidFeatures");
+diff --git a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+index 5e22564f632c0d96bda10583cd462f5d59662a95..d82c5df8383941061aeaa045494c94b89d2b9e74 100644
+--- a/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
++++ b/src/main/java/net/minecraft/client/renderer/RenderPipelines.java
+@@ -798,3 +798,3 @@
+             .withColorTargetState(ColorTargetState.DEFAULT)
+-            .withDepthStencilState(DepthStencilState.DEFAULT)
++            .withDepthStencilState(new DepthStencilState(com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN, true))
+             .build()
+@@ -812,3 +812,16 @@
+             .withColorTargetState(ColorTargetState.DEFAULT)
+-            .withDepthStencilState(DepthStencilState.DEFAULT)
++            .withDepthStencilState(new DepthStencilState(com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN, true))
++            .build()
++    );
++    public static final RenderPipeline INCARI_LAND_WHOLE = register(
++        RenderPipeline.builder(MATRICES_FOG_SNIPPET)
++            .withLocation("pipeline/incari_land_whole")
++            .withVertexShader(incari.client.mission.ThrongShader.WHOLE)
++            .withFragmentShader(incari.client.mission.ThrongShader.WHOLE)
++            .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
++            .withCull(false)
++            .withVertexBinding(0, DefaultVertexFormat.BLOCK)
++            .withPrimitiveTopology(PrimitiveTopology.QUADS)
++            .withColorTargetState(ColorTargetState.DEFAULT)
++            .withDepthStencilState(new DepthStencilState(com.mojang.renderpearl.api.pipeline.CompareOp.GREATER_THAN, true))
+             .build()
+diff --git a/src/main/java/net/minecraft/client/renderer/ShaderManager.java b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+index 52fcaa31235324138b8c17e3f6f84c370e7e9659..730c530da3e5c2d3188ff247ea43cbe3a4a9077b 100644
+--- a/src/main/java/net/minecraft/client/renderer/ShaderManager.java
++++ b/src/main/java/net/minecraft/client/renderer/ShaderManager.java
+@@ -130,2 +130,5 @@
+         shaderSources.put(new ShaderManager.ShaderSourceKey(throng, ShaderType.FRAGMENT), incari.client.mission.ThrongShader.FRAGMENT);
++        Identifier whole = Identifier.withDefaultNamespace(incari.client.mission.ThrongShader.WHOLE);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(whole, ShaderType.VERTEX), incari.client.mission.ThrongShader.LAND_VERTEX);
++        shaderSources.put(new ShaderManager.ShaderSourceKey(whole, ShaderType.FRAGMENT), incari.client.mission.ThrongShader.WHOLE_FRAGMENT);
+         Identifier land = Identifier.withDefaultNamespace(incari.client.mission.ThrongShader.LAND);

@@ -239,6 +239,10 @@ final class WebGl2RenderPass implements RenderPassBackend {
             multiDrawRebased(current, indices, memory, base, drawCount);
             return;
         }
+        if (device.multiDraw() && indices.quadSequenceOf(indexSize)) {
+            multiDrawPlain(current, memory, base, drawCount);
+            return;
+        }
         for (int i = 0; i < drawCount; i++) {
             int command = base + i * COMMAND_BYTES;
             drawIndexed(
@@ -288,6 +292,47 @@ final class WebGl2RenderPass implements RenderPassBackend {
                 flushQuads(current, rows, remainder, needed);
             }
         }
+    }
+
+    /**
+     * Draws indirect commands over the sequential quad indices that differ only in their quads (one still
+     * mesh, seen in parts), so there are no rows to upload: one instance each, from whole quads.
+     */
+    private void multiDrawPlain(WebGl2Pipeline current, ByteBuffer memory, int base, int drawCount) {
+        DrawRows rows = device.drawRows();
+        rows.clear();
+        long needed = 0;
+        for (int i = 0; i < drawCount; i++) {
+            int command = base + i * COMMAND_BYTES;
+            int baseVertex = memory.getInt(command + 12);
+            int indexCount = memory.getInt(command);
+            long first = memory.getInt(command + 8) + (long) baseVertex / 4 * 6;
+            if (memory.getInt(command + 4) != 1 || (baseVertex & 3) != 0 || first * 4 > Integer.MAX_VALUE) {
+                warnOnce("a plain indirect draw from vertex " + baseVertex);
+                continue;
+            }
+            rows.add(ZERO_ROW, 0, 0, indexCount, (int) first * 4);
+            needed = Math.max(needed, first + indexCount);
+            if (rows.full() || i == drawCount - 1) {
+                flushPlain(current, rows, needed);
+                rows.clear();
+                needed = 0;
+            }
+        }
+        if (rows.count() > 0) {
+            flushPlain(current, rows, needed);
+        }
+    }
+
+    private void flushPlain(WebGl2Pipeline current, DrawRows rows, long indices) {
+        if (rows.count() == 0 || !prepare(0, 0)) {
+            return;
+        }
+        device.quadIndices().bind(indices);
+        device.drawStarting();
+        rows.multiDraw(device.multiDrawExtension(), current.drawMode());
+        device.drawIssued(current);
+        device.countDraw(current, rows.count());
     }
 
     /**
