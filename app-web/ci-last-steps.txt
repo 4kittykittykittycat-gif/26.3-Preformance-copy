@@ -26,7 +26,7 @@ sleep:5000
 # The last few hundred, for as long as they take: it mustn't slow down as it goes, or stop.
 eval:window.__unstable.dev('unstable dev chapter 4 15')
 sleep:20000
-eval:window.__f = 0; window.__t = performance.now(); 'counting'
+eval:window.__f = 0; window.__t = performance.now(); window.__n || (window.__n = 1, (function n() { window.__f++; requestAnimationFrame(n); })()); 'counting'
 sleep:8000
 eval:'last hundreds, at first: ' + (window.__f / (performance.now() - window.__t) * 1000).toFixed(1) + ' frames a second, ' + Math.round((performance.memory || {}).usedJSHeapSize / 1048576) + ' MB'
 sleep:60000
