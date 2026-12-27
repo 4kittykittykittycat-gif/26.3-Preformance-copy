@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: b <b@x>
+Date: Sun, 27 Dec 2026 18:14:20 -0500
+Subject: [PATCH] ticks: A page's frames aren't limited between two of its
+ screen's rates
+
+
+diff --git a/src/main/java/com/mojang/blaze3d/platform/FramerateLimitTracker.java b/src/main/java/com/mojang/blaze3d/platform/FramerateLimitTracker.java
+index da2a2b8db47acbad38a05c329d93cdce12c3f1ef..7aa12b6c11672e73711c17511dc23161cfcb833b 100644
+--- a/src/main/java/com/mojang/blaze3d/platform/FramerateLimitTracker.java
++++ b/src/main/java/com/mojang/blaze3d/platform/FramerateLimitTracker.java
+@@ -27,3 +27,4 @@
+         return switch (this.getThrottleReason()) {
+-            case NONE -> this.framerateLimit;
++            // Incari: a page is drawn as the screen asks for frames; a limit between two of its rates halves it instead
++            case NONE -> incari.client.unstable.Unstable.bridge() != null && this.framerateLimit >= 120 ? 260 : this.framerateLimit;
+             case WINDOW_ICONIFIED -> 10;
+@@ -41,3 +42,3 @@
+                 long afkTimeMillis = Util.getMillis() - this.latestInputTime;
+-                if (afkTimeMillis > 600000L) {
++                if (afkTimeMillis > 600000L && !incari.client.mission.Cinema.active()) {
+                     return FramerateLimitTracker.FramerateThrottleReason.LONG_AFK;
+@@ -45,3 +46,3 @@
+ 
+-                if (afkTimeMillis > 60000L) {
++                if (afkTimeMillis > 60000L && !incari.client.mission.Cinema.active()) { // Incari: watching a scene isn't being away
+                     return FramerateLimitTracker.FramerateThrottleReason.SHORT_AFK;

@@ -347,7 +347,7 @@ public final class Cinema {
         active = false;
     }
 
-    static boolean active() {
+    public static boolean active() {
         return active;
     }
 
