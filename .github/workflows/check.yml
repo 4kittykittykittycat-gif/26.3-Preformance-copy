@@ -107,9 +107,12 @@ jobs:
               -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
           }
           if [ "$ONLY" = loading ]; then loading; exit; fi
+          # Times are taken on Mesa's software card, which leaves out what's hidden as a real card does; Chrome's own doesn't.
+          card=""
+          if [ "$ONLY" = perf ]; then sudo apt-get update -q; sudo apt-get install -yq mesa-vulkan-drivers > /dev/null; card="-Pbrowser.gpu=vulkan"; fi
           if [[ "$ONLY" =~ ^(film|last|drop|long|rough|mods|perf)$ ]]; then
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
-              -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
+              -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 $card -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
             if [ "$ONLY" = perf ]; then python3 tools/perf/top.py app-web/build/ci-prof/*.cpuprofile; fi
             exit
           fi
