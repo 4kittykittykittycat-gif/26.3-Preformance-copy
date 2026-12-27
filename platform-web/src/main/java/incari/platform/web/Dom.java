@@ -665,15 +665,16 @@ final class Dom {
                     // device-pixel-content-box, the exact device-pixel size (so moving to a denser
                     // display counts too). A media query on the density and the window's resize
                     // cover browsers without it.
-                    + "function measure() { var d = window.devicePixelRatio || 1;"
+                    + "function scale() { return window.__incariScale || 1; }\n" // ease.ts: smaller inside than it's shown
+                    + "function measure() { var d = (window.devicePixelRatio || 1) * scale();"
                     + "  sink('resize', '', '', canvas.clientWidth, canvas.clientHeight, 0, 0, d, 0); }\n"
                     + "if (window.ResizeObserver) {"
                     + "  var observer = new ResizeObserver(function(entries) { var en = entries[entries.length - 1];"
                     + "    var box = en.contentBoxSize && en.contentBoxSize[0];"
                     + "    var dev = en.devicePixelContentBoxSize && en.devicePixelContentBoxSize[0];"
                     + "    sink('resize', '', '', box ? box.inlineSize : en.contentRect.width,"
-                    + "      box ? box.blockSize : en.contentRect.height, dev ? dev.inlineSize : 0, dev ? dev.blockSize : 0,"
-                    + "      window.devicePixelRatio || 1, 0); });"
+                    + "      box ? box.blockSize : en.contentRect.height, dev ? dev.inlineSize * scale() : 0, dev ? dev.blockSize * scale() : 0,"
+                    + "      (window.devicePixelRatio || 1) * scale(), 0); });"
                     + "  try { observer.observe(canvas, { box: 'device-pixel-content-box' }); }"
                     + "  catch (err) { observer.observe(canvas); } }\n"
                     + "function watchDensity() { if (!window.matchMedia) return;"

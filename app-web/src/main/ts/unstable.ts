@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/restrict-plus-operands, @typescript-eslint/no-confusing-void-expression, @typescript-eslint/no-empty-function, @typescript-eslint/no-misused-spread, @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/no-base-to-string -- ported from the Unstable SMP design script, kept close to it so the two compare line by line */
 
 import { battleMusic, playSongs } from "./battlemusic.ts";
+import { easePicture } from "./ease.ts";
 import { installIdentity, playerName } from "./identity.ts";
 /**
  * The Unstable SMP menus: the design's own SVG interface (Unstable-Adaptive), drawn over the game's
@@ -3451,6 +3452,7 @@ function installMission(
     loops.forEach(({ g }, i) => g.gain.setTargetAtTime(levels[i] ?? 0, now, Math.max(0.005, d / 4)));
   }
   battleMusic((path) => page.fetch(path));
+  easePicture(page, () => ["unstable", "u-load"].every((id) => page.document.getElementById(id)?.hidden ?? true));
   function music(m: Hud["music"]): void {
     if (!m) {
       stopScore();

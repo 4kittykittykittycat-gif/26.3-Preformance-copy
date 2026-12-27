@@ -33,6 +33,7 @@ const PAGE_FILES = new Set([
   "cache-policy.js",
   "unstable.js",
   "battlemusic.js",
+  "ease.js",
   "identity.js",
   "unstable/skins/spoke.png",
   "unstable/skins/parrotx2.png",
