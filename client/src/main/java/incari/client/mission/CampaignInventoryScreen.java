@@ -828,7 +828,7 @@ public final class CampaignInventoryScreen extends Screen {
     }
 
     /** The item's texture, else its block's; null when neither is there (a model drawn another way). */
-    private static @Nullable TextureAtlasSprite sprite(Identifier id) {
+    public static @Nullable TextureAtlasSprite sprite(Identifier id) {
         net.minecraft.client.resources.model.sprite.AtlasManager atlases = Minecraft.getInstance().getAtlasManager();
         String path = id.getPath();
         for (Identifier[] look : new Identifier[][] {

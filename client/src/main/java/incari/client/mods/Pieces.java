@@ -1,6 +1,7 @@
 package incari.client.mods;
 
 import com.google.common.collect.Ordering;
+import incari.client.mission.CampaignInventoryScreen;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -10,11 +11,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -22,6 +26,14 @@ import net.minecraft.world.item.Items;
 final class Pieces {
 
     private Pieces() {}
+
+    /** An item by its texture alone: the main menu has no world's data to make a stack of it with. */
+    private static void icon(GuiGraphicsExtractor g, Item item, int x, int y) {
+        TextureAtlasSprite sprite = CampaignInventoryScreen.sprite(BuiltInRegistries.ITEM.getKey(item));
+        if (sprite != null) {
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 16, 16);
+        }
+    }
 
     /** A line of text on a dark box: most of them. */
     abstract static class Line extends Piece {
@@ -115,7 +127,9 @@ final class Pieces {
     static final class Armor extends Piece {
         private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         private final Mod.Option layout, shown;
+        private static final Item[] SAMPLE = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
         private final List<ItemStack> worn = new ArrayList<>();
+        private boolean bare;
 
         Armor(Mod mod) {
             super(mod, 1, 2, 138, -2);
@@ -135,12 +149,9 @@ final class Pieces {
                     }
                 }
             }
-            if (sample && this.worn.isEmpty()) {
-                this.worn.addAll(List.of(new ItemStack(Items.NETHERITE_HELMET), new ItemStack(Items.NETHERITE_CHESTPLATE),
-                        new ItemStack(Items.NETHERITE_LEGGINGS), new ItemStack(Items.NETHERITE_BOOTS)));
-            }
+            this.bare = sample && this.worn.isEmpty();
             boolean row = this.layout.pick() == 0, numbers = this.shown.pick() != 2;
-            int n = this.worn.size();
+            int n = this.bare ? SAMPLE.length : this.worn.size();
             this.w = row ? n * 22 : numbers ? 44 : 18;
             this.h = row ? numbers ? 26 : 17 : n * 17;
             return n > 0;
@@ -149,14 +160,24 @@ final class Pieces {
         @Override
         void draw(GuiGraphicsExtractor g, Minecraft minecraft, Font font, boolean sample) {
             boolean row = this.layout.pick() == 0;
-            for (int i = 0; i < this.worn.size(); i++) {
-                ItemStack stack = this.worn.get(i);
+            for (int i = 0; i < (this.bare ? SAMPLE.length : this.worn.size()); i++) {
                 int x = row ? i * 22 + 3 : 0, y = row ? 0 : i * 17;
-                g.fakeItem(stack, x, y);
-                int most = stack.getMaxDamage(), left = most - stack.getDamageValue();
-                if (this.shown.pick() == 2 || most <= 0) {
-                    g.itemDecorations(font, stack, x, y);
-                    continue;
+                int most, left;
+                if (this.bare) {
+                    icon(g, SAMPLE[i], x, y);
+                    most = left = 400;
+                    if (this.shown.pick() == 2) {
+                        continue;
+                    }
+                } else {
+                    ItemStack stack = this.worn.get(i);
+                    g.fakeItem(stack, x, y);
+                    most = stack.getMaxDamage();
+                    left = most - stack.getDamageValue();
+                    if (this.shown.pick() == 2 || most <= 0) {
+                        g.itemDecorations(font, stack, x, y);
+                        continue;
+                    }
                 }
                 double part = left / (double) most;
                 int color = part > 0.5 ? 0xFF7CF0A2 : part > 0.2 ? 0xFFFFE34D : 0xFFFF5B5B;
@@ -179,6 +200,7 @@ final class Pieces {
     static final class Count extends Piece {
         private final boolean totems;
         private ItemStack stack = ItemStack.EMPTY;
+        private boolean bare;
         private int many;
 
         Count(Mod mod, boolean totems, int sideX, int sideY, double offX, double offY) {
@@ -189,7 +211,7 @@ final class Pieces {
         @Override
         boolean measure(Minecraft minecraft, Font font, boolean sample) {
             LocalPlayer player = minecraft.player;
-            this.stack = this.totems ? new ItemStack(Items.TOTEM_OF_UNDYING) : player == null ? ItemStack.EMPTY : player.getMainHandItem();
+            this.stack = player == null ? ItemStack.EMPTY : this.totems ? new ItemStack(Items.TOTEM_OF_UNDYING) : player.getMainHandItem();
             this.many = 0;
             if (player != null && !this.stack.isEmpty()) {
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
@@ -197,8 +219,8 @@ final class Pieces {
                     this.many += one.is(this.stack.getItem()) ? one.getCount() : 0;
                 }
             }
-            if (sample && this.many == 0) {
-                this.stack = new ItemStack(this.totems ? Items.TOTEM_OF_UNDYING : Items.GOLDEN_APPLE);
+            this.bare = sample && this.many == 0;
+            if (this.bare) {
                 this.many = this.totems ? 2 : 64;
             }
             this.w = 20 + font.width(Integer.toString(this.many));
@@ -208,7 +230,11 @@ final class Pieces {
 
         @Override
         void draw(GuiGraphicsExtractor g, Minecraft minecraft, Font font, boolean sample) {
-            g.fakeItem(this.stack, 0, 0);
+            if (this.bare) {
+                icon(g, this.totems ? Items.TOTEM_OF_UNDYING : Items.GOLDEN_APPLE, 0, 0);
+            } else {
+                g.fakeItem(this.stack, 0, 0);
+            }
             g.text(font, Integer.toString(this.many), 18, 5, this.totems && this.many == 1 ? 0xFFFF5B5B : Look.TEXT, true);
         }
     }
