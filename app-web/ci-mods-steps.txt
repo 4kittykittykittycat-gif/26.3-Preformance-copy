@@ -16,7 +16,7 @@ eval:document.querySelector('[data-act=mods]').dispatchEvent(new MouseEvent('cli
 wait:.*\[Unstable\] Mods opened: armor,totems,sprint,hotbar.*
 sleep:1200
 shot:build/ci-shots/D1-mods-menu.png
-click:0.1523,0.2917
+click:0.2695,0.2860
 sleep:600
 key:Escape
 wait:.*\[Unstable\] Mods saved: hit_color,armor.*
@@ -40,11 +40,11 @@ key:ShiftRight
 until:JSON.parse(window.__unstable.lastHud || '{}').mods === true
 until:document.getElementById('u-hud').hidden
 sleep:900
-move:0.9422,0.3333
-drag:0.9422,0.3333,0.9422,0.8958
+move:0.7953,0.3466
+drag:0.7953,0.3466,0.7953,0.9359
 sleep:900
 shot:build/ci-shots/D3-scrolled.png
-click:0.1523,0.8000
+click:0.2695,0.8059
 sleep:600
 key:ShiftRight
 wait:.*\[Unstable\] Mods saved: hit_color.*fullbright.*
@@ -56,17 +56,17 @@ shot:build/ci-shots/D4-fullbright.png
 key:ShiftRight
 until:JSON.parse(window.__unstable.lastHud || '{}').mods === true
 sleep:700
-drag:0.9422,0.7917,0.9422,0.2417
+drag:0.7953,0.8319,0.7953,0.2080
 sleep:700
-click:0.0703,0.4042
+click:0.2172,0.5667
 sleep:900
 shot:build/ci-shots/D5-settings.png
 key:Escape
 sleep:600
-click:0.8789,0.1792
+click:0.7539,0.1802
 sleep:1000
 shot:build/ci-shots/D6-editor.png
-drag:0.0703,0.9542,0.5016,0.2583
+drag:0.0312,0.9619,0.5000,0.1733
 sleep:800
 shot:build/ci-shots/D7-moved.png
 key:Escape
@@ -98,6 +98,6 @@ sleep:1500
 eval:document.querySelector('[data-act=mods]').dispatchEvent(new MouseEvent('click', {bubbles: true}))
 wait:.*\[Unstable\] Mods opened: hit_color.*fullbright.*
 sleep:1000
-click:0.8789,0.1792
+click:0.7539,0.1802
 sleep:1000
 shot:build/ci-shots/D9-kept.png
