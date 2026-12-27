@@ -149,7 +149,7 @@ final class Chromium implements AutoCloseable {
             try {
                 String line = Files.readString(Path.of("/proc/" + process.pid() + "/cmdline")).replace('\0', ' ');
                 int at = line.indexOf("--type=");
-                String kind = at < 0 ? "browser" : line.substring(at + 7).split(" ")[0];
+                String kind = at < 0 ? "browser" : line.substring(at + 7).replaceAll(" .*", "");
                 if (!kind.equals("renderer") && !kind.equals("gpu-process")) {
                     return;
                 }
