@@ -11,6 +11,9 @@ on:
       flags:
         description: More flags for the browser
         default: ""
+      against:
+        description: An earlier build's run, timed before this one on the same machine (perf)
+        default: ""
       only:
         description: Just the loading steps ("loading"), every cutscene filmed ("film"), the end of the last battle ("last"), throwing things away in it ("drop"), its memory over half an hour ("long"), the mods ("mods"), or everything
         default: ""
@@ -37,11 +40,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.run }}
+          AGAINST: ${{ inputs.against }}
         run: |
           [[ "$RUN" =~ ^[0-9]+$ ]]
           mkdir -p dist app-web/build
           gh run download "$RUN" -n minecraft-26.3-singleplayer-encrypted -D dist
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BUILD_PASSWORD -in dist/minecraft.html.enc -out dist/minecraft.html
+          if [ -n "$AGAINST" ]; then
+            [[ "$AGAINST" =~ ^[0-9]+$ ]]
+            gh run download "$AGAINST" -n minecraft-26.3-singleplayer-encrypted -D before
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:BUILD_PASSWORD -in before/minecraft.html.enc -out dist/before.html
+          fi
           ls -la dist
       # Mojang sometimes re-publishes a version's metadata. Pin what Mojang serves now, and say
       # whether the game jar itself changed (then the patches may need work).
@@ -111,6 +120,12 @@ jobs:
           card=""
           if [ "$ONLY" = perf ]; then sudo apt-get update -q; sudo apt-get install -yq mesa-vulkan-drivers > /dev/null; card="-Pbrowser.gpu=vulkan"; fi
           if [[ "$ONLY" =~ ^(film|last|drop|long|rough|mods|perf)$ ]]; then
+            if [ -s dist/before.html ]; then
+              echo "==> BEFORE" | tee -a /tmp/check.log
+              INCARI_BROWSER_PROFILE="$RUNNER_TEMP/incari-before" ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/before.html" \
+                -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 $card -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log || true
+              echo "==> AFTER" | tee -a /tmp/check.log
+            fi
             ./gradlew --console=plain :app-web:browserCheck -Pbrowser.html="$PWD/dist/minecraft.html" \
               -Pbrowser.steps=@ci-$ONLY-steps.txt -Pbrowser.seconds=3600 $card -Pteavm.fast -Pteavm.release 2>&1 | tee -a /tmp/check.log
             if [ "$ONLY" = perf ]; then python3 tools/perf/top.py app-web/build/ci-prof/*.cpuprofile; fi
