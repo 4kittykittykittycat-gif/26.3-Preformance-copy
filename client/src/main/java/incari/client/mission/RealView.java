@@ -70,6 +70,10 @@ public final class RealView {
     private int quads;
     /** How many of each group's quads look each way (east, west, up, down, south, north), and how many aren't whole faces. */
     private int[] ways = new int[0];
+    /** What of it can be seen at all from each part of the council's yard (tools/maps/real/vis.c): a byte a group, a bit a way. */
+    private byte[] seen = new byte[0];
+    private boolean seenAsked;
+    private static final int CELL = 48, CELLS = 5;
     /** The most quads one draw may have. */
     private int widest = 1;
     private int drawn;
@@ -367,43 +371,45 @@ public final class RealView {
         this.pitQuads = 0;
         // Piece by piece as the game's own sections lie, so one's drawn just where the game has none.
         int offX = Math.floorMod(Mth.floor(Council.MIDDLE.x) - AREA, 16), offZ = Math.floorMod(Mth.floor(Council.MIDDLE.z) - AREA, 16);
-        this.pitRuns = new int[PIECES * PIECES * 2];
+        this.pitRuns = new int[PIECES * PIECES * 6];
         try (ByteBufferBuilder bytes = new ByteBufferBuilder(1 << 20)) {
             BufferBuilder to = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.BLOCK);
             for (int pz = 0; pz < PIECES; pz++) {
                 for (int px = 0; px < PIECES; px++) {
                     int begins = this.pitQuads, x0 = Math.max(0, px * 16 - offX), x1 = Math.min(ACROSS, px * 16 - offX + 16), z0 = Math.max(0, pz * 16 - offZ), z1 = Math.min(ACROSS, pz * 16 - offZ + 16);
-                    for (int z = z0; z < z1; z++) {
-                        for (int x = x0; x < x1; x++) {
-                            int i = z * ACROSS + x, d = down[i], what = flat[i], run = 1;
-                            if (what >= 0) {
-                                while (x + run < x1 && down[i + run] == d && (d > 0 ? flat[i + run] >= 0 : flat[i + run] == what)) {
-                                    run++;
-                                }
-                                this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.92F : 1, 0);
-                                this.pitQuads++;
-                            }
-                            // Its sides, wherever the ground beside it's gone: under whatever stands there too.
-                            for (int k = x; k < x + run; k++) {
-                                for (int way = 0; way < 6; way += way == 1 ? 3 : 1) {
-                                    int nx = k + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 4 ? 1 : way == 5 ? -1 : 0);
-                                    int beside = nx < 0 || nz < 0 || nx >= ACROSS || nz >= ACROSS ? 0 : down[nz * ACROSS + nx];
-                                    if (beside > d) {
-                                        this.face(to, way, ox + k, top - beside, oz + z, 0, 0, 0, 1, beside - d, stone, 0.85F, 0);
+                    // Its floor, then its sides a way at a time.
+                    int g = (pz * PIECES + px) * 6;
+                    this.pitRuns[g] = begins;
+                    for (int look = 0; look < 5; look++) {
+                        int had = this.pitQuads;
+                        for (int z = z0; z < z1; z++) {
+                            for (int x = x0; x < x1; x++) {
+                                int i = z * ACROSS + x, d = down[i], what = flat[i], run = 1;
+                                if (look == 0) {
+                                    if (what >= 0) {
+                                        while (x + run < x1 && down[i + run] == d && (d > 0 ? flat[i + run] >= 0 : flat[i + run] == what)) {
+                                            run++;
+                                        }
+                                        this.face(to, 2, ox + x, top - d - 1, oz + z, 0, 0, 0, run, 1, d > 0 ? stone : what, d > 1 ? 0.92F : 1, 0);
                                         this.pitQuads++;
                                     }
+                                    x += run - 1;
+                                    continue;
+                                }
+                                // Wherever the ground beside it's gone: under whatever stands there too.
+                                int way = look < 3 ? look - 1 : look + 1;
+                                int nx = x + (way == 0 ? 1 : way == 1 ? -1 : 0), nz = z + (way == 4 ? 1 : way == 5 ? -1 : 0);
+                                int beside = nx < 0 || nz < 0 || nx >= ACROSS || nz >= ACROSS ? 0 : down[nz * ACROSS + nx];
+                                if (beside > d) {
+                                    this.face(to, way, ox + x, top - beside, oz + z, 0, 0, 0, 1, beside - d, stone, 0.85F, 0);
+                                    this.pitQuads++;
                                 }
                             }
-                            x += run - 1;
                         }
+                        this.pitRuns[g + 1 + look] = this.pitQuads - had;
                     }
-                    int g = (pz * PIECES + px) * 2;
-                    this.pitRuns[g] = begins;
-                    this.pitRuns[g + 1] = this.pitQuads - begins;
+                    this.widest = Math.max(this.widest, this.pitQuads - begins);
                 }
-            }
-            for (int g = 1; g < this.pitRuns.length; g += 2) {
-                this.widest = Math.max(this.widest, this.pitRuns[g]);
             }
             GpuBuffer old = this.pit;
             this.pit = null;
@@ -510,6 +516,41 @@ public final class RealView {
         }
     }
 
+    /** Where in {@link #seen} the part of the yard the camera's in begins, or -1 where all of it may be in sight (high up, or outside). */
+    private int part(Vec3 camera) {
+        if (this.region != Region.COUNCIL || camera.y < Council.MIDDLE.y - 14 || camera.y > Council.MIDDLE.y + 9 || !Council.inside(camera.x, camera.z, 1)) {
+            return -1;
+        }
+        if (!this.seenAsked) {
+            MenuBridge bridge = Unstable.bridge();
+            String packed = bridge == null ? "-" : bridge.asset("council.vis");
+            if (packed.isEmpty()) {
+                return -1; // on its way
+            }
+            this.seenAsked = true;
+            try {
+                Inflater inflater = new Inflater();
+                inflater.setInput(packed.equals("-") ? new byte[0] : Base64.getDecoder().decode(packed));
+                byte[] all = new byte[this.count * CELLS * CELLS];
+                int got = 0, some;
+                while (got < all.length && (some = inflater.inflate(all, got, all.length - got)) > 0) {
+                    got += some;
+                }
+                boolean whole = got == all.length && inflater.inflate(new byte[1]) == 0;
+                inflater.end();
+                this.seen = whole ? all : new byte[0];
+                LOGGER.info("[Unstable] What the yard can see: {}", whole ? "known" : "not known, so all of it");
+            } catch (IllegalArgumentException | DataFormatException e) {
+                LOGGER.warn("[Unstable] What the yard can see isn't known, so all of it", e);
+            }
+        }
+        if (this.seen.length == 0) {
+            return -1;
+        }
+        int x = Mth.floor((camera.x - Region.COUNCIL.x - 492) / CELL), z = Mth.floor((camera.z - Region.COUNCIL.z - 374) / CELL);
+        return x < 0 || z < 0 || x >= CELLS || z >= CELLS ? -1 : (z * CELLS + x) * this.count;
+    }
+
     private static int order(int from, int quads) {
         if (quads == 0) {
             return 0;
@@ -522,10 +563,10 @@ public final class RealView {
     }
 
     /** The whole blocks' faces that look the camera's way: the others are the backs of what's in front of them. */
-    private int faces(Vec3 camera) {
+    private int faces(Vec3 camera, int part) {
         int made = 0;
         for (int n = 0; n < this.drawn; n++) {
-            int i = this.near[n], g = i * 5, from = this.groups[g + 3], quads = 0;
+            int i = this.near[n], g = i * 5, from = this.groups[g + 3], quads = 0, ways = part < 0 ? 127 : this.seen[part + i];
             for (int way = 0; way < 6; way++) {
                 int many = this.ways[i * 7 + way];
                 boolean toward = switch (way) {
@@ -536,7 +577,7 @@ public final class RealView {
                     case 4 -> camera.z > this.groups[g + 2];
                     default -> camera.z < this.groups[g + 2] + 16;
                 };
-                if (toward || !culls) {
+                if (toward && (ways >> way & 1) != 0 || !culls) {
                     quads += many;
                 } else {
                     made += order(from, quads);
@@ -550,10 +591,13 @@ public final class RealView {
     }
 
     /** Everything else: seen from both sides. */
-    private int smalls() {
+    private int smalls(int part) {
         int made = 0;
         for (int n = 0; n < this.drawn; n++) {
             int i = this.near[n], g = i * 5, many = this.ways[i * 7 + 6];
+            if (culls && part >= 0 && (this.seen[part + i] & 64) == 0) {
+                continue;
+            }
             made += order(this.groups[g + 3] + this.groups[g + 4] - many, many);
         }
         return made;
@@ -561,11 +605,25 @@ public final class RealView {
 
     private int floors(Matrix4fc view, float tx, float ty, Vec3 camera) {
         int made = 0, y = Mth.floor(Council.MIDDLE.y) - 1 >> 4;
-        for (int g = 0; g < this.pitRuns.length; g += 2) {
-            int x = (Mth.floor(Council.MIDDLE.x) - AREA >> 4) + g / 2 % PIECES, z = (Mth.floor(Council.MIDDLE.z) - AREA >> 4) + g / 2 / PIECES;
-            if (this.pitRuns[g + 1] > 0 && !DRAWN.contains(net.minecraft.core.SectionPos.asLong(x, y, z))
+        for (int g = 0; g < this.pitRuns.length; g += 6) {
+            int x = (Mth.floor(Council.MIDDLE.x) - AREA >> 4) + g / 6 % PIECES, z = (Mth.floor(Council.MIDDLE.z) - AREA >> 4) + g / 6 / PIECES;
+            if (!DRAWN.contains(net.minecraft.core.SectionPos.asLong(x, y, z))
                     && seen(view, tx, ty, (float) (x * 16 + 8 - camera.x), (float) (Council.MIDDLE.y - 16 - camera.y), (float) (z * 16 + 8 - camera.z), 48)) {
-                made += order(this.pitRuns[g], this.pitRuns[g + 1]);
+                int from = this.pitRuns[g];
+                for (int look = 0; look < 5; look++) {
+                    int many = this.pitRuns[g + 1 + look];
+                    boolean toward = switch (look) {
+                        case 0 -> true;
+                        case 1 -> camera.x > x * 16;
+                        case 2 -> camera.x < x * 16 + 16;
+                        case 3 -> camera.z > z * 16;
+                        default -> camera.z < z * 16 + 16;
+                    };
+                    if (toward || !culls) {
+                        made += order(from, many);
+                    }
+                    from += many;
+                }
             }
         }
         return made;
@@ -589,7 +647,7 @@ public final class RealView {
         float tx = 1.12F / Math.abs(projection.m00()), ty = 1.12F / Math.abs(projection.m11());
         land.aim(view, tx, ty, camera);
         commands.clear();
-        int faces = land.faces(camera), smalls = land.smalls(), floors = land.pit == null ? 0 : land.floors(view, tx, ty, camera);
+        int part = land.part(camera), faces = land.faces(camera, part), smalls = land.smalls(part), floors = land.pit == null ? 0 : land.floors(view, tx, ty, camera);
         int bytes = commands.position();
         if (bytes == 0) {
             return;

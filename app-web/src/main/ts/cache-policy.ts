@@ -89,6 +89,7 @@ const PAGE_FILES = new Set([
   "unstable/mission/city.real",
   "unstable/mission/prison.real",
   "unstable/mission/council.real",
+  "unstable/mission/council.vis",
   "unstable/mission/skins.png",
   "build.json",
   "asset-index.json",
